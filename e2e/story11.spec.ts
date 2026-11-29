@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fresh, seedWeights, tab, openSettings } from './helpers';
+import { fresh, seedWeights, tab, openSettings, openProgressGroup } from './helpers';
 
 /** Story 11: goal reached → next goal → Philip's plan → Apply / Undo; Claude paste; Home reminder. */
 const main = (page: Page) => page.getByRole('main');
@@ -105,7 +105,8 @@ test('goal reached pops up; "Same again" is preselected; Philip plans; Apply sta
 
   // Progress › Goals shows the reached goal; Undo there puts cycle 1 back.
   await tab(page, 'Progress').click();
-  const goals = page.getByRole('region', { name: 'Goals' });
+  await openProgressGroup(page, 'goals');
+  const goals = page.getByRole('region', { name: 'Goals' }).last();
   await expect(goals).toContainText('Reached');
   await goals.getByRole('button', { name: 'Undo last plan' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Plan undone.' })).toBeVisible();

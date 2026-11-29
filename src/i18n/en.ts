@@ -723,7 +723,6 @@ export const en = {
   'plan.nextNote': 'Projected. The briefing confirms it.',
   'plan.noCycle': 'No cycle running. Start one from Workout.',
   'workout.backWorkout': 'Back to Workout',
-  'progress.sections': 'Progress sections',
   'progress.body': 'Body',
   'progress.strength': 'Strength',
   'quick.unit': 'Weight in {unit}. Switch to {next}',

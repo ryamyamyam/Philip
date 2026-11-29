@@ -793,3 +793,95 @@
   min-width: 5rem;
   font-weight: 600;
 }
+
+/* ---------- Story 18 (D-041): Export next to Cycle plan; Progress estimation table ---------- */
+.workout-head-actions {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+.est-placeholder {
+  min-height: 8rem;
+}
+.est-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border: var(--border-frame) solid var(--color-ink);
+  background: var(--color-surface);
+}
+.est-scroll:focus-visible {
+  outline: var(--border-thick) solid var(--color-focus);
+  outline-offset: var(--space-0-5);
+}
+.est-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  line-height: var(--leading-tight);
+  min-width: 100%;
+}
+.est-table th,
+.est-table td {
+  padding: var(--space-1) var(--space-2);
+  vertical-align: top;
+  text-align: left;
+  border-bottom: var(--border-hair) solid var(--color-border-strong);
+  white-space: nowrap;
+}
+.est-table thead th {
+  background: var(--color-panel-head);
+  color: var(--color-on-deck);
+  font-weight: var(--weight-regular);
+  text-transform: uppercase;
+  letter-spacing: var(--display-tracking);
+}
+.est-table thead th > span {
+  display: block;
+}
+.est-dates {
+  color: var(--color-on-deck-2);
+  text-transform: none;
+}
+.est-tag {
+  margin-top: var(--space-0-5);
+  font-size: var(--text-xs);
+  text-transform: none;
+}
+/* Sticky exercise column: names wrap inside a fixed width so the weeks keep their room. */
+.est-table .est-ex {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  width: 7.5rem;
+  min-width: 7.5rem;
+  max-width: 7.5rem;
+  white-space: normal;
+  background: var(--color-surface-2);
+  border-right: var(--border-hair) solid var(--color-border-strong);
+}
+.est-table thead .est-ex {
+  background: var(--color-panel-head);
+  z-index: 2;
+}
+.est-table tbody th {
+  font-weight: var(--weight-regular);
+  color: var(--color-text);
+}
+.est-main th {
+  text-transform: uppercase;
+}
+.est-line {
+  display: block;
+}
+.est-note {
+  color: var(--color-success);
+}
+.est-deload {
+  color: var(--color-text-2);
+  text-transform: uppercase;
+}
+.est-done {
+  background: var(--color-success-soft);
+}

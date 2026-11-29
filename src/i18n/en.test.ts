@@ -24,3 +24,11 @@ describe('D-023 no emoji in the Story 16 playbook pack', async () => {
     expect(Object.entries(playbookStrings).filter(([, v]) => EMOJI.test(v))).toEqual([]);
   });
 });
+
+describe('D-023 no emoji in the Story 17 and 18 packs', async () => {
+  const { s17Strings } = await import('./s17');
+  const { s18Strings } = await import('./s18');
+  it('has no emoji in any string', () => {
+    expect(Object.entries({ ...s17Strings, ...s18Strings }).filter(([, v]) => EMOJI.test(v))).toEqual([]);
+  });
+});

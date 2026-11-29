@@ -168,3 +168,11 @@ export async function openSettings(page: Page) {
   await tab(page, 'Settings').click();
   await expandSettings(page);
 }
+
+/** Story 18: Progress is in collapsible groups; open one (no-op when it's already open). */
+export async function openProgressGroup(page: Page, id: 'body' | 'strength' | 'goals' | 'estimate') {
+  const group = page.locator(`#progress-${id}`);
+  await expect(group).toBeVisible();
+  if ((await group.getAttribute('open')) === null) await group.locator('> summary').click();
+  await expect(group).toHaveAttribute('open', '');
+}

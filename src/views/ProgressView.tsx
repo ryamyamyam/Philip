@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Icon } from '../components/Icon';
 import { NamePlate } from '../components/NamePlate';
 import { StatPanel } from '../components/StatPanel';
@@ -28,6 +28,20 @@ import { GoalHistory } from './goal/GoalHistory';
 import { StrengthGoal } from './StrengthGoal';
 import { useGoalState } from '../hooks/useGoal';
 import { tg } from '../i18n/goal';
+import { t18 } from '../i18n/s18';
+import { CollapsibleGroup } from '../components/CollapsibleGroup';
+import { openSettingsGroups } from '../lib/settingsGroups';
+
+/** Story 18: the table and its projection load only when the group is opened. */
+const ProgressEstimation = lazy(() => import('./progress/ProgressEstimation'));
+
+// Body is open the first time Progress opens in a run (like Targets on top of Settings); then he decides.
+let bodyDefaulted = false;
+function defaultBodyOpen(): void {
+  if (bodyDefaulted) return;
+  bodyDefaulted = true;
+  openSettingsGroups.add('progress-body');
+}
 
 const STATUS_KEY: Record<WeightStatus, StringKey> = {
   onTrack: 'progress.status.onTrack',
@@ -68,11 +82,11 @@ const STATUS_TONE: Record<WeightStatus, string> = {
  * Targets and the calculator live in Settings › Daily nutrition targets.
  */
 export default function ProgressView() {
+  defaultBodyOpen();
   const plans = useTargetPlans();
   const profile = useProfile();
   const entries = useWeightEntries();
   const { navigate } = useUI();
-  const [section, setSection] = useState<'body' | 'strength'>('body');
   // OBS-3037F2: after a weigh-in, Philip reacts (targets check + training note + Ask Philip).
   const [justLogged, setJustLogged] = useState(false);
   const today = todayYmd();
@@ -97,64 +111,65 @@ export default function ProgressView() {
       <header className="view-header">
         <h1>{t('progress.title')}</h1>
       </header>
-      <div className="segmented progress-tabs" role="tablist" aria-label={t('progress.sections')}>
-        <button type="button" role="tab" aria-selected={section === 'body'} aria-pressed={section === 'body'} onClick={() => setSection('body')}>
-          {t('progress.body')}
-        </button>
-        <button type="button" role="tab" aria-selected={section === 'strength'} aria-pressed={section === 'strength'} onClick={() => setSection('strength')}>
-          {t('progress.strength')}
-        </button>
-      </div>
-      {section === 'strength' ? (
-        <StrengthPanel />
-      ) : (
+      {/* Story 18 (D-041): Settings-style groups (closed until tapped, open while the app runs; Body starts open). */}
       <div className="stack">
-        <StatPanel title={t('progress.weight')}>
-          {latest && (
-            <NamePlate
-              title={t('progress.plate.latest', { value: fmtW(latest.weightKg), unit })}
-              subtitle={goalKg != null ? t('progress.plate.goal', { value: fmtW(goalKg), unit }) : t('progress.plate.noGoal')}
-              badge={{ label: t(BADGE_KEY[progress.status]), tone: BADGE_TONE[progress.status] }}
-            />
+        <CollapsibleGroup id="progress-body" title={t('progress.body')}>
+          <StatPanel title={t('progress.weight')}>
+            {latest && (
+              <NamePlate
+                title={t('progress.plate.latest', { value: fmtW(latest.weightKg), unit })}
+                subtitle={goalKg != null ? t('progress.plate.goal', { value: fmtW(goalKg), unit }) : t('progress.plate.noGoal')}
+                badge={{ label: t(BADGE_KEY[progress.status]), tone: BADGE_TONE[progress.status] }}
+              />
+            )}
+            <p className={`progress-status ${STATUS_TONE[progress.status]}`} role="status">
+              <strong>{t(STATUS_KEY[progress.status], { value: fmtNum(Math.abs(toUnit(progress.diffKg ?? 0)), 1), unit })}</strong>
+            </p>
+            {line && (progress.actualRateKg != null || progress.expectedTodayKg != null || (reach && line.targetKg != null)) && (
+              <dl className="pm-rows">
+                {progress.actualRateKg != null && (
+                  <>
+                    <StatRow label={t('progress.row.rate')} value={t('progress.perWeek', { value: signed(toUnit(progress.actualRateKg)), unit })} notable={notable} />
+                    <StatRow label={t('progress.row.planRate')} value={t('progress.perWeek', { value: signed(toUnit(line.rateKg)), unit })} />
+                  </>
+                )}
+                {progress.expectedTodayKg != null && (
+                  <StatRow label={t('progress.row.today')} value={`${fmtW(progress.expectedTodayKg)} ${unit}`} />
+                )}
+                {reach && line.targetKg != null && (
+                  <StatRow label={t('progress.row.reach')} value={`${fmtW(line.targetKg)} ${unit} · ${fmtDate(reach)}`} />
+                )}
+              </dl>
+            )}
+            {(entries.length > 0 || line) && <WeightChart entries={entries} line={line} today={today} toUnit={toUnit} unit={unit} />}
+            {!line && (
+              <>
+                <p className="subtle">{t('progress.noLine')}</p>
+                <button type="button" className="btn btn-secondary btn-block" onClick={() => navigate('targets')}>
+                  <Icon name="progress" /> {t('progress.setUp')}
+                </button>
+              </>
+            )}
+          </StatPanel>
+          <WeighIn lb={lb} unit={unit} onLogged={() => setJustLogged(true)} />
+          {justLogged && latest && (
+            <WeighInTake plans={plans} profile={profile} entries={entries} today={today} unit={unit} toUnit={toUnit} latestKg={latest.weightKg} onDone={() => setJustLogged(false)} />
           )}
-          <p className={`progress-status ${STATUS_TONE[progress.status]}`} role="status">
-            <strong>{t(STATUS_KEY[progress.status], { value: fmtNum(Math.abs(toUnit(progress.diffKg ?? 0)), 1), unit })}</strong>
-          </p>
-          {line && (progress.actualRateKg != null || progress.expectedTodayKg != null || (reach && line.targetKg != null)) && (
-            <dl className="pm-rows">
-              {progress.actualRateKg != null && (
-                <>
-                  <StatRow label={t('progress.row.rate')} value={t('progress.perWeek', { value: signed(toUnit(progress.actualRateKg)), unit })} notable={notable} />
-                  <StatRow label={t('progress.row.planRate')} value={t('progress.perWeek', { value: signed(toUnit(line.rateKg)), unit })} />
-                </>
-              )}
-              {progress.expectedTodayKg != null && (
-                <StatRow label={t('progress.row.today')} value={`${fmtW(progress.expectedTodayKg)} ${unit}`} />
-              )}
-              {reach && line.targetKg != null && (
-                <StatRow label={t('progress.row.reach')} value={`${fmtW(line.targetKg)} ${unit} · ${fmtDate(reach)}`} />
-              )}
-            </dl>
-          )}
-          {(entries.length > 0 || line) && <WeightChart entries={entries} line={line} today={today} toUnit={toUnit} unit={unit} />}
-          {!line && (
-            <>
-              <p className="subtle">{t('progress.noLine')}</p>
-              <button type="button" className="btn btn-secondary btn-block" onClick={() => navigate('targets')}>
-                <Icon name="progress" /> {t('progress.setUp')}
-              </button>
-            </>
-          )}
-        </StatPanel>
-        <WeighIn lb={lb} unit={unit} onLogged={() => setJustLogged(true)} />
-        {justLogged && latest && (
-          <WeighInTake plans={plans} profile={profile} entries={entries} today={today} unit={unit} toUnit={toUnit} latestKg={latest.weightKg} onDone={() => setJustLogged(false)} />
-        )}
-        <GoalHistory unit={unit === 'lb' ? 'lb' : 'kg'} />
-        <StrengthGoal />
-        {entries.length > 0 && <WeightHistory entries={entries} fmtW={fmtW} unit={unit} />}
+          {entries.length > 0 && <WeightHistory entries={entries} fmtW={fmtW} unit={unit} />}
+        </CollapsibleGroup>
+        <CollapsibleGroup id="progress-strength" title={t('progress.strength')} lazy>
+          <StrengthPanel />
+        </CollapsibleGroup>
+        <CollapsibleGroup id="progress-goals" title={t18('progress.goals')} lazy>
+          <GoalHistory unit={unit === 'lb' ? 'lb' : 'kg'} />
+          <StrengthGoal />
+        </CollapsibleGroup>
+        <CollapsibleGroup id="progress-estimate" title={t18('progress.estimate')} lazy>
+          <Suspense fallback={<div className="est-placeholder" aria-hidden="true" />}>
+            <ProgressEstimation />
+          </Suspense>
+        </CollapsibleGroup>
       </div>
-      )}
     </div>
   );
 }

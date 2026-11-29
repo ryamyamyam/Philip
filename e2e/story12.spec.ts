@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { addManualFood, fresh, noHorizontalScroll, seedWeights, tab, openSettings } from './helpers';
+import { addManualFood, fresh, noHorizontalScroll, seedWeights, tab, openSettings, openProgressGroup } from './helpers';
 
 // The version line follows package.json (bumped every story, CLAUDE.md).
 const VERSION = (JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }).version;
@@ -60,7 +60,8 @@ test('the button: hidden before the first cycle; on Plan, Goals and Ask Philip d
   await expect(replan(page)).toBeEnabled();
 
   await tab(page, 'Progress').click();
-  await expect(page.getByRole('region', { name: 'Goals' }).getByRole('button', { name: 'Update goals' })).toBeEnabled();
+  await openProgressGroup(page, 'goals');
+  await expect(page.getByRole('region', { name: 'Goals' }).last().getByRole('button', { name: 'Update goals' })).toBeEnabled();
 
   await tab(page, 'Home').click();
   await main(page).getByRole('button', { name: /^Workout/ }).click();

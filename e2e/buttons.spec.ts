@@ -95,7 +95,9 @@ const SCREENS: Screen[] = [
   { name: 'Home', open: toRoute('#/home'), scope: main },
   { name: 'Meal log', open: toRoute('#/meals'), scope: main },
   { name: 'Progress', open: toRoute('#/progress'), scope: main },
-  { name: 'Progress › Strength', open: toRoute('#/progress', async (p) => main(p).getByRole('tab', { name: 'Strength' }).click()), scope: main },
+  { name: 'Progress › Strength', open: toRoute('#/progress', async (p) => p.locator('#progress-strength > summary').click()), scope: main },
+  { name: 'Progress › Goals', open: toRoute('#/progress', async (p) => p.locator('#progress-goals > summary').click()), scope: main },
+  { name: 'Progress › Progress estimation', open: toRoute('#/progress', async (p) => p.locator('#progress-estimate > summary').click()), scope: main },
   { name: 'Settings', open: toRoute('#/settings', expandSettings), scope: main },
   { name: 'Targets', open: toRoute('#/targets'), scope: main },
   { name: 'Workout calendar', open: toRoute('#/workout'), scope: main },
@@ -120,7 +122,7 @@ const SCREENS: Screen[] = [
     scope: main,
   },
   { name: 'Sheet: playbook', open: toRoute('#/settings', async (p) => { await expandSettings(p); await main(p).getByRole('button', { name: 'Today’s plan by the playbook' }).click(); await expect(dialog(p)).toBeVisible(); }), scope: dialog },
-  { name: 'Sheet: Update goals', open: toRoute('#/progress', async (p) => { await main(p).getByRole('button', { name: /Update goals/ }).first().click(); await expect(dialog(p)).toBeVisible(); }), scope: dialog },
+  { name: 'Sheet: Update goals', open: toRoute('#/progress', async (p) => { await p.locator('#progress-goals > summary').click(); await main(p).getByRole('button', { name: /Update goals/ }).first().click(); await expect(dialog(p)).toBeVisible(); }), scope: dialog },
   { name: 'Sheet: Why this plan', open: toRoute('#/workout/plan', async (p) => { await main(p).getByRole('button', { name: 'Why this plan' }).first().click(); await expect(dialog(p)).toBeVisible(); }), scope: dialog },
   { name: 'Sheet: Review (type the numbers)', open: toRoute('#/meals', async (p) => { await main(p).getByRole('button', { name: 'Enter yourself' }).click(); await p.getByRole('region', { name: 'Add food' }).getByRole('button', { name: 'Type the numbers' }).click(); await expect(dialog(p)).toBeVisible(); }), scope: dialog },
 ];
@@ -141,7 +143,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 const GROUPS: [string, string[]][] = [
-  ['food and progress', ['Home', 'Meal log', 'Progress', 'Progress › Strength', 'Targets']],
+  ['food and progress', ['Home', 'Meal log', 'Progress', 'Progress › Strength', 'Progress › Goals', 'Progress › Progress estimation', 'Targets']],
   ['settings and Philip', ['Settings', 'Ask Philip']],
   ['workout', ['Workout calendar', 'Workout plan', 'Workout preview', 'Workout session']],
   ['sheets', ['Sheet: playbook', 'Sheet: Update goals', 'Sheet: Why this plan', 'Sheet: Review (type the numbers)']],

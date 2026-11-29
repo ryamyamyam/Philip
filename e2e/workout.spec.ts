@@ -162,7 +162,7 @@ test.describe('Workout T-014: briefing, plan, strength, settings', () => {
     await main(page).getByRole('button', { name: 'Yes, that is right' }).click();
 
     await tab(page, 'Progress').click();
-    await page.getByRole('tab', { name: 'Strength' }).click();
+    await page.locator('#progress-strength > summary').click();
     // OBS-1F8106: red dot = the PR entered at setup, blue dot = this week's best estimate.
     await expect(main(page)).toContainText('Back squat: PR entered');
     await expect(main(page)).toContainText('Latest estimate');
@@ -230,7 +230,7 @@ test.describe('Story 5 at 150% text (T-015)', () => {
       await main(page).getByRole('button', { name: 'Cycle plan' }).click();
       await check();
       await tab(page, 'Progress').click();
-      await page.getByRole('tab', { name: 'Strength' }).click();
+      await page.locator('#progress-strength > summary').click();
       await check();
       await openSettings(page);
       await check();

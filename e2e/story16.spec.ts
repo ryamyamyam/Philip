@@ -236,7 +236,12 @@ test('Story 16: a "too heavy" note on a plausible load proposes the +2 RIR weigh
   await main(page).getByRole('button', { name: 'Start workout' }).click();
   const lunge = main(page).getByRole('region', { name: 'Walking lunge', exact: true });
   // Keep the corrected weight; the note says it was still too heavy.
-  for (const b of await lunge.getByRole('button', { name: /as ordered/ }).all()) await b.click();
+  // Each tap marks its set done and removes that button, so always tap the first one left (WebKit re-renders fast).
+  const asOrdered = lunge.getByRole('button', { name: /as ordered/ });
+  for (let left = await asOrdered.count(); left > 0; left -= 1) {
+    await asOrdered.first().click();
+    await expect(asOrdered).toHaveCount(left - 1);
+  }
   await lunge.getByRole('button', { name: 'Note', exact: true }).click();
   await lunge.getByRole('textbox', { name: 'Note' }).fill('too heavy');
   await lunge.getByRole('textbox', { name: 'Note' }).press('Enter');

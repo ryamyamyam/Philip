@@ -30,7 +30,7 @@ import { useUI } from '../ui';
 import { useGoalState, type GoalState } from '../hooks/useGoal';
 import { daysSinceWeighIn, goalEta } from '../lib/goal/goalCheck';
 
-/** Story 17 (N-2, N-3): today's line carousel, lazy so the first screen's budget doesn't move. */
+/** Story 17 (N-3): today's line (Story 18: the Strength card only), lazy so the first screen's budget doesn't move. */
 const TodayLine = lazy(() => import('./home/TodayLine'));
 
 const PHASE_KEY: Record<FoodPhase, StringKey> = { cut: 'home.phase.cut', maintain: 'home.phase.maintain', bulk: 'home.phase.bulk' };
@@ -116,9 +116,9 @@ export function HomeView() {
           </p>
         )}
 
-        {program && cycles && sessions && weights && profile !== undefined && (
+        {program && cycles && sessions && (
           <Suspense fallback={<div className="tl tl-placeholder" aria-hidden="true" />}>
-            <TodayLine today={today} cycle={cycle} cycles={cycles} sessions={sessions} weights={weights} profile={profile ?? null} unit={unit} />
+            <TodayLine today={today} cycle={cycle} cycles={cycles} sessions={sessions} unit={unit} />
           </Suspense>
         )}
 

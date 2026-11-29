@@ -254,5 +254,12 @@ These are the seams that keep parallel work safe. Changing any of them is an arc
 ## Story 17 (D-040)
 - **Gym days are derived** (`lib/goal/gymDays.ts`): `targetForDate(plans, date, gym)` re-solves carb-day plans for this week's actual gym dates (planned after any one-week move ∪ logged workouts); older weeks use the stored weekday numbers. Views get the context from `useGymContext()`.
 - **Schedule order**: `isTrainingDate` (one-week `program.weekDays`), `dayOrderFor` (`weekSwap` → `dayRotation` → 1–4) feed `planDates` and `nextSessionRef`.
-- **Today's line**: `lib/goal/todayLine.ts` (pure math) + `views/home/TodayLine.tsx` (lazy chunk, inline SVG charts, scroll-snap carousel).
+- **Today's line**: `lib/goal/todayLine.ts` (pure math) + `views/home/TodayLine.tsx` (lazy chunk, inline SVG charts; Story 18: the Strength card only).
 - **One-time updates**: `db/playbookRepo.ts` runs `kind: 'playbook'` (0.16.1) and `kind: 'tdee'` (0.17.1), each with its own META record and Undo.
+
+
+## Story 18 (D-041)
+- **Home:** today's line is the Strength card only (Big 4 small multiples, Goal / 4 wk window); tapping it opens Progress › Strength.
+- **Progress** (`#/progress`): no tabs; `components/CollapsibleGroup.tsx` groups (shared with Settings; ids in `lib/settingsGroups.ts`): Body (weight panel, weigh-in, history; open the first time in a run) · Strength (`StrengthPanel`) · Goals (`GoalHistory`, `StrengthGoal`) · Progress estimation (lazy `views/progress/ProgressEstimation.tsx`).
+- **Projection (single source for the table and the export):** `lib/training/projection.ts#projectSessions` (pure, read-only) → `lib/training/estimateTable.ts` (`buildEstimateTable`, `groupText`, `exportDates`, `workoutCsvRows`, `toCsv`). Live data: `views/workout/projectionData.ts#useProjection`.
+- **Export:** the `exportWorkout` sheet (`views/workout/ExportSheet.tsx`, lazy) from the Workout header (next to Cycle plan) and Progress estimation; CSV via the share sheet, download fallback. Strings: lazy pack `i18n/s18.ts` (`t18()`).

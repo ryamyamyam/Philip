@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fresh, noHorizontalScroll, openSettings, seedWeights, tab } from './helpers';
+import { fresh, noHorizontalScroll, openSettings, seedWeights, tab, openProgressGroup } from './helpers';
 
 /**
  * Story 15: Update goals. Progress › Goals › Update goals → now (unchanged or new) → target →
@@ -81,7 +81,8 @@ async function seedStats(page: Page) {
 
 async function openUpdate(page: Page) {
   await tab(page, 'Progress').click();
-  await page.getByRole('region', { name: 'Goals' }).getByRole('button', { name: 'Update goals' }).click();
+  await openProgressGroup(page, 'goals');
+  await page.getByRole('region', { name: 'Goals' }).last().getByRole('button', { name: 'Update goals' }).click();
   await expect(sheet(page)).toBeVisible();
 }
 

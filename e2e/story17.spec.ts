@@ -60,39 +60,28 @@ async function setUp(page: Page, profile: Record<string, unknown> = {}) {
   await main(page).getByRole('button', { name: 'Start cycle 1' }).click();
 }
 
-test('AC 10: today’s line on Home: two cards, charts, window toggle remembered, no scroll, tap opens Progress', async ({ page }) => {
+test('AC 10 (Story 18): today’s line on Home is the Strength card only, window toggle remembered, no scroll, tap opens Progress', async ({ page }) => {
   await setUp(page);
   await tab(page, 'Home').click();
   const line = page.getByTestId('today-line');
   await expect(line).toBeVisible();
-  const body = page.getByTestId('tl-body');
-  await expect(body).toContainText('Weight');
-  await expect(body).toContainText('plan');
-  await expect(body).toContainText('Body fat');
-  await expect(body).toHaveAttribute('aria-label', /Weight: expected .* now .*\./);
-  await expect(body.locator('.tl-plan').first()).toBeAttached();
-  await expect(body.locator('.tl-band').first()).toBeAttached();
-  await expect(body.locator('.tl-today').first()).toBeAttached();
-  // Home fits one screen.
-  const [sh, ih] = await page.evaluate(() => [document.documentElement.scrollHeight, window.innerHeight]);
-  expect(sh).toBeLessThanOrEqual(ih + 1);
-  await shot(page, 'story17-home-body');
-
-  // Card 2 by its dot (swiping does the same through scroll-snap).
-  await line.getByRole('button', { name: 'Show Strength' }).click();
-  await expect(line.getByRole('button', { name: 'Show Strength' })).toHaveAttribute('aria-pressed', 'true');
+  // Story 18 (D-041): the weight / body-fat card and the carousel dots are gone.
+  await expect(page.getByTestId('tl-body')).toHaveCount(0);
+  await expect(line.getByRole('button', { name: /^Show / })).toHaveCount(0);
   const strength = page.getByTestId('tl-strength');
   for (const l of ['SQUAT', 'BENCH', 'RDL', 'OHP']) await expect(strength).toContainText(new RegExp(l, 'i'));
   await expect(strength).toContainText('Three sessions per lift and I can date it.');
-  await expect.poll(() => page.locator('.tl-track').evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
-  await shot(page, 'story17-home-strength');
+  // Home fits one screen.
+  const [sh, ih] = await page.evaluate(() => [document.documentElement.scrollHeight, window.innerHeight]);
+  expect(sh).toBeLessThanOrEqual(ih + 1);
+  await shot(page, 'story18-home-strength');
 
   // The window toggle is remembered.
   await line.getByRole('radio', { name: '4 wk' }).click();
   await page.reload();
   await expect(page.getByTestId('today-line').getByRole('radio', { name: '4 wk' })).toHaveAttribute('aria-checked', 'true');
 
-  await page.getByTestId('tl-body').click();
+  await page.getByTestId('tl-strength').click();
   await expect(page.getByRole('heading', { name: 'Progress', level: 1 })).toBeVisible();
 });
 

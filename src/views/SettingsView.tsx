@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Icon } from '../components/Icon';
 import { useToast } from '../components/Toast';
@@ -20,7 +20,7 @@ import { fmtDateTime, fmtG, fmtKcal } from '../lib/format';
 import { todayYmd } from '../lib/date';
 import { planForDate } from '../lib/nutrition';
 import { useUI } from '../ui';
-import { openSettingsGroups, type SettingsGroupId } from '../lib/settingsGroups';
+import { CollapsibleGroup as SettingsGroup } from '../components/CollapsibleGroup';
 import { TrainingSettings } from './TrainingSettings';
 import { MemorySettings } from './MemorySettings';
 import { CloudSettings } from './goal/CloudSettings';
@@ -64,37 +64,6 @@ export default function SettingsView() {
         <p className="subtle">{t('settings.version', { version: __APP_VERSION__ })}</p>
       </div>
     </div>
-  );
-}
-
-/**
- * A collapsible Settings block (the design system's <details> panel). The content is a region named by
- * the title. Something outside can open it by setting `open` on the element (e.g. the backup reminder).
- */
-function SettingsGroup({ id, title, children }: { id: SettingsGroupId; title: string; children: ReactNode }) {
-  const headId = useId();
-  const [open, setOpen] = useState(() => openSettingsGroups.has(id));
-  return (
-    <details
-      id={id}
-      className="pm-panel settings-group"
-      open={open}
-      onToggle={(e) => {
-        const now = e.currentTarget.open;
-        setOpen(now);
-        if (now) openSettingsGroups.add(id);
-        else openSettingsGroups.delete(id);
-      }}
-    >
-      <summary className="pm-panel-head">
-        <h2 id={headId} className="pm-panel-title">
-          {title}
-        </h2>
-      </summary>
-      <section className="pm-panel-body stack" aria-labelledby={headId}>
-        {children}
-      </section>
-    </details>
   );
 }
 

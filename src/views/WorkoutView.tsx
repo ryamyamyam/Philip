@@ -13,6 +13,7 @@ import {
   useWorkoutSessions,
 } from '../hooks/useData';
 import { t } from '../i18n';
+import { t18 } from '../i18n/s18';
 import type { ExerciseId } from '../lib/training/exercises';
 import { workoutCardState } from '../lib/training/progress';
 import { todayYmd } from '../lib/date';
@@ -27,7 +28,7 @@ import { PlanView } from './workout/PlanView';
  * Workout section (Story 5). Setup → cycle briefing → today's session; `plan` is the cycle plan.
  */
 export default function WorkoutView({ plan = false }: { plan?: boolean }) {
-  const { navigate } = useUI();
+  const { navigate, openSheet } = useUI();
   // Owner feedback (Nov 5): Workout opens on a calendar; today's session is one tap away.
   const [inSession, setInSession] = useState(false);
   // Story 6 §2: the cycle briefing can open on a day whose workout is already done (no training today).
@@ -122,9 +123,14 @@ export default function WorkoutView({ plan = false }: { plan?: boolean }) {
         }
         right={
           !plan && program ? (
-            <button type="button" className="btn btn-sm btn-ghost" onClick={() => navigate('workoutPlan')}>
-              {t('workout.openPlan')}
-            </button>
+            <div className="workout-head-actions">
+              <button type="button" className="btn btn-sm btn-ghost" onClick={() => openSheet({ kind: 'exportWorkout' })}>
+                {t18('export.button')}
+              </button>
+              <button type="button" className="btn btn-sm btn-ghost" onClick={() => navigate('workoutPlan')}>
+                {t('workout.openPlan')}
+              </button>
+            </div>
           ) : undefined
         }
       />

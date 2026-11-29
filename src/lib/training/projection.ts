@@ -1,0 +1,278 @@
+/**
+ * Story 18 (D-041): the workout projection behind Progress › Progress estimation and the CSV export.
+ * Pure and read-only: it never writes tmHistory, cycles or target plans.
+ *
+ * - Past and running sessions come from `workoutSessions` (done = what he lifted, running = its frozen orders).
+ * - Planned sessions are Philip's orders from the same `buildSession` (and injected load check) the session
+ *   screen uses, on the dates `planDates` gives (one-week moves and day swaps included).
+ * - Each later session assumes the one before was done as ordered: accessories climb one rep a session to
+ *   the top of the range, then one weight step (double progression); bodyweight moves go reps → a set and
+ *   never add load on their own. Deload sessions don't move anything.
+ * - Past the current cycle the next cycle is projected with every lift hitting (TM + the phase step,
+ *   next block, same phase) and flagged `projected`: the cycle briefing still sets the real numbers.
+ */
+import type { CycleRecord, TmRecord, TrainingProgram, WorkoutSession, YMD } from '../../db/types';
+import { addDays } from '../date';
+import type { ExerciseId } from './exercises';
+import { blockForCycle, DAY_LIFT, DELOAD_WEEK, LIFTS, tmIncrement, type Block, type Day, type LiftId, type LoggedAccessorySet, type MainKind, type Phase, type Week } from './program';
+import { tmsForCycle } from './progress';
+import { buildSession, type PlannedExercise, type Prescribed, type SessionInput, type SessionSlot } from './session';
+import { lastSessionIdFor, lastSetsFor } from './sessionLog';
+import { dayOrderFor, isTrainingDate, planDates } from './schedule';
+
+export type SetKind = MainKind | 'accessory';
+
+/** Consecutive identical sets, merged: `kg × reps × sets`. */
+export interface SetGroup {
+  kind: SetKind;
+  /** kg on the bar, per hand (pair), added load (bodyweight) or assistance (assist). null = no number yet. */
+  kg: number | null;
+  reps: number;
+  sets: number;
+  /** AMRAP: at least `reps`. */
+  plus: boolean;
+  warmup: boolean;
+  /** Reps are seconds. */
+  timed: boolean;
+}
+
+export interface ProjectedExercise {
+  slot: SessionSlot;
+  exerciseId: string;
+  groups: SetGroup[];
+}
+
+export type ProjectedStatus = 'done' | 'open' | 'planned' | 'projected';
+
+export interface ProjectedSession {
+  date: YMD;
+  cycle: number;
+  block: Block;
+  week: Week;
+  day: Day;
+  lift: LiftId;
+  status: ProjectedStatus;
+  deload: boolean;
+  exercises: ProjectedExercise[];
+  /** A training max is missing, so Philip has no numbers for this day. */
+  needsTm: boolean;
+}
+
+export interface ProjectionInput {
+  today: YMD;
+  /** Inclusive date range. */
+  from: YMD;
+  to: YMD;
+  program: TrainingProgram;
+  cycles: readonly CycleRecord[];
+  sessions: readonly WorkoutSession[];
+  tmHistory: readonly TmRecord[];
+  choices?: Readonly<Record<string, ExerciseId>>;
+  bodyWeightKg?: number | null;
+  /** The plausibility check (`playbook/loadContext.ts#sessionLoadCheck`), injected like the session screen does. */
+  loadCheck?: SessionInput['loadCheck'];
+}
+
+/* ---------------- Set groups ---------------- */
+
+const sameSet = (a: SetGroup, b: SetGroup) => a.kind === b.kind && a.kg === b.kg && a.reps === b.reps && a.plus === b.plus && a.timed === b.timed;
+
+/** Merges consecutive identical sets (order kept). */
+export function collapse(sets: readonly Omit<SetGroup, 'sets'>[]): SetGroup[] {
+  const out: SetGroup[] = [];
+  for (const s of sets) {
+    const last = out[out.length - 1];
+    if (last && sameSet(last, { ...s, sets: 1 })) last.sets += 1;
+    else out.push({ ...s, sets: 1 });
+  }
+  return out;
+}
+
+/** Philip's orders as set groups (warm-ups included and marked). */
+export function groupsFromPrescription(p: readonly Prescribed[]): SetGroup[] {
+  return collapse(
+    [...p]
+      .sort((a, b) => a.order - b.order)
+      .map((s) => ({
+        kind: s.kind,
+        kg: s.kg,
+        reps: s.kind === 'accessory' ? (s.targetReps ?? s.repMax) : s.repMax,
+        plus: s.kind === 'amrap',
+        warmup: s.kind === 'warmup',
+        timed: s.timed,
+      })),
+  );
+}
+
+/** What he actually lifted in a finished session (done sets only, kinds from the orders). */
+function groupsFromLog(ex: WorkoutSession['exercises'][number]): SetGroup[] {
+  const kindOf = (order: number): Prescribed | undefined => ex.prescription.find((p) => p.order === order);
+  return collapse(
+    [...ex.actual]
+      .filter((a) => a.done && a.reps !== null)
+      .sort((a, b) => a.order - b.order)
+      .map((a) => {
+        const p = kindOf(a.order);
+        const kind: SetKind = p?.kind ?? (ex.slot === 'main' ? 'main' : 'accessory');
+        return { kind, kg: a.kg, reps: a.reps ?? 0, plus: false, warmup: kind === 'warmup', timed: !!p?.timed };
+      }),
+  );
+}
+
+/* ---------------- Projection ---------------- */
+
+interface Ref {
+  date: YMD;
+  cycle: number;
+  week: Week;
+  day: Day;
+}
+
+const nextTrainingDate = (after: YMD, program: TrainingProgram): YMD => {
+  let d = addDays(after, 1);
+  for (let i = 0; i < 400 && !isTrainingDate(d, program.trainingDays, program.weekDays); i++) d = addDays(d, 1);
+  return d;
+};
+
+/** Planned (week, day, date) refs from today up to `to`: the rest of this cycle, then later cycles. */
+function plannedRefs(input: ProjectionInput, cycle: CycleRecord | null): Ref[] {
+  const { program, sessions, today, to } = input;
+  if (!cycle) return [];
+  const out: Ref[] = planDates({
+    today,
+    trainingDays: program.trainingDays ?? null,
+    sessions,
+    cycle: cycle.index,
+    weekDays: program.weekDays ?? null,
+    order: program,
+  }).map((p) => ({ date: p.date, cycle: cycle.index, week: p.week, day: p.day }));
+  // Later cycles: every session, on the usual training days after the last planned one.
+  let last: YMD | null = out.at(-1)?.date ?? null;
+  let c = cycle.index;
+  while ((last ?? today) <= to) {
+    c += 1;
+    let date: YMD;
+    if (last === null) {
+      const todayFree = !sessions.some((s) => s.date === today && s.status !== 'skipped') && isTrainingDate(today, program.trainingDays, program.weekDays);
+      date = todayFree ? today : nextTrainingDate(today, program);
+    } else date = nextTrainingDate(last, program);
+    for (const week of [1, 2, 3, 4] as const) {
+      for (const day of dayOrderFor(program, c, week)) {
+        out.push({ date, cycle: c, week, day });
+        last = date;
+        date = nextTrainingDate(date, program);
+      }
+    }
+    if (c - cycle.index > 3) break; // a 4-week window never needs more
+  }
+  return out.filter((r) => r.date <= to);
+}
+
+/**
+ * Every workout from `from` to `to`: logged ones as lifted, today's running one as frozen, then
+ * Philip's orders projected forward (see the module comment). Sorted by date.
+ */
+export function projectSessions(input: ProjectionInput): ProjectedSession[] {
+  const { program, sessions, tmHistory, from, to } = input;
+  const cycle = input.cycles.find((c) => c.index === program.currentCycle) ?? null;
+  const out: ProjectedSession[] = [];
+
+  // 1. What's in the log.
+  for (const s of sessions) {
+    if (s.date < from || s.date > to || s.status === 'skipped') continue;
+    out.push({
+      date: s.date,
+      cycle: s.cycle,
+      block: s.block,
+      week: s.week,
+      day: s.day,
+      lift: DAY_LIFT[s.day],
+      status: s.status === 'done' ? 'done' : 'open',
+      deload: s.week === DELOAD_WEEK,
+      needsTm: false,
+      exercises: s.exercises
+        .filter((e) => !e.skipped)
+        .map((e) => ({ slot: e.slot, exerciseId: e.exerciseId, groups: s.status === 'done' ? groupsFromLog(e) : groupsFromPrescription(e.prescription) }))
+        .filter((e) => e.groups.length > 0 || s.status !== 'done'),
+    });
+  }
+
+  // 2. Planned and projected sessions.
+  const running = new Set(sessions.filter((s) => s.status === 'in_progress').map((s) => `${s.cycle}-${s.week}-${s.day}`));
+  const refs = plannedRefs(input, cycle).filter((r) => !running.has(`${r.cycle}-${r.week}-${r.day}`));
+  if (!cycle || refs.length === 0) return sortByDate(out);
+
+  const phase: Phase = cycle.phase;
+  const baseTms = tmsForCycle(tmHistory, cycle.index);
+  const tmsFor = (c: number): Record<LiftId, number | null> => {
+    const steps = c - cycle.index;
+    const r = { ...baseTms };
+    for (const l of LIFTS) if (r[l] !== null) r[l] = (r[l] ?? 0) + steps * tmIncrement(l, phase);
+    return r;
+  };
+  const sim = new Map<string, LoggedAccessorySet[]>();
+  const usedOverride = new Set<string>();
+
+  for (const r of refs) {
+    const tms = tmsFor(r.cycle);
+    const block = blockForCycle(r.cycle);
+    const lift = DAY_LIFT[r.day];
+    const base = {
+      date: r.date,
+      cycle: r.cycle,
+      block,
+      week: r.week,
+      day: r.day,
+      lift,
+      status: (r.cycle === cycle.index ? 'planned' : 'projected') as ProjectedStatus,
+      deload: r.week === DELOAD_WEEK,
+    };
+    if (LIFTS.some((l) => tms[l] === null)) {
+      if (r.date >= from) out.push({ ...base, exercises: [], needsTm: true });
+      continue;
+    }
+    const plan = buildSession({
+      cycle: r.cycle,
+      week: r.week,
+      day: r.day,
+      phase,
+      tms: { squat: tms.squat ?? 0, bench: tms.bench ?? 0, rdl: tms.rdl ?? 0, ohp: tms.ohp ?? 0 },
+      ...(input.choices ? { choices: input.choices } : {}),
+      lastSets: (id) => sim.get(id) ?? lastSetsFor(sessions, id),
+      bar: program.bar,
+      weightUnit: program.weightUnit,
+      restBonusSec: r.cycle === cycle.index ? (cycle.restBonusSec ?? 0) : 0,
+      bodyWeightKg: input.bodyWeightKg ?? null,
+      ...(program.availability ? { budgetMin: program.availability.strengthMin } : {}),
+      ...(input.loadCheck ? { loadCheck: input.loadCheck } : {}),
+      // Story 7: a report's next-time order applies to the exercise's next session only.
+      override: (id) => {
+        if (sim.has(id) || usedOverride.has(id)) return null;
+        const o = program.nextOverrides?.find((x) => x.exerciseId === id);
+        return o && lastSessionIdFor(sessions, id) === o.afterSessionId ? o : null;
+      },
+    });
+    if (!base.deload) for (const e of plan.exercises) if (e.slot !== 'main') remember(sim, usedOverride, e);
+    if (r.date >= from) {
+      out.push({
+        ...base,
+        needsTm: false,
+        exercises: plan.exercises.map((e) => ({ slot: e.slot, exerciseId: e.exerciseId, groups: groupsFromPrescription(e.prescription) })),
+      });
+    }
+  }
+  return sortByDate(out);
+}
+
+/** "Done as ordered": the next session's progression reads these sets. */
+function remember(sim: Map<string, LoggedAccessorySet[]>, used: Set<string>, e: PlannedExercise): void {
+  used.add(e.exerciseId);
+  sim.set(
+    e.exerciseId,
+    e.prescription.map((p) => ({ kg: p.kg, reps: p.targetReps ?? p.repMax, done: true })),
+  );
+}
+
+function sortByDate(list: ProjectedSession[]): ProjectedSession[] {
+  return list.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.day - b.day));
+}

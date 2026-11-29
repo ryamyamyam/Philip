@@ -376,3 +376,18 @@ Format: **Decision · Reason · Alternatives · Consequences · Date · Decided 
 - **Alternatives:** writing a new plan row on every day change (dropped: derived targets do it without writes and keep history); a 2.5% 1RM band (kept Story 16's 3% so Home and the card agree).
 - **Consequences:** optional fields only (`program.weekDays/dayRotation/weekSwap`, `treadmill.incline`, `CardioLog.inclineSetting`, `Prescribed.bw`), parsed in backups, `schemaVersion` 1. Some unit expectations updated for PB-2.2 and Bug C.
 - **Date:** 2026-11-17 · **By:** Ryan (owner asks, chart choices, budget) · **Status:** Implemented, 0.17.1
+
+
+## D-041 — Story 18: Strength-only Home line, Progress groups, Progress estimation, workout CSV export (0.18.1)
+- **Context:** Owner, 2026-11-29 (spec `docs/stories/STORY_18.md`): drop the weight/body-fat card from Home, make Progress collapsible like Settings, show every exercise for the next four weeks, and export workouts to Files on the iPhone.
+- **Decision:**
+  1. **Home:** today's line keeps the Strength card only (static, Goal / 4 wk switch kept). Weight and body fat against the plan stay in Progress › Body.
+  2. **Progress groups:** the Settings `<details>` group became `components/CollapsibleGroup.tsx`; Progress has Body · Strength · Goals · Progress estimation. Same rule as Settings (open state kept while the app runs, not stored); Body opens the first time Progress opens in a run, the way Targets sits open on top of Settings.
+  3. **One projection:** `lib/training/projection.ts` feeds both the table and the export. Read-only; Philip's orders from `buildSession` + the PB-8.4 load check on `planDates` dates; later sessions assume every order was hit; the next cycle assumes every lift hits (TM + phase step) and is labelled projected. It's an estimate, never stored, and the cycle briefing still decides real TMs.
+  4. **Table:** every set incl. warm-ups (`*`), identical consecutive sets merged (`weight × reps × sets`, one set without `× 1`), deload weeks read "deload", Monday-start calendar weeks W1–W4 (W1 = this week), inner horizontal scroll with a sticky name column (Progress is not a no-scroll screen).
+  5. **Export:** CSV only (owner), UTF-8 with BOM, CRLF, RFC 4180; share sheet first (Save to Files), download link fallback; "This week" = full week or today onward (his choice); 4 weeks = today to the end of W4. Done sessions export what he lifted.
+  6. **Budget:** new code is lazy (estimation, sheet, strings pack `i18n/s18.ts`); first-screen JS 176.9 / 177 KB, precache 1289 / 1300 KB.
+- **Reason:** owner asks; one projection so the screen and the file can't disagree.
+- **Alternatives:** an .xlsx writer without dependencies (dropped: owner picked CSV); top set only in cells (dropped: owner wants every set); weeks as cycle weeks instead of calendar weeks (dropped: a moved or missed day would shift them).
+- **Consequences:** no Dexie or backup change. The Progress tabs are gone (e2e updated). Accessory projections are optimistic by design; the real orders still come from the session screen.
+- **Date:** 2026-11-29 · **By:** Ryan (owner asks and answers) · **Status:** Implemented, 0.18.1 (Chromium e2e; WebKit on the Mac pending)

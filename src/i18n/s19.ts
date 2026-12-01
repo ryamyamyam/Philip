@@ -46,6 +46,7 @@ export const s19Strings = {
   'chart.axis': '{min} to {max}, {from} to {to}',
   'chart.prLine': '{lift}: PR you entered {pr} ({date}).',
   'chart.estLine': 'Estimated 1RM now {est} ({date}), from {weeks} weeks of top sets.',
+  'chart.estLineOne': 'Estimated 1RM now {est} ({date}).',
   'chart.oneWeek': 'One week logged so far: the line starts with your next one.',
 
   // Time away (PB-9.1): the panel's copy is in s19away.ts (lazy)

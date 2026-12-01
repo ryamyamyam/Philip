@@ -115,7 +115,7 @@ function LiftChart({ lift, weekly, prs, unit, plan, breaks }: { lift: LiftId; we
   const away = first && lastDate ? breaks.filter((b) => b.end >= first && b.start <= lastDate) : [];
   const caption = [
     pr ? t19('chart.prLine', { lift: name, pr: fmtIn(pr.oneRmKg, unit), date: fmtDate(pr.date, 'short') }) : t('strength.noPr', { lift: name }),
-    est ? t19('chart.estLine', { est: fmtIn(est.e1rmKg, unit), date: fmtDate(est.date, 'short'), weeks: weekly.length }) : t('strength.noEst'),
+    est ? t19(weekly.length > 1 ? 'chart.estLine' : 'chart.estLineOne', { est: fmtIn(est.e1rmKg, unit), date: fmtDate(est.date, 'short'), weeks: weekly.length }) : t('strength.noEst'),
     weekly.length === 1 ? t19('chart.oneWeek') : '',
   ]
     .filter(Boolean)

@@ -224,6 +224,31 @@ export const PB_BREAK = {
     { id: 'reentry2', maxDays: 28, loadPct: 0.775, volume: 0.7, weeks: 2, tmPct: null },
     { id: 'reset', maxDays: Infinity, loadPct: 0.85, volume: 0.7, weeks: 2, tmPct: 0.9 },
   ],
+  /**
+   * PB-9.2 (Story 20, owner-approved 2026-12-01): a break of `minDays`+ days counts as the deload when
+   * the next scheduled deload comes within `withinWeeks` training weeks of coming back. Philip asks first
+   * (his pick: skip). On skip only the lifts whose + sets since coming back hit get the TM step.
+   */
+  deloadSkip: { minDays: 5, withinWeeks: 3 },
+} as const;
+
+/**
+ * PB-4.9 (Story 20, owner-approved 2026-12-01): muscle priorities. Direct hard sets a week per muscle;
+ * main-lift work sets count toward their muscle (squat quads, bench chest, RDL hamstrings/glutes, OHP
+ * shoulders); incline work counts for upper chest and chest. Grow = today's menu unchanged. Grow more:
+ * 14–18 sets, at least twice a week, freed slots first, then extra sets (≤ 5 a slot, ≤ 10 a muscle a
+ * session). Maintain: 4–6 sets with heavy loads; slots above the floor are freed (a kept slot never goes
+ * under 2 sets). Every set stays at 1–2 RIR. Within the session budget. `practice` (volume ranges `research`)
+ */
+export const PB_FOCUS = {
+  growMore: { min: 14, max: 18, minDays: 2 },
+  grow: { min: 10, max: 12 },
+  maintain: { min: 4, max: 6 },
+  slotSets: 4,
+  maxSlotSets: 5,
+  minSlotSets: 2,
+  maxPerSession: 10,
+  rir: { min: 1, max: 2 },
 } as const;
 
 /** PB-8: loads, e1RM and plausibility. */

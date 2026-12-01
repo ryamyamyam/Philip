@@ -146,9 +146,9 @@ function LiftChart({ lift, weekly, prs, unit, plan, breaks }: { lift: LiftId; we
                   <rect data-dot="pr" x={x(pr.date) - DOT / 2} y={y(pr.oneRmKg) - DOT / 2} width={DOT} height={DOT} fill="var(--color-notable)" stroke="var(--color-ink)" strokeWidth={1} />
                 </>
               )}
-              {weekly.length > 1 && <polyline fill="none" stroke="var(--cat-sky)" strokeWidth={2} points={weekly.map((p) => `${x(p.date)},${y(p.e1rmKg)}`).join(' ')} />}
+              {weekly.length > 1 && <polyline fill="none" stroke="var(--cat-leaf)" strokeWidth={2} points={weekly.map((p) => `${x(p.date)},${y(p.e1rmKg)}`).join(' ')} />}
               {weekly.map((p) => (
-                <rect key={`e-${p.week}`} data-dot="est" x={x(p.date) - DOT / 2} y={y(p.e1rmKg) - DOT / 2} width={DOT} height={DOT} fill="var(--cat-sky)" stroke="var(--color-ink)" strokeWidth={1} />
+                <rect key={`e-${p.week}`} data-dot="est" x={x(p.date) - DOT / 2} y={y(p.e1rmKg) - DOT / 2} width={DOT} height={DOT} fill="var(--cat-leaf)" stroke="var(--color-ink)" strokeWidth={1} />
               ))}
             </svg>
             <div className="strength-x small num" aria-hidden="true">

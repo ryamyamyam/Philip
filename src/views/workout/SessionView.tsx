@@ -670,6 +670,7 @@ function LiveSession({
         <ExerciseCard
           key={`${ex.slot}-${ex.exerciseId}`}
           ex={ex}
+          at={{ cycle: session.cycle, week: session.week }}
           day={session.day}
           block={session.block}
           unit={unit}
@@ -928,7 +929,7 @@ function Review({ session, cycle, tmHistory, unit, program }: { session: Workout
         const ex = session.exercises.find((e) => e.exerciseId === id);
         if (!ex || ex.slot === 'main') return null;
         const slot = ex.slot as Slot;
-        const m = menuSlot(session.day, slot, session.block);
+        const m = menuSlot(session.day, slot, session.block, { cycle: session.cycle, week: session.week });
         const to = [m.pick, ...m.swaps].find((x) => x !== id && x !== ex.swappedFrom);
         return to ? { day: session.day, slot, to } : null;
       },

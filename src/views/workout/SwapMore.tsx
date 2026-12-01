@@ -22,7 +22,10 @@ export function SwapMore({
   onPick,
   extra,
   radio,
+  at,
 }: {
+  /** Story 20: the session's program week (the focus starts at a week). */
+  at?: { cycle: number; week: 1 | 2 | 3 | 4 };
   day: Day;
   slot: Slot;
   block: Block;
@@ -33,7 +36,7 @@ export function SwapMore({
   /** Radio semantics (menus) instead of plain buttons (live swap). */
   radio?: boolean;
 }) {
-  const more = moreFor(day, slot, block);
+  const more = moreFor(day, slot, block, at);
   const [open, setOpen] = useState(more.includes(current));
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');

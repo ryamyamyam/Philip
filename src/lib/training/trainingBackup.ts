@@ -6,6 +6,8 @@
 import { PB_BREAK } from '../playbook/rules';
 import type { CycleBreak } from './breaks';
 import { CUSTOM_KINDS, cleanCustomName, type CustomExercise } from './custom';
+import type { DeloadCall } from './deload';
+import { MUSCLES, type FocusLevel, type FocusSetting, type FocusSlot } from './focusSlots';
 import type { PhilipDB } from '../../db/db';
 import type {
   AccessoryOverride,
@@ -146,6 +148,50 @@ function program(x: unknown): TrainingProgram | null {
     ...(o.dayRotation != null ? { dayRotation: dayPerm(o.dayRotation, `${p}.dayRotation`) } : {}),
     ...(o.weekSwap != null ? { weekSwap: weekSwap(o.weekSwap, `${p}.weekSwap`) } : {}),
     ...(o.customExercises != null ? { customExercises: list(o.customExercises, `${p}.customExercises`).map((v, i) => customExercise(v, `${p}.customExercises[${i}]`)) } : {}),
+    ...(o.focus != null ? { focus: focus(o.focus, `${p}.focus`) } : {}),
+  };
+}
+
+/** Story 20 (PB-4.9): muscle priorities and the menu changes they made (optional; schemaVersion stays 1). */
+function focus(x: unknown, path: string): FocusSetting {
+  const o = obj(x, path);
+  const lv = obj(o.levels ?? {}, `${path}.levels`);
+  const levels: FocusSetting['levels'] = {};
+  for (const m of MUSCLES) if (lv[m] != null) levels[m] = oneOf(lv, m, ['more', 'grow', 'maintain'] as readonly FocusLevel[], `${path}.levels`);
+  const from = obj(o.from, `${path}.from`);
+  const so = obj(o.slots ?? {}, `${path}.slots`);
+  const slots: Record<string, FocusSlot> = {};
+  for (const [k, v] of Object.entries(so)) {
+    if (!/^D[1-4]-(A1|A2|B)-[ABCD]$/.test(k)) fail(`${path}.slots`, `bad slot ${k}`);
+    const q = `${path}.slots.${k}`;
+    const f = obj(v, q);
+    const kind = oneOf(f, 'kind', ['sets', 'moved'] as const, q);
+    const ids = (key: string) => list(f[key] ?? [], `${q}.${key}`).filter((id): id is string => typeof id === 'string').slice(0, 12);
+    slots[k] = {
+      muscle: oneOf(f, 'muscle', MUSCLES, q),
+      was: oneOf(f, 'was', MUSCLES, q),
+      kind,
+      sets: num(f, 'sets', q, 1, 10),
+      setsWas: num(f, 'setsWas', q, 0, 10),
+      ...(kind === 'moved'
+        ? { pick: str(f, 'pick', q, 60), swaps: ids('swaps').slice(0, 2) as [string, string], more: ids('more'), repMin: num(f, 'repMin', q, 1, 120), repMax: num(f, 'repMax', q, 1, 120) }
+        : {}),
+    };
+    if (kind === 'moved' && slots[k]!.swaps!.length !== 2) fail(q, 'swaps');
+  }
+  return { levels, from: { cycle: num(from, 'cycle', `${path}.from`, 1, 10000), week: int(from, 'week', [1, 2, 3, 4] as const, `${path}.from`) }, slots, setAt: num(o, 'setAt', path) };
+}
+
+/** Story 20 (PB-9.2): his answer to "Skip the deload?" (optional). */
+function deloadCall(x: unknown, path: string): DeloadCall {
+  const o = obj(x, path);
+  if (!isValidYmd(o.since)) fail(path, 'since');
+  return {
+    choice: oneOf(o, 'choice', ['skip', 'keep'] as const, path),
+    at: num(o, 'at', path),
+    since: o.since as string,
+    stepLifts: list(o.stepLifts ?? [], `${path}.stepLifts`).map((v) => oneOf({ lift: v }, 'lift', LIFTS, `${path}.stepLifts`)),
+    skippedIds: list(o.skippedIds ?? [], `${path}.skippedIds`).filter((v): v is string => typeof v === 'string'),
   };
 }
 
@@ -394,6 +440,9 @@ function cycle(x: unknown, i: number): CycleRecord {
       : {}),
     ...(o.breaks != null ? { breaks: list(o.breaks, `${p}.breaks`).map((v, i) => cycleBreak(v, `${p}.breaks[${i}]`)) } : {}),
     ...(o.breakAskDismissed != null ? { breakAskDismissed: isValidYmd(o.breakAskDismissed) ? o.breakAskDismissed : fail(p, 'breakAskDismissed') } : {}),
+    // Story 20 (optional).
+    ...(o.breakAskDismissedAll != null ? { breakAskDismissedAll: list(o.breakAskDismissedAll, `${p}.breakAskDismissedAll`).map((v) => (isValidYmd(v) ? v : fail(p, 'breakAskDismissedAll'))) } : {}),
+    ...(o.deloadCall != null ? { deloadCall: deloadCall(o.deloadCall, `${p}.deloadCall`) } : {}),
   };
 }
 
@@ -418,6 +467,7 @@ function cycleBreak(x: unknown, path: string): CycleBreak {
     choice: oneOf(o, 'choice', ['shift', 'keep'], path),
     tier,
     reentry,
+    ...(o.confessed != null ? { confessed: { back: num(obj(o.confessed, `${path}.confessed`), 'back', path, 0, 100) } } : {}),
     createdAt: num(o, 'createdAt', path),
     undo: {
       deadline: isValidYmd(u.deadline) ? u.deadline : null,
@@ -516,6 +566,7 @@ function session(x: unknown, i: number): WorkoutSession {
     // Story 16 §3.4 (optional).
     ...(o.note != null ? { note: str(o, 'note', p, 1000) } : {}),
     ...(o.noteSavedAt != null ? { noteSavedAt: num(o, 'noteSavedAt', p, 0) } : {}),
+    ...(o.skipReason === 'deload' ? { skipReason: 'deload' as const } : {}),
   };
 }
 

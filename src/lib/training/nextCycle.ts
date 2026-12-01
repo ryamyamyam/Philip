@@ -6,13 +6,18 @@
 import type { CycleRecord, TmRecord, WorkoutSession } from '../../db/types';
 import { LIFTS, nextTm, type LiftId, type TmReason } from './program';
 import { cycleOutcomes, tmsForCycle } from './progress';
+import { stepsAfterSkip } from './deload';
 
 export interface Progression {
   rows: { lift: LiftId; tmKg: number; reason: TmReason }[];
   snapshot: Record<LiftId, number>;
 }
 
-export function progressionFor(tmHistory: readonly TmRecord[], sessions: readonly WorkoutSession[], last: Pick<CycleRecord, 'index' | 'phase'> | null, index: number): Progression {
+/**
+ * Story 20 (PB-9.2): after "Skip the deload" only the lifts in `deloadCall.stepLifts` (their + sets since
+ * coming back hit) get the usual step; the others repeat their TM (reason 'cycle'). Appended, never edited.
+ */
+export function progressionFor(tmHistory: readonly TmRecord[], sessions: readonly WorkoutSession[], last: (Pick<CycleRecord, 'index' | 'phase'> & Partial<Pick<CycleRecord, 'deloadCall'>>) | null, index: number): Progression {
   const before = tmsForCycle(tmHistory, index - 1);
   const snapshot = Object.fromEntries(LIFTS.map((l) => [l, before[l] ?? 0])) as Record<LiftId, number>;
   const rows: Progression['rows'] = [];
@@ -22,7 +27,7 @@ export function progressionFor(tmHistory: readonly TmRecord[], sessions: readonl
   for (const lift of LIFTS) {
     const tm = before[lift];
     if (tm === null) continue;
-    const next = nextTm(tm, lift, last.phase, now[lift], prev[lift] === 'miss');
+    const next = stepsAfterSkip(last.deloadCall, lift) ? nextTm(tm, lift, last.phase, last.deloadCall?.choice === 'skip' ? 'hit' : now[lift], prev[lift] === 'miss') : { tmKg: tm, reason: 'cycle' as TmReason };
     rows.push({ lift, tmKg: next.tmKg, reason: next.reason });
     snapshot[lift] = next.tmKg;
   }

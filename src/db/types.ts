@@ -1,6 +1,8 @@
 /** Persistent data types. All nutrition values are metric (grams, kcal); training loads in kg. */
 import type { CustomExercise } from '../lib/training/custom';
 import type { CycleBreak } from '../lib/training/breaks';
+import type { DeloadCall } from '../lib/training/deload';
+import type { FocusSetting } from '../lib/training/focusSlots';
 import type { Prescribed, SessionSlot } from '../lib/training/session';
 import type { Block, Day, LiftId, Phase, TmReason, Week } from '../lib/training/program';
 import type { CheckinFlag } from '../lib/training/checkin';
@@ -193,6 +195,8 @@ export interface TrainingProgram {
   weekSwap?: { cycle: number; week: 1 | 2 | 3 | 4; order: (1 | 2 | 3 | 4)[] };
   /** Story 19 (OBS-51786D): the owner's own exercises, offered in their menu row. */
   customExercises?: CustomExercise[];
+  /** Story 20 (PB-4.9): muscle priorities and the menu changes they made (optional; backups stay schemaVersion 1). */
+  focus?: FocusSetting;
   createdAt: number;
   updatedAt: number;
 }
@@ -261,6 +265,10 @@ export interface CycleRecord {
   breaks?: CycleBreak[];
   /** Story 19: "No" was answered to "Were you away?" for the gap starting this day. */
   breakAskDismissed?: YMD;
+  /** Story 20 (D-043): every gap start he answered "No" to (asked once per gap). */
+  breakAskDismissedAll?: YMD[];
+  /** Story 20 (PB-9.2): his answer to "Skip the deload?" after a break. */
+  deloadCall?: DeloadCall;
 }
 
 /** What the owner actually did on one set. Never derived from the order unless he taps "As ordered". */
@@ -331,6 +339,8 @@ export interface WorkoutSession {
   /** Story 16 §3.4: the owner's note for the whole session (optional) and when it was saved. */
   note?: string;
   noteSavedAt?: number;
+  /** Story 20 (PB-9.2): closed because he skipped the deload after a break (not a missed day). */
+  skipReason?: 'deload';
 }
 
 /** Cardio after the lifts (Story 7). Planned minutes come from the phase; the rest is the owner's log. */

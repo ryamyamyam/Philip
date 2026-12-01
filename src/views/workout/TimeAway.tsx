@@ -3,22 +3,26 @@ import { DialogBar } from '../../components/DialogBar';
 import { GymCharacter } from '../../components/GymCharacter';
 import { useToast } from '../../components/Toast';
 import { dismissGap, logBreak, previewBreak, undoBreak, type BreakPreview } from '../../db/breakRepo';
-import type { CycleRecord, YMD } from '../../db/types';
+import type { CycleRecord, TrainingProgram, WorkoutSession, YMD } from '../../db/types';
+import { t20 } from '../../i18n/s20';
 import { t } from '../../i18n';
 import { ta, type S19AwayKey } from '../../i18n/s19away';
-import { addDays, daysBetween, todayYmd } from '../../lib/date';
+import { addDays, daysBetween, todayYmd, toYmd } from '../../lib/date';
 import { fmtDate } from '../../lib/format';
-import { breakDays, UNDO_MS, type BreakActivity, type BreakChoice, type BreakRange } from '../../lib/training/breaks';
+import { breakDays, gapToAsk, pastGaps, UNDO_MS, type BreakActivity, type BreakChoice, type BreakRange } from '../../lib/training/breaks';
 
 const ACTS: BreakActivity[] = ['none', 'light', 'trained'];
 const md = (d: YMD) => fmtDate(d, 'short');
 
-/** Story 19 (PB-9.1): "Were you away?" above the calendar, once per gap. */
-export function AwayPrompt({ gap, onYes }: { gap: BreakRange; onYes: () => void }) {
+/**
+ * Story 19 (PB-9.1): "Were you away?" above the calendar, once per gap. Story 20: also for an earlier gap
+ * in the cycle he never explained (`past`), with its own wording.
+ */
+export function AwayPrompt({ gap, onYes, past = false }: { gap: BreakRange; onYes: () => void; past?: boolean }) {
   return (
     <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose="phone" framing="bust" scale={2} className="pm-dialog-portrait" />}>
-      <span className="stack-sm">
-        <span>{ta('away.ask', { from: md(gap.start), to: md(gap.end) })}</span>
+      <span className="stack-sm" data-testid="away-prompt">
+        <span>{past ? t20('gap.askPast', { from: md(gap.start), to: md(gap.end) }) : ta('away.ask', { from: md(gap.start), to: md(gap.end) })}</span>
         <span className="row-wrap">
           <button type="button" className="btn btn-sm btn-primary" onClick={onYes}>
             {ta('away.yes')}
@@ -79,6 +83,7 @@ export function TimeAwayPanel({ cycle, initial, onClose }: { cycle: CycleRecord;
     onClose();
   };
 
+  const back = preview?.back ?? 0;
   const tierLine = preview ? ta(`away.tier.${preview.tier}` as S19AwayKey, { n: preview.reentry?.sessions ?? 0 }) : null;
   return (
     <section className="card stack-sm" aria-labelledby={`${id}-h`} data-testid="time-away">
@@ -95,6 +100,7 @@ export function TimeAwayPanel({ cycle, initial, onClose }: { cycle: CycleRecord;
       </div>
       {!valid && <p className="small" role="alert">{ta('away.bad')}</p>}
       {overlaps && <p className="small" role="alert">{ta('away.overlap')}</p>}
+      {back === 0 && (
       <fieldset className="stack-sm">
         <legend className="field-label">{ta('away.activity')}</legend>
         <div className="segmented segmented-sm" role="radiogroup" aria-label={ta('away.activity')}>
@@ -105,7 +111,21 @@ export function TimeAwayPanel({ cycle, initial, onClose }: { cycle: CycleRecord;
           ))}
         </div>
       </fieldset>
-      {preview && valid && !overlaps && (
+      )}
+      {preview && valid && !overlaps && back > 0 && (
+        // Story 20 (D-043): he is already back. The workouts since count as the re-entry; only the goal date moves.
+        <div className="stack-sm" data-testid="away-back">
+          <p className="small num">{ta('away.days', { n: breakDays({ start, end }) })}</p>
+          <p>{back === 1 ? t20('gap.back.one') : t20('gap.back.many', { n: back })}</p>
+          <p className="small">{t20('gap.backShift', { n: preview.days })}</p>
+          <p className="small muted">{t20('gap.food')}</p>
+          {preview.deadlineFrom && preview.deadlineTo && preview.deadlineFrom !== preview.deadlineTo && (
+            <p className="small num">{ta('away.deadline', { from: md(preview.deadlineFrom), to: md(preview.deadlineTo) })}</p>
+          )}
+          <p className="small muted">{ta('away.basis')}</p>
+        </div>
+      )}
+      {preview && valid && !overlaps && back === 0 && (
         <>
           <p className="small num">{ta('away.days', { n: breakDays({ start, end }) })}</p>
           <p>{tierLine}</p>
@@ -142,22 +162,39 @@ export function TimeAwayPanel({ cycle, initial, onClose }: { cycle: CycleRecord;
   );
 }
 
-/** Cycle plan: Log a break, plus this cycle's breaks with Undo for 24 h. */
-export function BreaksCard({ cycle }: { cycle: CycleRecord }) {
+/**
+ * Story 20 (D-043): the dates "Tell Philip about a gap" starts with: the newest unexplained gap in the
+ * cycle (answered "No" or not), else the gap right before today, else the last week.
+ */
+export function suggestedGap(cycle: CycleRecord, sessions: readonly WorkoutSession[], program: Pick<TrainingProgram, 'trainingDays' | 'weekDays'>, today: YMD): BreakRange {
+  const base = { today, sessions, cycleStart: toYmd(new Date(cycle.startedAt)), trainingDays: program.trainingDays, weekDays: program.weekDays ?? null, breaks: cycle.breaks };
+  return pastGaps(base)[0] ?? gapToAsk(base) ?? { start: addDays(today, -7), end: addDays(today, -1) };
+}
+
+/** Cycle plan: Log a break, Tell Philip about a gap (Story 20), plus this cycle's breaks with Undo for 24 h. */
+export function BreaksCard({ cycle, sessions, program }: { cycle: CycleRecord; sessions?: readonly WorkoutSession[]; program?: Pick<TrainingProgram, 'trainingDays' | 'weekDays'> }) {
   const toast = useToast();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<null | 'log' | 'tell'>(null);
   const now = Date.now();
   const list = cycle.breaks ?? [];
   return (
     <section className="card stack-sm" aria-label={ta('away.title')}>
       {open ? (
-        <TimeAwayPanel cycle={cycle} onClose={() => setOpen(false)} />
+        <TimeAwayPanel cycle={cycle} {...(open === 'tell' && sessions && program ? { initial: suggestedGap(cycle, sessions, program, todayYmd()) } : {})} onClose={() => setOpen(null)} />
       ) : (
         <>
           <p className="small">{ta('away.logHint')}</p>
-          <button type="button" className="btn btn-block" onClick={() => setOpen(true)}>
-            {ta('away.log')}
-          </button>
+          {sessions && program && <p className="small">{t20('gap.tellHint')}</p>}
+          <div className="row-wrap">
+            <button type="button" className="btn" onClick={() => setOpen('log')}>
+              {ta('away.log')}
+            </button>
+            {sessions && program && (
+              <button type="button" className="btn" onClick={() => setOpen('tell')} data-testid="tell-gap">
+                {t20('gap.tell')}
+              </button>
+            )}
+          </div>
         </>
       )}
       {list.length > 0 && (

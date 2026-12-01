@@ -7,6 +7,7 @@
  * days. Every proposal is checked here against the same kind of bounds the rule engine keeps; anything
  * out of bounds or not in Philip's approved menu is dropped. Nothing changes until the owner taps Apply.
  */
+import { focusSlotFor } from './focusSlots';
 import type { CoachChange, CoachMessage, CoachThread, IsoWeekday, WorkoutSession } from '../../db/types';
 import { exerciseFor, LOAD_RULE, loadKind, menuSlot, type ExerciseId, type Slot } from './exercises';
 import { blockForCycle, DAY_LIFT, LIFTS, missedLoad, roundTo, type Day, type LiftId, type Phase } from './program';
@@ -71,6 +72,12 @@ export function contextText(c: CoachContext): string {
   lines.push(`Phase: ${c.phase}. Cycle ${s.cycle}, block ${block}, week ${s.week} (week 4 is a deload), day ${s.day} (${DAY_LIFT[s.day]} day).`);
   lines.push(`Training maxes (kg): ${LIFTS.map((l) => `${l} ${c.tms[l] ?? 'unknown'}`).join(', ')}.`);
   lines.push(`Training weekdays (1 = Mon … 7 = Sun): ${c.trainingDays.join(', ')}.`);
+  // Story 20 (PB-4.9): slots the owner's Focus re-picked or re-sized today.
+  const focused = s.exercises
+    .filter((e) => e.slot !== 'main')
+    .map((e) => ({ e, f: focusSlotFor(s.day, e.slot, block, { cycle: s.cycle, week: s.week }) }))
+    .filter((x) => x.f);
+  if (focused.length) lines.push(`Focus (PB-4.9) changed today's slots: ${focused.map(({ e, f }) => `${e.slot} ${f!.kind === 'moved' ? `now trains ${f!.muscle} (was ${f!.was})` : `${f!.muscle} at ${f!.sets} sets (was ${f!.setsWas})`}`).join('; ')}. Judge these by their new job.`);
   lines.push('Today, in the order done (ordered vs actual; dumbbell weights are per hand):');
   for (const e of s.exercises) {
     const work = e.prescription.filter((p) => p.kind !== 'warmup');

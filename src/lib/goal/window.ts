@@ -97,7 +97,7 @@ export function goalWindow(i: WindowInput): GoalWindow {
     maintenanceKcal,
     reliable,
     sessionsDone: mine.filter((s) => s.status === 'done').length,
-    sessionsSkipped: mine.filter((s) => s.status === 'skipped').length,
+    sessionsSkipped: mine.filter((s) => s.status === 'skipped' && s.skipReason !== 'deload').length,
     sessionsPlanned: Math.min(16, Math.round((days / 7) * 4)),
     lifts: liftTrends(mine),
   };

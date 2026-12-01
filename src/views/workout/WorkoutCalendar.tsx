@@ -87,7 +87,8 @@ export function WorkoutCalendar({ sessions, state, program, cycle, tmHistory, pr
   const [month, setMonth] = useState(monthStart(today));
   const byDate = useMemo(() => {
     const m = new Map<string, WorkoutSession[]>();
-    for (const s of sessions) m.set(s.date, [...(m.get(s.date) ?? []), s]);
+    // Story 20 (PB-9.2): a skipped deload is not a missed day; it isn't shown as one.
+    for (const s of sessions) if (s.skipReason !== 'deload') m.set(s.date, [...(m.get(s.date) ?? []), s]);
     return m;
   }, [sessions]);
   const planned = useMemo(

@@ -4,7 +4,11 @@
  * (`why.D<day>-<slot>`).
  */
 import { customById, customInfo, customsForRow } from './custom';
-import type { Block, Day, LiftId } from './program';
+import { focusSlotFor } from './focusSlots';
+import type { Block, Day, LiftId, Week } from './program';
+
+/** Story 20 (PB-4.9): which program week a menu is for (focus changes start at a week). */
+export type At = { cycle: number; week: Week };
 
 export type Slot = 'A1' | 'A2' | 'B';
 
@@ -177,11 +181,19 @@ export const MENU: readonly MenuSlot[] = [
 
 export const slotKey = (day: Day, slot: Slot, block: Block): string => `D${day}-${slot}-${block}`;
 
-export function menuSlot(day: Day, slot: Slot, block: Block): MenuSlot {
+export function menuSlot(day: Day, slot: Slot, block: Block, at?: At): MenuSlot {
   const m = MENU.find((s) => s.day === day && s.slot === slot && s.block === block);
   if (!m) throw new Error(`No menu slot ${slotKey(day, slot, block)}`);
+  // Story 20 (PB-4.9): a slot the focus moved to another muscle has its own pick, swaps and rep range.
+  const f = focusSlotFor(day, slot, block, at);
+  if (f?.kind === 'moved' && f.pick && f.swaps) {
+    return { ...m, pick: f.pick as ExerciseId, swaps: f.swaps as [ExerciseId, ExerciseId], repMin: f.repMin ?? m.repMin, repMax: f.repMax ?? m.repMax };
+  }
   return m;
 }
+
+/** Story 20: the slot trains another muscle now (its row's own exercises don't fit it). */
+const moved = (day: Day, slot: Slot, block: Block, at?: At): boolean => focusSlotFor(day, slot, block, at)?.kind === 'moved';
 
 /**
  * Story 19 (OBS-51786D): more options per menu row, shown under the two approved swaps. Same movement
@@ -218,17 +230,20 @@ export const FREE: ReadonlySet<ExerciseId> = new Set<ExerciseId>([
 export const rowKey = (day: Day, slot: Slot): string => `D${day}-${slot}`;
 
 /** Philip's pick, the two approved swaps, then the more options (no repeats). */
-export function optionsFor(day: Day, slot: Slot, block: Block): ExerciseId[] {
-  const m = menuSlot(day, slot, block);
-  const more = MORE[`${rowKey(day, slot)}-${block}`] ?? MORE[rowKey(day, slot)] ?? [];
+export function optionsFor(day: Day, slot: Slot, block: Block, at?: At): ExerciseId[] {
+  const m = menuSlot(day, slot, block, at);
+  const f = focusSlotFor(day, slot, block, at);
+  const more = f?.kind === 'moved' ? ((f.more ?? []) as ExerciseId[]) : (MORE[`${rowKey(day, slot)}-${block}`] ?? MORE[rowKey(day, slot)] ?? []);
   return [...new Set<ExerciseId>([m.pick, ...m.swaps, ...more])];
 }
 
 /** The more options only (what shows under "More options"), plus the owner's own exercises for the row. */
-export function moreFor(day: Day, slot: Slot, block: Block): string[] {
-  const m = menuSlot(day, slot, block);
+export function moreFor(day: Day, slot: Slot, block: Block, at?: At): string[] {
+  const m = menuSlot(day, slot, block, at);
   const top = new Set<string>([m.pick, ...m.swaps]);
-  return [...optionsFor(day, slot, block).filter((id) => !top.has(id)), ...customsForRow(rowKey(day, slot)).map((c) => c.id)];
+  // Story 20: his own exercises belong to the row's muscle; a moved slot doesn't offer them.
+  const own = moved(day, slot, block, at) ? [] : customsForRow(rowKey(day, slot)).map((c) => c.id);
+  return [...optionsFor(day, slot, block, at).filter((id) => !top.has(id)), ...own];
 }
 
 /** The exercise for a slot: the owner's sticky swap if it's offered in this slot, otherwise Philip's pick. */
@@ -237,11 +252,13 @@ export function exerciseFor(
   slot: Slot,
   block: Block,
   choices: Readonly<Record<string, ExerciseId>> = {},
+  at?: At,
 ): ExerciseId {
-  const m = menuSlot(day, slot, block);
+  const m = menuSlot(day, slot, block, at);
   const chosen = choices[slotKey(day, slot, block)];
   if (!chosen) return m.pick;
-  if (optionsFor(day, slot, block).includes(chosen)) return chosen;
+  // Story 20: a sticky swap stays while it still fits the slot (it is one of the slot's options).
+  if (optionsFor(day, slot, block, at).includes(chosen)) return chosen;
   const custom = customById(chosen);
-  return custom && custom.row === rowKey(day, slot) ? chosen : m.pick;
+  return custom && custom.row === rowKey(day, slot) && !moved(day, slot, block, at) ? chosen : m.pick;
 }

@@ -181,7 +181,7 @@ export function projectSessions(input: ProjectionInput): ProjectedSession[] {
 
   // 1. What's in the log.
   for (const s of sessions) {
-    if (s.date < from || s.date > to || s.status === 'skipped') continue;
+    if (s.date < from || s.date > to || s.status === 'skipped') continue; // incl. a skipped deload (Story 20)
     out.push({
       date: s.date,
       cycle: s.cycle,
@@ -206,10 +206,15 @@ export function projectSessions(input: ProjectionInput): ProjectedSession[] {
 
   const phase: Phase = cycle.phase;
   const baseTms = tmsForCycle(tmHistory, cycle.index);
+  // Story 20 (PB-9.2): after a skipped deload the first step goes only to the lifts that earned it.
+  const skip = cycle.deloadCall?.choice === 'skip' ? cycle.deloadCall : null;
   const tmsFor = (c: number): Record<LiftId, number | null> => {
     const steps = c - cycle.index;
     const r = { ...baseTms };
-    for (const l of LIFTS) if (r[l] !== null) r[l] = (r[l] ?? 0) + steps * tmIncrement(l, phase);
+    for (const l of LIFTS) {
+      const n = skip && steps > 0 && !skip.stepLifts.includes(l) ? steps - 1 : steps;
+      if (r[l] !== null) r[l] = (r[l] ?? 0) + n * tmIncrement(l, phase);
+    }
     return r;
   };
   const sim = new Map<string, LoggedAccessorySet[]>();

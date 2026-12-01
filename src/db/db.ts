@@ -18,6 +18,7 @@ import type {
 } from './types';
 
 import { setCustomExercises } from '../lib/training/custom';
+import { setFocus } from '../lib/training/focusSlots';
 
 export class PhilipDB extends Dexie {
   profile!: EntityTable<Profile, 'id'>;
@@ -84,13 +85,21 @@ export class PhilipDB extends Dexie {
     // Story 19 (OBS-51786D): whoever reads or writes the program refreshes the custom exercises the
     // pure training code looks up (names, load kind). No schema change.
     this.trainingProgram.hook('reading', (p?: TrainingProgram) => {
-      if (p) setCustomExercises(p.customExercises);
+      if (p) {
+        setCustomExercises(p.customExercises);
+        setFocus(p.focus);
+      }
       return p as TrainingProgram;
     });
-    this.trainingProgram.hook('creating', (_k, p) => void setCustomExercises(p?.customExercises));
+    this.trainingProgram.hook('creating', (_k, p) => {
+      setCustomExercises(p?.customExercises);
+      setFocus(p?.focus);
+    });
     this.trainingProgram.hook('updating', (mods, _k, p) => {
-      const next = 'customExercises' in mods ? (mods as Partial<TrainingProgram>).customExercises : p?.customExercises;
-      setCustomExercises(next);
+      const m = mods as Partial<TrainingProgram>;
+      setCustomExercises('customExercises' in mods ? m.customExercises : p?.customExercises);
+      // Story 20 (PB-4.9): the focus menu changes, refreshed the same way.
+      setFocus('focus' in mods ? m.focus : p?.focus);
     });
   }
 }

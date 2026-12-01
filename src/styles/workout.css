@@ -247,7 +247,7 @@
   background: var(--color-notable);
 }
 .strength-dot-est {
-  background: var(--cat-sky);
+  background: var(--cat-leaf);
 }
 /* Story 19 (OBS-AC2F9A): scale on the left, dates underneath, PR as a red reference line */
 .strength-dot-away {
@@ -805,7 +805,9 @@
   top: 1px;
   right: 1px;
   line-height: 0;
-  color: var(--color-action);
+  /* Story 20: Strength reads green everywhere (pm-cat-leaf), outlined in ink for contrast. */
+  color: var(--cat-leaf);
+  filter: drop-shadow(1px 0 0 var(--color-ink)) drop-shadow(-1px 0 0 var(--color-ink)) drop-shadow(0 1px 0 var(--color-ink)) drop-shadow(0 -1px 0 var(--color-ink));
 }
 .cal-strength svg {
   width: var(--space-3);
@@ -912,4 +914,34 @@
 }
 .est-done {
   background: var(--color-success-soft);
+}
+
+/* Story 20 (PB-4.9): Settings › Training › Focus */
+.focus-row {
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+.focus-table .focus-muscle {
+  white-space: normal;
+  min-width: 7rem;
+}
+.focus-table .focus-aim {
+  white-space: normal;
+}
+.focus-table .focus-aim > span {
+  display: block;
+  width: fit-content;
+}
+.focus-st-short,
+.focus-st-over {
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+}
+.focus-st-ok {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+.focus-tag {
+  margin: 0;
 }

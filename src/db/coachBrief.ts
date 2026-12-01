@@ -62,6 +62,7 @@ export async function loadBrief(today: string, opts: { excludeSessionId?: string
       chat,
       excludeSessionId: opts.excludeSessionId ?? null,
       name: exName,
+      focus: program?.focus ?? null,
     });
   });
 }

@@ -58,7 +58,7 @@ export function PlanView({
         <ReplanButton line />
       </section>
       <Suspense fallback={null}>
-        <BreaksCard cycle={cycle} />
+        <BreaksCard cycle={cycle} sessions={sessions} program={program} />
       </Suspense>
       <section className="card stack-sm plan-learn" aria-label={tl('learn.title')}>
         <p className="small">{tl('learn.cardLine')}</p>

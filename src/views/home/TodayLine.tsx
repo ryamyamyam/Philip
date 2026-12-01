@@ -71,7 +71,7 @@ export default function TodayLine({ today, cycle, cycles, sessions, unit }: Toda
 
   if (!data) {
     return (
-      <section className="tl tl-empty pm-cart pm-cat-teal" aria-label={t17('line.title')}>
+      <section className="tl tl-empty pm-cart pm-cat-leaf" aria-label={t17('line.title')}>
         <span className="pm-cart-label">{t17('line.title')}</span>
         <span className="pm-cart-sub">{t17('line.noGoal')}</span>
         <button type="button" className="btn btn-sm btn-secondary" onClick={() => openSheet({ kind: 'goal', manual: true })}>
@@ -95,7 +95,7 @@ export default function TodayLine({ today, cycle, cycles, sessions, unit }: Toda
           ))}
         </div>
       </div>
-      <button type="button" className="tl-card pm-cart pm-cat-sky" aria-label={strengthAria(data.lifts, wl)} onClick={() => {
+      <button type="button" className="tl-card pm-cart pm-cat-leaf" aria-label={strengthAria(data.lifts, wl)} onClick={() => {
           openSettingsGroup('progress-strength');
           navigate('progress');
         }}

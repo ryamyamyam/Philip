@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { SwapMore } from './workout/SwapMore';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Icon } from '../components/Icon';
@@ -9,7 +9,10 @@ import type { IsoWeekday, TrainingProgram, WorkoutSession } from '../db/types';
 import { t17 } from '../i18n/s17';
 import { defaultDaysFor, squatRdlTooClose, trainingDaysOrDefault } from '../lib/training/schedule';
 import { YourTime } from './goal/YourTime';
-import { useMeta, useProfile, useSlotChoices, useTrainingProgram, useWorkoutSessions } from '../hooks/useData';
+import { useCycles, useMeta, useProfile, useSlotChoices, useTrainingProgram, useWorkoutSessions } from '../hooks/useData';
+import { t20 } from '../i18n/s20';
+import { focusSlotFor } from '../lib/training/focusSlots';
+import { focusSummary, muscleName } from './workout/focusCopy';
 import { isStandalone } from '../lib/pwa';
 import { pushConfig, pushSupported, scheduleRestAlert, subscribeRestAlerts, unsubscribeRestAlerts, type StoredSubscription } from '../services/restPush';
 import { t, type StringKey } from '../i18n';
@@ -23,6 +26,9 @@ import { useUI } from '../ui';
 import { UnitSwitch } from './workout/SetupView';
 import { TreadmillSettings } from './TreadmillSettings';
 import { fmtIn, fromDisplay } from './workout/units';
+
+// Story 20 (PB-4.9): the Focus editor and planner load only when opened.
+const FocusSettings = lazy(() => import('./workout/FocusSettings'));
 
 const LIFT_KEY: Record<LiftId, StringKey> = { squat: 'exercise.squat', bench: 'exercise.bench', rdl: 'exercise.rdl', ohp: 'exercise.ohp' };
 const exName = (id: string) => t(`exercise.${id}` as StringKey);
@@ -50,11 +56,37 @@ export function TrainingSettings() {
           <Retest program={program} />
           <BarSettings program={program} />
           <TreadmillSettings program={program} />
+          <Focus program={program} sessions={sessions} choices={Object.fromEntries(choices.map((c) => [c.slotKey, c.exerciseId])) as Record<string, ExerciseId>} />
           <Menu program={program} choices={Object.fromEntries(choices.map((c) => [c.slotKey, c.exerciseId])) as Record<string, ExerciseId>} />
           <Danger program={program} sessions={sessions} />
         </>
       )}
     </div>
+  );
+}
+
+/** Story 20 (PB-4.9): Focus — the current setting in one line, and the editor (lazy). */
+function Focus({ program, sessions, choices }: { program: TrainingProgram; sessions: readonly WorkoutSession[]; choices: Record<string, ExerciseId> }) {
+  const cycles = useCycles();
+  const [open, setOpen] = useState(false);
+  const summary = focusSummary(program.focus?.levels);
+  return (
+    <section className="stack-sm" aria-labelledby="focus-h" data-testid="focus-card">
+      <h3 id="focus-h">{t20('focus.title')}</h3>
+      {open && cycles ? (
+        <Suspense fallback={null}>
+          <FocusSettings program={program} cycles={cycles} sessions={sessions} choices={choices} onClose={() => setOpen(false)} />
+        </Suspense>
+      ) : (
+        <>
+          <p className="small">{summary ?? t20('focus.summaryAll')}</p>
+          {summary && program.focus && <p className="small muted num">{t20('focus.summaryFrom', { w: program.focus.from.week, c: program.focus.from.cycle })}</p>}
+          <button type="button" className="btn btn-secondary btn-block" onClick={() => setOpen(true)} data-testid="focus-open">
+            {t20('focus.open')}
+          </button>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -316,9 +348,16 @@ function Menu({ program, choices }: { program: TrainingProgram; choices: Record<
       {(['A1', 'A2', 'B'] as const).map((slot) => {
         const m = menuSlot(day, slot, block);
         const current = exerciseFor(day, slot, block, choices);
+        // Story 20 (PB-4.9): what the focus changed in this slot.
+        const f = focusSlotFor(day, slot, block);
         return (
           <fieldset key={slot} className="setup-lift">
             <legend>{t(`session.slot.${slot}` as StringKey)}</legend>
+            {f && (
+              <p className="small focus-tag" data-testid="focus-tag">
+                <span className="pm-pill">{f.kind === 'moved' ? t20('focus.tagMoved', { m: muscleName(f.muscle), n: f.sets }) : t20('focus.tagSets', { n: f.sets, was: f.setsWas })}</span>
+              </p>
+            )}
             <div className="menu-options" role="radiogroup" aria-label={t(`session.slot.${slot}` as StringKey)}>
               {[m.pick, ...m.swaps].map((id) => (
                 <button

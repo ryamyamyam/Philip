@@ -3,6 +3,7 @@
  * Pure. The result is frozen onto the stored session; later rule changes never rewrite it.
  */
 import { exerciseFor, exerciseInfo, MAIN_EXERCISE, menuSlot, type ExerciseId, type Slot } from './exercises';
+import { focusSlotFor } from './focusSlots';
 import { startingKg, startRule } from './startLoad';
 import type { LoadReason } from '../playbook/loads';
 import { PB_BODYWEIGHT } from '../playbook/rules';
@@ -189,12 +190,16 @@ function mainExercise(input: SessionInput, block: Block, lift: LiftId, bar: BarS
 }
 
 function accessory(input: SessionInput, block: Block, slot: Slot, unit: PlateUnit): PlannedExercise {
-  const id = exerciseFor(input.day, slot, block, input.choices);
-  const m = menuSlot(input.day, slot, block);
+  const at = { cycle: input.cycle, week: input.week };
+  const id = exerciseFor(input.day, slot, block, input.choices, at);
+  const m = menuSlot(input.day, slot, block, at);
   const info = exerciseInfo(id);
   const rules = accessoryRules(block, input.week);
   let sets = rules.sets;
-  if (input.week !== DELOAD_WEEK) {
+  // Story 20 (PB-4.9): the focus sets this slot's work sets outright (phase already counted when it was planned).
+  const focus = input.week !== DELOAD_WEEK ? focusSlotFor(input.day, slot, block, at) : null;
+  if (focus) sets = focus.sets;
+  else if (input.week !== DELOAD_WEEK) {
     if (input.phase === 'lose' && slot === 'B') sets = PHASE_ACCESSORY.cutSlotBSets;
     if (input.phase === 'gain' && slot !== 'B') sets += PHASE_ACCESSORY.bulkExtraSets;
   }

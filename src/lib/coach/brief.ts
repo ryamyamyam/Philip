@@ -6,6 +6,8 @@
  * and the brief stops at BRIEF_BUDGET.chars, so a long history never blows the free-tier request size
  * or slows the reply. Facts only; no advice is generated here.
  */
+import type { FocusSetting } from '../training/focusSlots';
+import { focusLine } from './focusText';
 import type { CoachNote, CycleRecord, Macros, Sex, TmRecord, WeightEntry, WorkoutSession, YMD } from '../../db/types';
 import { ageOn, addDays, toYmd } from '../date';
 import { rollingWeight } from '../training/cycleGoal';
@@ -66,6 +68,8 @@ export interface BriefInput {
   /** A session the prompt already details (today's report): left out of "Recent workouts". */
   excludeSessionId?: string | null;
   name: (exerciseId: string) => string;
+  /** Story 20 (PB-4.9): the owner's muscle priorities. */
+  focus?: FocusSetting | null;
 }
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -143,9 +147,20 @@ function programSection(i: BriefInput): string[] {
   // Story 19 (PB-9.1): time away, so Philip can say why loads are lighter on purpose.
   for (const b of cycle?.breaks ?? []) {
     lines.push(
-      `Time away: ${b.start} to ${b.end} (${b.activity === 'none' ? 'no training' : b.activity === 'light' ? 'light activity' : 'trained elsewhere'}), schedule ${b.choice === 'shift' ? 'shifted' : 'kept'}${b.reentry ? `; first ${b.reentry.sessions} workouts back at ${Math.round(b.reentry.loadPct * 100)}% loads, ~${Math.round(b.reentry.volume * 100)}% of the sets, on purpose (PB-9.1)` : '; loads unchanged'}.`,
+      `Time away: ${b.start} to ${b.end} (${b.activity === 'none' ? 'no training' : b.activity === 'light' ? 'light activity' : 'trained elsewhere'}), schedule ${b.choice === 'shift' ? 'shifted' : 'kept'}${b.reentry ? `; first ${b.reentry.sessions} workouts back at ${Math.round(b.reentry.loadPct * 100)}% loads, ~${Math.round(b.reentry.volume * 100)}% of the sets, on purpose (PB-9.1)` : '; loads unchanged'}${b.confessed ? `; told after the fact, ${b.confessed.back} workouts already done since, which count as the re-entry` : ''}.`,
     );
   }
+  // Story 20 (PB-9.2): the deload decision after a break.
+  const dc = cycle?.deloadCall;
+  if (dc) {
+    lines.push(
+      dc.choice === 'skip'
+        ? `Deload skipped (PB-9.2): the break ending ${dc.since} counted as the deload. Next cycle's TM step only for ${dc.stepLifts.length ? dc.stepLifts.join(', ') : 'no lift'} (+ sets hit since coming back); the others repeat their TM.`
+        : `Deload kept after the break ending ${dc.since} (owner's choice, PB-9.2).`,
+    );
+  }
+  const fl = focusLine(i.focus);
+  if (fl) lines.push(fl);
   return lines;
 }
 

@@ -21,6 +21,8 @@ async function setUp(page: Page, at = '2026-11-30T10:00:00') {
   await seedWeights(page, [79.8, 80, 80.1]);
   await page.reload();
   await main(page).getByRole('button', { name: 'Start cycle 1' }).click();
+  // Story 20: wait for the cycle to be written before a test moves the clock and reloads.
+  await expect(main(page).getByRole('button', { name: 'Start cycle 1' })).toHaveCount(0);
 }
 const group = (page: Page, name: string) => main(page).locator('details.settings-group', { has: page.getByRole('heading', { name, exact: true }) });
 const setUnit = async (page: Page, unit: 'kg' | 'lb') => {

@@ -9,7 +9,7 @@ import { todayYmd, toYmd } from '../lib/date';
 import { blockForCycle, LIFTS } from '../lib/training/program';
 import { tmsForCycle } from '../lib/training/progress';
 import { planDates, trainingDaysOrDefault } from '../lib/training/schedule';
-import { breakDays, pb9For, shiftedDeadline, trainingDatesIn, UNDO_MS, type BreakActivity, type BreakChoice, type BreakRange, type CycleBreak } from '../lib/training/breaks';
+import { breakDays, doneSince, pb9For, shiftedDeadline, trainingDatesIn, UNDO_MS, type BreakActivity, type BreakChoice, type BreakRange, type CycleBreak } from '../lib/training/breaks';
 
 export interface BreakInput extends BreakRange {
   activity: BreakActivity;
@@ -29,6 +29,12 @@ export interface BreakPreview {
   /** The last planned workout (goal day) after the change. */
   goalDayFrom: YMD | null;
   goalDayTo: YMD | null;
+  /**
+   * Story 20 (D-043): workouts done after the break (he was already back). When > 0 the re-entry and any
+   * TM change count as done, and only "Shift everything" is offered (Keep my dates would close upcoming
+   * sessions, not the missed ones).
+   */
+  back: number;
 }
 
 async function current(database: PhilipDB) {
@@ -53,8 +59,10 @@ function skippedRefs(ctx: Ctx, r: BreakRange, today: YMD) {
   return planDates({ ...base, today }).filter((p) => p.date >= r.start && p.date <= r.end);
 }
 
-function previewFor(ctx: Ctx, input: BreakInput, today: YMD): BreakPreview {
+function previewFor(ctx: Ctx, raw: BreakInput, today: YMD): BreakPreview {
   const { program, cycle, sessions } = ctx;
+  const back = raw.end < today ? doneSince(raw.end, sessions, today) : 0;
+  const input: BreakInput = back > 0 ? { ...raw, choice: 'shift' } : raw;
   const days = breakDays(input);
   const pb = pb9For(days, input.activity);
   const perWeek = trainingDaysOrDefault(program.trainingDays).length;
@@ -67,13 +75,14 @@ function previewFor(ctx: Ctx, input: BreakInput, today: YMD): BreakPreview {
   return {
     days,
     tier: pb.tier,
-    reentry: pb.weeks > 0 ? { sessions: pb.weeks * perWeek, loadPct: pb.loadPct, volume: pb.volume } : null,
-    tmPct: pb.tmPct,
+    reentry: pb.weeks > 0 && back === 0 ? { sessions: pb.weeks * perWeek, loadPct: pb.loadPct, volume: pb.volume } : null,
+    tmPct: back === 0 ? pb.tmPct : null,
     deadlineFrom: deadline,
     deadlineTo: input.choice === 'shift' ? shiftedDeadline(deadline, input) : deadline,
     skipCount: skips.length,
     goalDayFrom: goalBefore,
     goalDayTo: after.at(-1)?.date ?? null,
+    back,
   };
 }
 
@@ -83,12 +92,14 @@ export async function previewBreak(input: BreakInput, database: PhilipDB = db, t
 }
 
 /** Confirms a break: writes it on the cycle and applies the chosen schedule change and PB-9.1. */
-export async function logBreak(input: BreakInput, database: PhilipDB = db, today: YMD = todayYmd(), now = Date.now()): Promise<CycleBreak | null> {
+export async function logBreak(raw: BreakInput, database: PhilipDB = db, today: YMD = todayYmd(), now = Date.now()): Promise<CycleBreak | null> {
   return database.transaction('rw', [database.trainingProgram, database.cycles, database.workoutSessions, database.tmHistory], async () => {
     const ctx = await current(database);
     if (!ctx) return null;
     const { cycle } = ctx;
-    const p = previewFor(ctx, input, today);
+    const p = previewFor(ctx, raw, today);
+    // Story 20: already back → shift only (the preview forced it too).
+    const input: BreakInput = p.back > 0 ? { ...raw, choice: 'shift' } : raw;
     const skippedIds: string[] = [];
     if (input.choice === 'keep') {
       for (const r of skippedRefs(ctx, input, today)) {
@@ -126,6 +137,7 @@ export async function logBreak(input: BreakInput, database: PhilipDB = db, today
       choice: input.choice,
       tier: p.tier,
       reentry: p.reentry,
+      ...(p.back > 0 ? { confessed: { back: p.back } } : {}),
       createdAt: now,
       undo: { deadline: cycle.goal.deadline ?? null, skippedIds, tmBefore },
     };
@@ -155,10 +167,12 @@ export async function undoBreak(createdAt: number, database: PhilipDB = db, now 
   });
 }
 
-/** "No" to "Were you away?": not asked again for a gap starting that day. */
+/** "No" to "Were you away?": not asked again for a gap starting that day (Story 20: every gap is remembered). */
 export async function dismissGap(from: YMD, database: PhilipDB = db): Promise<void> {
   const ctx = await current(database);
-  if (ctx) await database.cycles.put({ ...ctx.cycle, breakAskDismissed: from });
+  if (!ctx) return;
+  const all = [...new Set([...(ctx.cycle.breakAskDismissedAll ?? []), from])].sort();
+  await database.cycles.put({ ...ctx.cycle, breakAskDismissed: from, breakAskDismissedAll: all });
 }
 
 export const cycleStartYmd = (c: CycleRecord): YMD => toYmd(new Date(c.startedAt));

@@ -54,6 +54,8 @@ const exName = (id: string) => t(`exercise.${id}` as StringKey);
 
 export interface ExerciseCardProps {
   ex: SessionExercise;
+  /** Story 20 (PB-4.9): the session's program week, so swap lists match the menu it was built from. */
+  at?: { cycle: number; week: 1 | 2 | 3 | 4 };
   day: Day;
   block: Block;
   unit: PlateUnit;
@@ -88,7 +90,7 @@ export interface ExerciseCardProps {
  * One exercise: PHILIP'S ORDERS (read-only, frozen on the session) above YOUR LIFT (the owner's own
  * numbers, empty until he types or taps "As ordered"). The two never overwrite each other.
  */
-export function ExerciseCard({ ex, day, block, unit, bar, onChange, onRest, onSwap, swapPreviewKg, onCheckin, onMissed, proposal, proposalOrder, thinking, onAccept, onDecline, onReorder, strength, onAddLoad }: ExerciseCardProps) {
+export function ExerciseCard({ ex, at, day, block, unit, bar, onChange, onRest, onSwap, swapPreviewKg, onCheckin, onMissed, proposal, proposalOrder, thinking, onAccept, onDecline, onReorder, strength, onAddLoad }: ExerciseCardProps) {
   const longPress = useLongPress(onReorder);
   const info = infoFor(ex.exerciseId);
   const pair = !!info.pair;
@@ -98,7 +100,7 @@ export function ExerciseCard({ ex, day, block, unit, bar, onChange, onRest, onSw
   const stopped = ex.actual.some((a) => a.pain);
   const anyDone = ex.actual.some((a) => a.done);
   const slot = ex.slot === 'main' ? null : (ex.slot as Slot);
-  const menu = slot ? menuSlot(day, slot, block) : null;
+  const menu = slot ? menuSlot(day, slot, block, at) : null;
   const titleId = `ex-${ex.slot}`;
   const cue = useCue(ex.exerciseId);
   // Story 19 (OBS-87398C): a done set clearly above the order (10%+) gets one question, never a block.
@@ -275,6 +277,7 @@ export function ExerciseCard({ ex, day, block, unit, bar, onChange, onRest, onSw
                   day={day}
                   slot={slot}
                   block={block}
+                  {...(at ? { at } : {})}
                   current={ex.exerciseId}
                   extra={(id) => {
                     const kg = swapPreviewKg?.(id as ExerciseId) ?? null;

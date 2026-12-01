@@ -32,6 +32,11 @@ export interface CycleBreak extends BreakRange {
   /** Re-entry: this many sessions after the break run at `loadPct` loads and `volume` of the work sets. */
   reentry: { sessions: number; loadPct: number; volume: number } | null;
   createdAt: number;
+  /**
+   * Story 20 (D-043): told after he was already back (workouts logged after `end`). No re-entry and no TM
+   * change: the workouts he did since count as the PB-9.1 re-entry. `back` = workouts done since.
+   */
+  confessed?: { back: number };
   /** What confirming changed, so Undo (24 h) can put it back. */
   undo: { deadline: YMD | null; skippedIds: string[]; tmBefore: { lift: string; tmKg: number }[] };
 }
@@ -96,6 +101,33 @@ export function gapToAsk(i: GapInput): BreakRange | null {
   if (i.breaks?.some((b) => b.start <= from && b.end >= to)) return null;
   return { start: from, end: to };
 }
+
+/**
+ * Story 20 (D-043): earlier gaps in the running cycle he never explained. A gap is the days between two
+ * workouts (or the cycle start and the first one), at least PB_BREAK.askAfterDays long, with a missed
+ * training day; gaps a break touches, gaps he answered "No" to, and the gap right before today
+ * (`gapToAsk`'s job) are left out. Newest first.
+ */
+export function pastGaps(i: GapInput & { dismissed?: readonly YMD[] | null }): BreakRange[] {
+  if (!i.cycleStart) return [];
+  const dates = [...new Set(i.sessions.filter((s) => s.status === 'done' && s.date < i.today && s.date >= i.cycleStart!).map((s) => s.date))].sort();
+  const out: BreakRange[] = [];
+  let prevEnd: YMD = addDays(i.cycleStart, -1);
+  for (const d of dates) {
+    const r = { start: addDays(prevEnd, 1), end: addDays(d, -1) };
+    prevEnd = d;
+    if (r.end < r.start || breakDays(r) < PB_BREAK.askAfterDays) continue;
+    if (i.dismissedFrom === r.start || i.dismissed?.includes(r.start)) continue;
+    if (i.breaks?.some((b) => b.start <= r.end && b.end >= r.start)) continue;
+    if (trainingDatesIn(r, i.trainingDays, i.weekDays).length === 0) continue;
+    out.push(r);
+  }
+  return out.reverse();
+}
+
+/** Story 20: workouts done after a gap, up to today (he was "already back" when there is at least one). */
+export const doneSince = (end: YMD, sessions: readonly WorkoutSession[], today: YMD): number =>
+  sessions.filter((s) => s.status === 'done' && s.date > end && s.date <= today).length;
 
 /**
  * The re-entry that applies to the next session, or null: the latest break with a re-entry whose end

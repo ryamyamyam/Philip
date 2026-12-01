@@ -23,12 +23,17 @@ import { SetupView } from './workout/SetupView';
 import { StartCycleView } from './workout/StartCycleView';
 import { WorkoutCalendar } from './workout/WorkoutCalendar';
 import { PlanView } from './workout/PlanView';
-import { gapToAsk } from '../lib/training/breaks';
+import { gapToAsk, pastGaps } from '../lib/training/breaks';
+import { deloadQuestion } from '../lib/training/deload';
+import { canUndoSkip } from '../db/deloadRepo';
 import { toYmd } from '../lib/date';
 
 // Story 19: the Time away panel and its prompt load only when a gap needs them.
 const AwayPrompt = lazy(() => import('./workout/TimeAway').then((m) => ({ default: m.AwayPrompt })));
 const TimeAwayPanel = lazy(() => import('./workout/TimeAway').then((m) => ({ default: m.TimeAwayPanel })));
+// Story 20 (PB-9.2): the deload question and its Undo load only when they show.
+const DeloadAsk = lazy(() => import('./workout/DeloadAsk'));
+const DeloadUndo = lazy(() => import('./workout/DeloadAsk').then((m) => ({ default: m.DeloadUndo })));
 
 /**
  * Workout section (Story 5). Setup → cycle briefing → today's session; `plan` is the cycle plan.
@@ -70,28 +75,44 @@ export default function WorkoutView({ plan = false }: { plan?: boolean }) {
     const choiceMap = Object.fromEntries(choices.map((c) => [c.slotKey, c.exerciseId])) as Record<string, ExerciseId>;
     if (!program || state.kind === 'setup') body = <SetupView />;
     else if (state.kind === 'briefing' || state.kind === 'cycleDone' || !cycle || (briefingOpen && state.kind === 'doneToday' && state.cycleDone)) {
-      body = <StartCycleView profile={profile} weights={weights} cycles={cycles} sessions={sessions} tmHistory={tmHistory} {...(program.trainingDays ? { trainingDays: program.trainingDays.length, days: program.trainingDays } : {})} carbOn={program.carbDays !== false} />;
+      // Story 20 (PB-9.2): right after "Skip the deload" the briefing offers Undo until the next cycle starts.
+      const skipped = cycles.find((c) => c.index === program.currentCycle) ?? null;
+      body = (
+        <>
+          {canUndoSkip(skipped, program.currentCycle, Date.now()) && (
+            <Suspense fallback={null}>
+              <DeloadUndo cycle={program.currentCycle} />
+            </Suspense>
+          )}
+          <StartCycleView profile={profile} weights={weights} cycles={cycles} sessions={sessions} tmHistory={tmHistory} {...(program.trainingDays ? { trainingDays: program.trainingDays.length, days: program.trainingDays } : {})} carbOn={program.carbDays !== false} />
+        </>
+      );
     } else if (!inSession && !(editRequested && state.kind === 'resume')) {
       // Story 19 (PB-9.1): after a long gap with missed workouts, Philip asks once whether he was away.
-      const gap =
-        state.kind === 'next'
-          ? gapToAsk({
-              today: todayYmd(),
-              sessions,
-              cycleStart: toYmd(new Date(cycle.startedAt)),
-              trainingDays: program.trainingDays,
-              weekDays: program.weekDays ?? null,
-              breaks: cycle.breaks,
-              dismissedFrom: cycle.breakAskDismissed ?? null,
-            })
-          : null;
+      const gapInput = {
+        today: todayYmd(),
+        sessions,
+        cycleStart: toYmd(new Date(cycle.startedAt)),
+        trainingDays: program.trainingDays,
+        weekDays: program.weekDays ?? null,
+        breaks: cycle.breaks,
+        dismissedFrom: cycle.breakAskDismissed ?? null,
+      };
+      const nowGap = state.kind === 'next' ? gapToAsk(gapInput) : null;
+      // Story 20 (D-043): otherwise an earlier unexplained gap in this cycle, newest first, once per gap.
+      const pastGap = !nowGap && (state.kind === 'next' || state.kind === 'doneToday') ? (pastGaps({ ...gapInput, dismissed: cycle.breakAskDismissedAll ?? [] })[0] ?? null) : null;
+      const gap = nowGap ?? pastGap;
+      // Story 20 (PB-9.2): no gap to ask about → is the deload still needed after a break?
+      const deload = !gap && state.kind === 'next' ? deloadQuestion({ today: todayYmd(), cycle, sessions, program }) : null;
       body = (
         <>
         <Suspense fallback={null}>
           {awayOpen && gap ? (
             <TimeAwayPanel cycle={cycle} initial={gap} onClose={() => setAwayOpen(false)} />
           ) : gap ? (
-            <AwayPrompt gap={gap} onYes={() => setAwayOpen(true)} />
+            <AwayPrompt gap={gap} past={!nowGap} onYes={() => setAwayOpen(true)} />
+          ) : deload ? (
+            <DeloadAsk q={deload} cycle={cycle.index} />
           ) : null}
         </Suspense>
         <WorkoutCalendar

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SwapMore } from './workout/SwapMore';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Icon } from '../components/Icon';
 import { useToast } from '../components/Toast';
@@ -332,6 +333,7 @@ function Menu({ program, choices }: { program: TrainingProgram; choices: Record<
                   {id === m.pick ? ` · ${t('session.philipsPick')}` : ''}
                 </button>
               ))}
+              <SwapMore day={day} slot={slot} block={block} current={current} radio onPick={(id) => void setSlotChoice(slotKey(day, slot, block), id)} />
             </div>
           </fieldset>
         );

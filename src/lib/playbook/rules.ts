@@ -304,6 +304,7 @@ export const ACCESSORY_RATIOS = {
   'hip-thrust': ['rdl', 0.8],
   'bb-glute-bridge': ['rdl', 0.8],
   'machine-glute-bridge': ['rdl', 0.8],
+  'db-hip-thrust': ['rdl', 0.3],
   'back-extension': ['rdl', 0.1],
   'reverse-hyper': ['rdl', 0.25],
   'good-morning': ['rdl', 0.4],

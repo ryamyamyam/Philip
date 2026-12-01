@@ -1,4 +1,5 @@
 import { en, type StringKey, type Strings } from './en';
+import { customById } from '../lib/training/custom';
 
 export type { StringKey };
 export type Vars = Record<string, string | number>;
@@ -18,7 +19,8 @@ export function getLocale(): string {
 
 /** Translate a key with optional {placeholders}. Falls back to English. */
 export function t(key: StringKey, vars?: Vars): string {
-  const template = active[key] ?? en[key] ?? key;
+  // Story 19: the owner's own exercises are named by him (`exercise.custom-<n>`).
+  const template = active[key] ?? en[key] ?? (key.startsWith('exercise.custom-') ? customById(key.slice(9))?.name : undefined) ?? key;
   if (!vars) return template;
   return template.replace(/\{(\w+)\}/g, (m, name: string) => (name in vars ? String(vars[name]) : m));
 }

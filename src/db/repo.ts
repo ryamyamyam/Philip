@@ -25,6 +25,7 @@ import type {
 import { adjustedTm, blockForCycle, MAX_REST_BONUS_SEC, type Day, type LiftId, type Week } from '../lib/training/program';
 import type { SessionSlot } from '../lib/training/session';
 import { slotKey } from '../lib/training/exercises';
+import { cleanCustomName, nextCustomId, type CustomKind } from '../lib/training/custom';
 import { tmsForCycle } from '../lib/training/progress';
 import { roundMacros } from '../lib/nutrition';
 import { todayYmd } from '../lib/date';
@@ -440,6 +441,26 @@ export function allWorkoutSessions(database: PhilipDB = db): Promise<WorkoutSess
 /** Owner's sticky swap for a menu slot. Only approved swaps are honoured when sessions are built. */
 export async function setSlotChoice(slotKey: string, exerciseId: string, database: PhilipDB = db): Promise<void> {
   await database.slotChoices.put({ slotKey, exerciseId, chosenAt: Date.now() });
+}
+
+/**
+ * Story 19 (OBS-51786D): adds the owner's own exercise to a menu row and returns its id. A name he
+ * already added to that row is reused instead of duplicated.
+ */
+export async function addCustomExercise(input: { name: string; kind: CustomKind; row: string }, database: PhilipDB = db): Promise<string | null> {
+  const name = cleanCustomName(input.name);
+  if (!name) return null;
+  return database.transaction('rw', database.trainingProgram, async () => {
+    const program = await database.trainingProgram.get('me');
+    if (!program) return null;
+    const list = program.customExercises ?? [];
+    const same = list.find((c) => c.row === input.row && c.name.toLowerCase() === name.toLowerCase());
+    if (same) return same.id;
+    const id = nextCustomId(list);
+    const now = Date.now();
+    await database.trainingProgram.put({ ...program, customExercises: [...list, { id, name, kind: input.kind, row: input.row, createdAt: now }], updatedAt: now });
+    return id;
+  });
 }
 
 export async function slotChoiceMap(database: PhilipDB = db): Promise<Record<string, string>> {

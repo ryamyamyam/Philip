@@ -14,6 +14,8 @@ import { Icon } from '../../components/Icon';
 import { startRule } from '../../lib/training/startLoad';
 import { useLongPress } from './ReorderList';
 import { t17 } from '../../i18n/s17';
+import { cueFor } from '../../i18n/cues';
+import { SwapMore } from './SwapMore';
 import { PB_BODYWEIGHT } from '../../lib/playbook/rules';
 
 const loadKindOf = (id: string): LoadKind => {
@@ -129,7 +131,7 @@ export function ExerciseCard({ ex, day, block, unit, bar, onChange, onRest, onSw
 
       <div className="ex-orders" aria-label={t('session.orders')}>
         <p className="ex-label">{t('session.orders')}</p>
-        <p className="small ex-cue">{t(`cue.${ex.exerciseId}` as StringKey)}</p>
+        {cueFor(ex.exerciseId) && <p className="small ex-cue">{cueFor(ex.exerciseId)}</p>}
         {slot && <p className="small muted ex-why">{t(`why.D${day}-${slot}` as StringKey)}</p>}
         {slot && summaryLine(ex, { kind: loadKindOf(ex.exerciseId), pair }, unit) && <p className="ex-summary num">{summaryLine(ex, { kind: loadKindOf(ex.exerciseId), pair }, unit)}</p>}
         <BodyweightNote ex={ex} unit={unit} onAddLoad={onAddLoad} />
@@ -223,6 +225,22 @@ export function ExerciseCard({ ex, day, block, unit, bar, onChange, onRest, onSw
                   </button>
                 );
               })}
+              {slot && (
+                <SwapMore
+                  day={day}
+                  slot={slot}
+                  block={block}
+                  current={ex.exerciseId}
+                  extra={(id) => {
+                    const kg = swapPreviewKg?.(id as ExerciseId) ?? null;
+                    return kg !== null ? ` · ${infoFor(id).pair ? t('session.pair', { w: fmtIn(kg, unit) }) : fmtIn(kg, unit)}` : '';
+                  }}
+                  onPick={(id) => {
+                    setSwapOpen(false);
+                    if (id !== ex.exerciseId) onSwap(id, keep);
+                  }}
+                />
+              )}
               <label className="review-item">
                 <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
                 <span>{t('session.swapKeep')}</span>

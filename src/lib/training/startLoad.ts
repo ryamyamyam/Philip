@@ -7,6 +7,7 @@
  * reserve at the target reps. Machine stacks differ between gyms, so those numbers are rough; the
  * first logged session takes over (double progression).
  */
+import { customById } from './custom';
 import { EXERCISE_IDS, MAIN_EXERCISE, type ExerciseId } from './exercises';
 import { KG_PER_LB, type PlateUnit } from './plates';
 import type { LiftId } from './program';
@@ -23,6 +24,8 @@ export type StartRule =
   /** Held for time, no load. */
   | { kind: 'timed' }
   | { kind: 'band' }
+  /** Story 19: the owner's own exercise, loaded: no anchor, so it starts as "Your pick". */
+  | { kind: 'free' }
   /** Main lifts: orders come from the TM, never from here. */
   | { kind: 'main' };
 
@@ -58,6 +61,8 @@ const OTHER_RULES = {
   'pull-up': BW,
   'chin-up': BW,
   'neutral-pull-up': BW,
+  'glute-bridge': BW,
+  'single-leg-glute-bridge': BW,
 } as const satisfies Partial<Record<ExerciseId, StartRule>>;
 
 const ACCESSORY_RULES: Partial<Record<ExerciseId, StartRule>> = {
@@ -72,6 +77,8 @@ const MAIN_IDS = new Set<ExerciseId>(Object.values(MAIN_EXERCISE).flatMap((m) =>
 /** Every exercise's rule. Throws for an exercise with no rule (a unit test checks the whole library). */
 export function startRule(id: ExerciseId): StartRule {
   if (MAIN_IDS.has(id)) return { kind: 'main' };
+  const custom = customById(id);
+  if (custom) return custom.kind === 'bodyweight' ? BW : { kind: 'free' };
   const r = ACCESSORY_RULES[id];
   if (!r) throw new Error(`No starting-weight rule for ${id}`);
   return r;

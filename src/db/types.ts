@@ -1,4 +1,5 @@
 /** Persistent data types. All nutrition values are metric (grams, kcal); training loads in kg. */
+import type { CustomExercise } from '../lib/training/custom';
 import type { Prescribed, SessionSlot } from '../lib/training/session';
 import type { Block, Day, LiftId, Phase, TmReason, Week } from '../lib/training/program';
 import type { CheckinFlag } from '../lib/training/checkin';
@@ -189,6 +190,8 @@ export interface TrainingProgram {
   dayRotation?: (1 | 2 | 3 | 4)[];
   /** Story 17 (OBS-4DC2DF): a day order for one program week of one cycle ("this week only"). */
   weekSwap?: { cycle: number; week: 1 | 2 | 3 | 4; order: (1 | 2 | 3 | 4)[] };
+  /** Story 19 (OBS-51786D): the owner's own exercises, offered in their menu row. */
+  customExercises?: CustomExercise[];
   createdAt: number;
   updatedAt: number;
 }

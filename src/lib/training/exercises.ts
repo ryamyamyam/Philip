@@ -3,6 +3,7 @@
  * Names and technique cues live in `en.ts` (`exercise.<id>`, `cue.<id>`); why-lines per slot
  * (`why.D<day>-<slot>`).
  */
+import { customById, customInfo, customsForRow } from './custom';
 import type { Block, Day, LiftId } from './program';
 
 export type Slot = 'A1' | 'A2' | 'B';
@@ -47,6 +48,8 @@ export const EXERCISES = {
   'band-pull-apart': bw, 'prone-y-raise': db2, 'triceps-pushdown': {}, 'overhead-cable-extension': {}, 'db-kickback': ps,
   // Day 3
   'hip-thrust': bb, 'bb-glute-bridge': bb, 'machine-glute-bridge': {}, 'back-extension': bw, 'reverse-hyper': {},
+  // Story 19 (OBS-51786D): no-machine fallbacks for the hip-extension row
+  'glute-bridge': bw, 'single-leg-glute-bridge': { ...bw, ...ps }, 'db-hip-thrust': {},
   'good-morning': bb, 'ssb-good-morning': bb, 'cable-pull-through': {}, 'kb-swing': {},
   'reverse-lunge': { ...ps, ...db2 }, 'split-squat': { ...ps, ...db2 }, 'step-up': { ...ps, ...db2 }, 'single-leg-rdl': { ...ps, ...db2 }, 'b-stance-rdl': ps, 'cable-sl-rdl': ps,
   'db-reverse-lunge': { ...ps, ...db2 }, 'deficit-reverse-lunge': { ...ps, ...db2 }, 'lateral-lunge': ps,
@@ -67,7 +70,8 @@ export type ExerciseId = keyof typeof EXERCISES;
 export const EXERCISE_IDS = Object.keys(EXERCISES) as ExerciseId[];
 
 export function exerciseInfo(id: ExerciseId): ExerciseInfo {
-  return EXERCISES[id];
+  const custom = customById(id);
+  return (EXERCISES as Record<string, ExerciseInfo>)[id] ?? (custom ? customInfo(custom.kind) : {});
 }
 
 /**
@@ -76,7 +80,7 @@ export function exerciseInfo(id: ExerciseId): ExerciseInfo {
  * different things.
  */
 export function loadKind(id: string): string {
-  const info = (EXERCISES as Record<string, ExerciseInfo>)[id] ?? {};
+  const info = exerciseInfo(id as ExerciseId);
   if (info.barbell) return 'barbell, kg = whole bar';
   if (info.pair) return 'two dumbbells, kg per hand';
   if (info.timed) return 'held for time';
@@ -179,7 +183,55 @@ export function menuSlot(day: Day, slot: Slot, block: Block): MenuSlot {
   return m;
 }
 
-/** The exercise for a slot: the owner's sticky swap if it's one of the approved ones, otherwise Philip's pick. */
+/**
+ * Story 19 (OBS-51786D): more options per menu row, shown under the two approved swaps. Same movement
+ * first, then the same muscles, and always at least one that needs no machine (bodyweight, dumbbells
+ * or a bench; `FREE`). Keyed `D<day>-<slot>`, with a block override where a block trains something else.
+ */
+export const MORE: Readonly<Record<string, readonly ExerciseId[]>> = {
+  'D1-A1': ['goblet-squat', 'bulgarian-split-squat', 'walking-lunge', 'split-squat', 'step-up', 'heel-raised-db-squat'],
+  'D1-A2': ['swiss-ball-leg-curl', 'slider-leg-curl', 'nordic-curl', 'single-leg-rdl', 'lying-leg-curl', 'seated-leg-curl'],
+  'D1-B': ['reverse-crunch', 'dead-bug', 'decline-crunch', 'hanging-knee-raise', 'ab-wheel', 'side-plank'],
+  'D2-A1': ['single-arm-db-row', 'cs-db-row', 'seated-cable-row', 'barbell-row'],
+  'D2-A2': ['db-bench-press', 'incline-db-press', 'weighted-push-up', 'dips'],
+  'D2-B': ['rear-delt-fly', 'band-pull-apart', 'prone-y-raise', 'face-pull'],
+  'D2-B-D': ['db-kickback', 'dips', 'overhead-cable-extension', 'close-grip-bench'],
+  'D3-A1': ['glute-bridge', 'single-leg-glute-bridge', 'db-hip-thrust', 'back-extension', 'single-leg-rdl', 'cable-pull-through', 'kb-swing'],
+  'D3-A2': ['reverse-lunge', 'split-squat', 'step-up', 'bulgarian-split-squat', 'db-reverse-lunge', 'single-leg-rdl'],
+  'D3-B': ['single-leg-calf-raise', 'single-leg-db-calf-raise', 'standing-calf-raise', 'seated-calf-raise'],
+  'D3-B-C': ['rkc-plank', 'long-lever-plank', 'side-plank', 'dead-bug'],
+  'D4-A1': ['pull-up', 'chin-up', 'neutral-pull-up', 'lat-pulldown', 'single-arm-db-row'],
+  'D4-A2': ['db-lateral-raise', 'seated-db-lateral-raise', 'cable-lateral-raise', 'machine-lateral-raise'],
+  'D4-B': ['db-curl', 'hammer-curl', 'incline-db-curl', 'cross-body-hammer-curl', 'spider-curl'],
+};
+
+/** Exercises that need at most dumbbells, a bench, a band, a kettlebell or a bar to hang from. */
+export const FREE: ReadonlySet<ExerciseId> = new Set<ExerciseId>([
+  ...(Object.keys(EXERCISES) as ExerciseId[]).filter((id) => {
+    const i: ExerciseInfo = EXERCISES[id];
+    return !!i.bodyweight || !!i.pair;
+  }),
+  'goblet-squat', 'heel-raised-db-squat', 'db-hip-thrust', 'single-arm-db-row', 'single-leg-db-calf-raise', 'db-kickback', 'kb-swing', 'single-leg-calf-raise', 'single-leg-rdl', 'b-stance-rdl',
+]);
+
+/** The menu row a custom exercise belongs to. */
+export const rowKey = (day: Day, slot: Slot): string => `D${day}-${slot}`;
+
+/** Philip's pick, the two approved swaps, then the more options (no repeats). */
+export function optionsFor(day: Day, slot: Slot, block: Block): ExerciseId[] {
+  const m = menuSlot(day, slot, block);
+  const more = MORE[`${rowKey(day, slot)}-${block}`] ?? MORE[rowKey(day, slot)] ?? [];
+  return [...new Set<ExerciseId>([m.pick, ...m.swaps, ...more])];
+}
+
+/** The more options only (what shows under "More options"), plus the owner's own exercises for the row. */
+export function moreFor(day: Day, slot: Slot, block: Block): string[] {
+  const m = menuSlot(day, slot, block);
+  const top = new Set<string>([m.pick, ...m.swaps]);
+  return [...optionsFor(day, slot, block).filter((id) => !top.has(id)), ...customsForRow(rowKey(day, slot)).map((c) => c.id)];
+}
+
+/** The exercise for a slot: the owner's sticky swap if it's offered in this slot, otherwise Philip's pick. */
 export function exerciseFor(
   day: Day,
   slot: Slot,
@@ -188,5 +240,8 @@ export function exerciseFor(
 ): ExerciseId {
   const m = menuSlot(day, slot, block);
   const chosen = choices[slotKey(day, slot, block)];
-  return chosen && (chosen === m.pick || m.swaps.includes(chosen)) ? chosen : m.pick;
+  if (!chosen) return m.pick;
+  if (optionsFor(day, slot, block).includes(chosen)) return chosen;
+  const custom = customById(chosen);
+  return custom && custom.row === rowKey(day, slot) ? chosen : m.pick;
 }

@@ -3,6 +3,7 @@
  * Story 5) restore unchanged; `schemaVersion` stays 1. Validation is structural and strict on the
  * fields the app relies on; anything wrong throws `TrainingBackupError` (wrapped as `invalid`).
  */
+import { CUSTOM_KINDS, cleanCustomName, type CustomExercise } from './custom';
 import type { PhilipDB } from '../../db/db';
 import type {
   AccessoryOverride,
@@ -142,7 +143,20 @@ function program(x: unknown): TrainingProgram | null {
     ...(o.weekDays != null ? { weekDays: weekDays(o.weekDays, `${p}.weekDays`) } : {}),
     ...(o.dayRotation != null ? { dayRotation: dayPerm(o.dayRotation, `${p}.dayRotation`) } : {}),
     ...(o.weekSwap != null ? { weekSwap: weekSwap(o.weekSwap, `${p}.weekSwap`) } : {}),
+    ...(o.customExercises != null ? { customExercises: list(o.customExercises, `${p}.customExercises`).map((v, i) => customExercise(v, `${p}.customExercises[${i}]`)) } : {}),
   };
+}
+
+/** Story 19 (OBS-51786D): one of the owner's own exercises (optional field; schemaVersion stays 1). */
+function customExercise(x: unknown, path: string): CustomExercise {
+  const o = obj(x, path);
+  const id = o.id;
+  const name = typeof o.name === 'string' ? cleanCustomName(o.name) : null;
+  const row = o.row;
+  if (typeof id !== 'string' || !/^custom-\d+$/.test(id)) fail(path, 'bad id');
+  if (!name) fail(path, 'bad name');
+  if (typeof row !== 'string' || !/^D[1-4]-(A1|A2|B)$/.test(row)) fail(path, 'bad row');
+  return { id, name, kind: oneOf(o, 'kind', CUSTOM_KINDS, path), row, createdAt: num(o, 'createdAt', path) };
 }
 
 /** Story 17: a one-week move of training days (optional). */

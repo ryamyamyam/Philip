@@ -1,0 +1,35 @@
+/** Story 19 (D-042): database side of the swap options, the Different machine tag and Time away. */
+import { describe, expect, it } from 'vitest';
+import { freshDb } from '../test/helpers';
+import { addCustomExercise, setUpTraining } from './repo';
+import { createBackup, parseBackup, restoreBackup } from '../lib/backup';
+import { customExercises } from '../lib/training/custom';
+import { t } from '../i18n';
+import type { StringKey } from '../i18n';
+
+const TMS = { squat: 135, bench: 90, rdl: 103.5, ohp: 45 };
+
+async function setup() {
+  const db = await freshDb();
+  await setUpTraining({ bar: { barKg: 20, plateUnit: 'lb', plates: [45, 25, 10, 5, 2.5] }, weightUnit: 'kg', tms: TMS }, db);
+  return db;
+}
+
+describe('OBS-51786D: own exercises are stored on the program', () => {
+  it('adds once per row and name, names it everywhere, and survives a backup round trip', async () => {
+    const db = await setup();
+    const id = await addCustomExercise({ name: '  Banded   hip thrust ', kind: 'machine', row: 'D3-A1' }, db);
+    expect(id).toBe('custom-1');
+    expect(await addCustomExercise({ name: 'banded hip thrust', kind: 'machine', row: 'D3-A1' }, db)).toBe('custom-1');
+    expect(await addCustomExercise({ name: 'x', kind: 'machine', row: 'D3-A1' }, db)).toBeNull();
+    expect(customExercises().map((c) => c.name)).toEqual(['Banded hip thrust']);
+    expect(t('exercise.custom-1' as StringKey)).toBe('Banded hip thrust');
+
+    const backup = await createBackup(db);
+    expect(backup.schemaVersion).toBe(1);
+    const parsed = parseBackup(JSON.stringify(backup));
+    const db2 = await freshDb();
+    await restoreBackup(db2, parsed.file, 'replace');
+    expect((await db2.trainingProgram.get('me'))?.customExercises).toEqual([expect.objectContaining({ id: 'custom-1', name: 'Banded hip thrust', kind: 'machine', row: 'D3-A1' })]);
+  });
+});

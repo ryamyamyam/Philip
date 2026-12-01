@@ -4,7 +4,7 @@
  * notes, swaps and status move.
  */
 import type { ActualSet, SessionExercise, WorkoutSession } from '../../db/types';
-import { EXERCISES, MAIN_EXERCISE, type ExerciseId, type ExerciseInfo } from './exercises';
+import { exerciseInfo, MAIN_EXERCISE, type ExerciseId, type ExerciseInfo } from './exercises';
 import { epley, EPLEY_MAX_REPS, isKeySet, LIFTS, type LiftId, type LoggedAccessorySet } from './program';
 import type { PlannedExercise, PlannedSession, Prescribed } from './session';
 import { applyOrder } from './order';
@@ -165,7 +165,7 @@ export function summarize(session: WorkoutSession, earlier: readonly WorkoutSess
 
 /** Static info for a stored exercise id ({} for an id this build doesn't know). */
 export function infoFor(id: string): ExerciseInfo {
-  return (EXERCISES as Record<string, ExerciseInfo>)[id] ?? {};
+  return exerciseInfo(id as ExerciseId);
 }
 
 export const isBodyweight = (id: string): boolean => !!infoFor(id).bodyweight;

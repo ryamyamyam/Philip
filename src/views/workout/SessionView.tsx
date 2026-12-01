@@ -3,6 +3,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { DialogBar } from '../../components/DialogBar';
 import { GymCharacter } from '../../components/GymCharacter';
 import { Icon } from '../../components/Icon';
+import { SwapMore } from './SwapMore';
 import { StatRow } from '../../components/StatRow';
 import { addTm, allCoachNotes, applyCheckin, applyReview, deleteWorkoutSession, isPastCycleLog, META, saveWorkoutSession, setDayOrder, setNextLoad, setSlotChoice, updateTrainingProgram, type ReviewChange } from '../../db/repo';
 import { exerciseHistory } from '../../lib/coach/brief';
@@ -230,6 +231,17 @@ function PreviewRow({
               {id === m.pick ? ` · ${t('session.philipsPick')}` : ''}
             </button>
           ))}
+          <SwapMore
+            day={day}
+            slot={slot}
+            block={block}
+            current={current}
+            radio
+            onPick={(id) => {
+              setOpen(false);
+              void setSlotChoice(slotKey(day, slot, block), id);
+            }}
+          />
         </div>
       )}
     </li>

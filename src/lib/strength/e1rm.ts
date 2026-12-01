@@ -110,6 +110,19 @@ export function plannedLine(lift: LiftId, cycle: Pick<CycleRecord, 'tms' | 'star
   return { lift, start, startDate, target: start + perWeek * weeks, targetDate, perWeek };
 }
 
+/**
+ * Story 21 (PB-8.2): the planned line as he sees it, starting where he is. From his latest estimate (the
+ * chart's last green point) straight to the cycle target on the goal date; with no estimate yet, from the
+ * PR he entered. Without either, the cycle plan's line as is. Past the goal date it is just the target.
+ */
+export function anchoredLine(line: PlannedLine, latest: { date: YMD; e1rmKg: number } | null, pr: { date: YMD; oneRmKg: number } | null): PlannedLine {
+  const from = latest ? { date: latest.date, kg: latest.e1rmKg } : pr ? { date: pr.date, kg: pr.oneRmKg } : null;
+  if (!from) return line;
+  const weeks = daysBetween(from.date, line.targetDate) / 7;
+  if (weeks <= 0) return { ...line, start: line.target, startDate: line.targetDate, perWeek: 0 };
+  return { ...line, start: from.kg, startDate: from.date, perWeek: (line.target - from.kg) / weeks };
+}
+
 /** The planned e1RM on a date (held at the target after the deadline). */
 export function plannedAt(line: PlannedLine, date: YMD): number {
   const w = Math.min(Math.max(0, daysBetween(line.startDate, date) / 7), Math.max(0, daysBetween(line.startDate, line.targetDate) / 7));

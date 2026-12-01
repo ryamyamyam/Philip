@@ -69,6 +69,7 @@ export const s18Strings = {
   'csv.status.planned': 'planned',
   'csv.status.deload': 'deload',
   'csv.status.projected': 'projected',
+  'csv.status.skipped': 'skipped',
   'csv.unitHand': '{unit} per hand',
   'csv.unitAdded': '{unit} added',
   'csv.unitAssist': '{unit} assist',

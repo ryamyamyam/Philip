@@ -1,22 +1,36 @@
-import { useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
+import { Meter } from '../../components/Meter';
 import { useToast } from '../../components/Toast';
+import { applyAvailability } from '../../db/availabilityRepo';
 import { saveFocus } from '../../db/focusRepo';
 import type { CycleRecord, TrainingProgram, WorkoutSession } from '../../db/types';
 import { t } from '../../i18n';
 import { t20, type S20Key } from '../../i18n/s20';
-import { focusStart, planFocus, rangeStatus, settingFor, type FocusPlan } from '../../lib/training/focus';
-import { allGrow, MUSCLES, type FocusLevel, type FocusLevels } from '../../lib/training/focusSlots';
-import { blockForCycle, type Phase } from '../../lib/training/program';
+import { t21 } from '../../i18n/s21';
+import { PB_FOCUS } from '../../lib/playbook/rules';
+import { focusStart, planFocus, rangeStatus, settingFor, suggestFor, weeklyShortfall, type BlockPlan, type Suggestion } from '../../lib/training/focus';
+import { allGrow, MUSCLES, type FocusLevel, type FocusLevels, type Muscle } from '../../lib/training/focusSlots';
+import { blockForCycle, type Day, type Phase } from '../../lib/training/program';
+import { trainingDaysOrDefault } from '../../lib/training/schedule';
 import { SESSION_BUDGET_MIN } from '../../lib/training/session';
 import type { ExerciseId } from '../../lib/training/exercises';
+import { useAvailabilityResult } from '../goal/YourTime';
 import { muscleName } from './focusCopy';
 
 const LEVELS: FocusLevel[] = ['more', 'grow', 'maintain'];
+const DAYS: readonly Day[] = [1, 2, 3, 4];
+
+/** Weekly numbers: per rotation × rotations a week, to a whole set (frequency to half a day). */
+const wkSets = (b: BlockPlan, n: number) => Math.round(n * b.factor);
+const wkDays = (b: BlockPlan, n: number) => Math.round(n * b.factor * 2) / 2;
 
 /**
- * Story 20 (D-043, PB-4.9): Settings › Training › Focus. Each muscle group on Grow more / Grow / Maintain
- * (default Grow = the menu as it is). Preview shows each muscle's weekly sets before and after and any day
- * over the session budget; Yes, confirm saves it from the next program week (never silent).
+ * Story 20 (D-043, PB-4.9) + Story 21 (D-044): Settings › Training › Focus. Each muscle group on Grow more /
+ * Grow / Maintain (default Grow = the menu as it is). Live: every tap re-plans. A time meter shows the
+ * week's lifting minutes against days × minutes; the table counts sets per calendar week at his days a
+ * week. When a Grow more muscle stays short, Philip says why and offers changes worked out by re-running
+ * the planner (10 more minutes, one more day, a Grow muscle on Maintain); a tap changes the draft only.
+ * Yes, confirm saves the focus (from the next program week) and any days or minutes change (never silent).
  */
 export default function FocusSettings({
   program,
@@ -32,29 +46,44 @@ export default function FocusSettings({
   onClose: () => void;
 }) {
   const toast = useToast();
+  const curDays = trainingDaysOrDefault(program.trainingDays).length;
+  const curMin = program.availability?.strengthMin ?? SESSION_BUDGET_MIN;
   const [levels, setLevels] = useState<FocusLevels>(() => ({ ...(program.focus?.levels ?? {}) }));
-  const [preview, setPreview] = useState<FocusPlan | null>(null);
+  const [days, setDays] = useState(curDays);
+  const [minutes, setMinutes] = useState(curMin);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const cycle = cycles.find((c) => c.index === program.currentCycle) ?? null;
   const phase: Phase = cycle?.phase ?? 'maintain';
-  const budget = program.availability?.strengthMin ?? SESSION_BUDGET_MIN;
   const from = useMemo(() => focusStart(sessions, program.currentCycle), [sessions, program.currentCycle]);
   const block = blockForCycle(from.cycle);
+  const timeChanged = days !== curDays || minutes !== curMin;
+  const { result: availability, phase: availPhase, today } = useAvailabilityResult(program, { days, strength: minutes });
 
-  const set = (m: (typeof MUSCLES)[number], l: FocusLevel) => {
-    setLevels((x) => ({ ...x, [m]: l }));
-    setPreview(null);
+  // Re-plan on every change (the planner is synchronous; deferred so taps stay instant).
+  const draft = useDeferredValue({ levels, days, minutes });
+  const ctx = useMemo(() => ({ phase, choices, budgetMin: draft.minutes, daysPerWeek: draft.days }), [phase, choices, draft.minutes, draft.days]);
+  const plan = useMemo(() => planFocus(draft.levels, ctx), [draft.levels, ctx]);
+  const bp = plan.blocks.find((b) => b.block === block) ?? null;
+  const suggestions = useMemo(() => (bp ? suggestFor(draft.levels, ctx, block, bp) : []), [draft.levels, ctx, block, bp]);
+
+  const set = (m: Muscle, l: FocusLevel) => setLevels((x) => ({ ...x, [m]: l }));
+  const take = (s: Suggestion) => {
+    if (s.kind === 'minutes') setMinutes(s.to);
+    else if (s.kind === 'days') setDays(s.to);
+    else set(s.muscle, 'maintain');
   };
-  const run = () => setPreview(planFocus(levels, { phase, choices, budgetMin: budget }));
 
   const confirm = async () => {
-    if (!preview || busy) return;
+    if (busy) return;
     setBusy(true);
     setError(null);
     const clear = allGrow(levels);
     try {
-      await saveFocus(clear ? null : settingFor(preview, from, Date.now()));
+      // Days and minutes first: the same change "Your time" makes (training days, calories follow).
+      if (timeChanged && availability) await applyAvailability(availability, today, availPhase);
+      const final = planFocus(levels, { phase, choices, budgetMin: minutes, daysPerWeek: days });
+      await saveFocus(clear ? null : settingFor(final, from, Date.now()));
       toast(clear ? t20('focus.cleared') : t20('focus.saved', { w: from.week, c: from.cycle }));
       onClose();
     } catch {
@@ -64,13 +93,31 @@ export default function FocusSettings({
     }
   };
 
-  const bp = preview?.blocks.find((b) => b.block === block) ?? null;
-  const short = bp ? MUSCLES.filter((m) => (levels[m] ?? 'grow') === 'more' && rangeStatus('more', bp.after.sets[m], bp.after.days[m]) === 'short') : [];
-  const over = bp ? ([1, 2, 3, 4] as const).filter((d) => bp.after.minutes[d] > budget) : [];
+  const used = bp ? Math.round((DAYS.reduce((n, d) => n + bp.after.minutes[d], 0) / DAYS.length) * days) : 0;
+  const total = days * minutes;
+  const shortList = bp ? (Object.entries(bp.short) as [Muscle, 'time' | 'cap'][]).filter(([m]) => (levels[m] ?? 'grow') === 'more') : [];
 
   return (
     <div className="stack-sm" data-testid="focus-settings">
       <p className="small">{t20('focus.hint')}</p>
+
+      {/* Story 21: the time this week, live. */}
+      {bp && (
+        <div className="stack-xs focus-meter" data-testid="focus-meter">
+          <p className="num">{t21('focus.meter', { days, min: minutes, used, total, free: Math.max(0, total - used) })}</p>
+          <Meter label={t21('focus.meterAria')} value={used} max={total} mode="fill" valueText={t21('focus.meterValue', { used, total })} />
+          <ul className="focus-days small num">
+            {DAYS.map((d) => (
+              <li key={d} className={bp.after.minutes[d] >= minutes ? 'focus-day-full' : undefined}>
+                {t21('focus.dayLine', { d: t('plan.dayN', { n: d }), n: bp.after.exercises[d], min: bp.after.minutes[d], budget: minutes })}
+                {bp.after.minutes[d] >= minutes && <span className="pm-pill">{t21('focus.full')}</span>}
+              </li>
+            ))}
+          </ul>
+          {timeChanged && <p className="small">{t21('focus.timeDraft', { days, min: minutes })}</p>}
+        </div>
+      )}
+
       {MUSCLES.map((m) => (
         <fieldset key={m} className="stack-sm focus-row">
           <legend className="field-label">{muscleName(m)}</legend>
@@ -83,18 +130,14 @@ export default function FocusSettings({
           </div>
         </fieldset>
       ))}
-      {!preview && (
-        <button type="button" className="btn btn-block" onClick={run} data-testid="focus-preview">
-          {t20('focus.preview')}
-        </button>
-      )}
-      {preview && bp && (
+
+      {bp && (
         <div className="stack-sm" data-testid="focus-table">
           {allGrow(levels) ? (
             <p className="small">{t20('focus.noChange')}</p>
           ) : (
             <>
-              <p className="small">{t20('focus.week', { b: block })}</p>
+              <p className="small">{t21('focus.week', { b: block, n: days })}</p>
               <div className="est-scroll" role="region" aria-label={t20('focus.title')} tabIndex={0}>
                 <table className="est-table focus-table num">
                   <thead>
@@ -108,18 +151,23 @@ export default function FocusSettings({
                   <tbody>
                     {MUSCLES.map((m) => {
                       const lv = levels[m] ?? 'grow';
-                      const st = rangeStatus(lv, bp.after.sets[m], bp.after.days[m]);
+                      const sets = wkSets(bp, bp.after.sets[m]);
+                      let st: string | null = rangeStatus(lv, sets, wkDays(bp, bp.after.days[m]));
+                      // Story 21: chest on Maintain is "over" only through incline work when upper chest grows.
+                      if (m === 'chest' && st === 'over' && (levels.upperChest ?? 'grow') !== 'maintain' && wkSets(bp, bp.after.sets.chest - bp.after.sets.upperChest) <= PB_FOCUS.maintain.max) st = 'covered';
+                      const why = lv === 'more' ? bp.short[m] : undefined;
                       return (
                         <tr key={m} data-muscle={m}>
                           <th scope="row" className="focus-muscle">{muscleName(m)}</th>
-                          <td>{bp.before.sets[m]}</td>
+                          <td>{wkSets(bp, bp.before.sets[m])}</td>
                           <td>
-                            {bp.after.sets[m]}
-                            <span className="small muted"> · {t20('focus.days', { n: bp.after.days[m] })}</span>
+                            {sets}
+                            <span className="small muted"> · {t20('focus.days', { n: wkDays(bp, bp.after.days[m]) })}</span>
                           </td>
                           <td className="focus-aim">
                             <span>{t20(`focus.aim.${lv}` as S20Key)}</span>
-                            {st && <span className={`pm-pill focus-st-${st}`}>{t20(`focus.st.${st}` as S20Key)}</span>}
+                            {st && <span className={`pm-pill focus-st-${st === 'covered' ? 'ok' : st}`}>{st === 'covered' ? t21('focus.covered') : t20(`focus.st.${st}` as S20Key)}</span>}
+                            {why && <span className="small muted">{t21(why === 'cap' ? 'focus.why.cap' : 'focus.why.time')}</span>}
                           </td>
                         </tr>
                       );
@@ -127,18 +175,21 @@ export default function FocusSettings({
                   </tbody>
                 </table>
               </div>
-              {over.length ? (
-                over.map((d) => (
-                  <p key={d} className="small" role="alert">
-                    {t20('focus.over', { d: t('plan.dayN', { n: d }), min: bp.after.minutes[d], budget })}
-                  </p>
-                ))
+              {shortList.length === 0 ? (
+                <p className="small">{t21('focus.allFit', { budget: minutes })}</p>
               ) : (
-                <p className="small">{t20('focus.fits', { budget })}</p>
+                <div className="stack-xs" data-testid="focus-suggestions">
+                  <p className="small">{t21('focus.shortLine', { list: shortList.map(([m]) => muscleName(m)).join(', ') })}</p>
+                  {suggestions.map((s) => (
+                    <button key={suggestionKey(s)} type="button" className="btn btn-block focus-suggestion" onClick={() => take(s)}>
+                      {suggestionText(s, levels)}
+                    </button>
+                  ))}
+                  {suggestions.length === 0 && <p className="small muted">{t21('focus.noSuggestion')}</p>}
+                </div>
               )}
-              {short.length > 0 && <p className="small">{t20('focus.short', { list: short.map(muscleName).join(', ') })}</p>}
               <p className="small">{t20('focus.from', { w: from.week, c: from.cycle })}</p>
-              <p className="small muted">{t20('focus.rir')}</p>
+              <p className="small muted">{t21('focus.rule')}</p>
               <p className="small muted">{t20('focus.swapsKept')}</p>
             </>
           )}
@@ -157,11 +208,23 @@ export default function FocusSettings({
           </div>
         </div>
       )}
-      {!preview && (
-        <button type="button" className="btn btn-ghost btn-block" onClick={onClose}>
-          {t20('focus.cancel')}
-        </button>
-      )}
     </div>
   );
+}
+
+const suggestionKey = (s: Suggestion) => (s.kind === 'maintain' ? `m-${s.muscle}` : `${s.kind}-${s.to}`);
+
+/** "+10 min a session (70): Upper chest 15, Shoulders 14. All on target." */
+function suggestionText(s: Suggestion, levels: FocusLevels): string {
+  const lv = s.kind === 'maintain' ? { ...levels, [s.muscle]: 'maintain' as const } : levels;
+  const more = MUSCLES.filter((m) => lv[m] === 'more');
+  const result = more.map((m) => `${muscleName(m)} ${wkSets(s.plan, s.plan.after.sets[m])}`).join(', ');
+  const tail = weeklyShortfall(lv, s.plan) <= 0 ? t21('focus.sug.allOk') : '';
+  const head =
+    s.kind === 'minutes'
+      ? t21('focus.sug.minutes', { to: s.to })
+      : s.kind === 'days'
+        ? t21('focus.sug.days', { to: s.to })
+        : t21('focus.sug.maintain', { m: muscleName(s.muscle) });
+  return [`${head}: ${result}.`, tail].filter(Boolean).join(' ');
 }

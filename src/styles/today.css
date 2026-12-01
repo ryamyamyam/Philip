@@ -977,6 +977,41 @@
   font-size: var(--text-xs);
   padding: 0 var(--space-2);
 }
+/*
+ * Story 21 (D-044): Home fits 393×793 with a real training state. The Goal / 4 wk switch is drawn flat
+ * (32 px) but each button still takes a 44 px tap (the ::after reaches past it); the Strength board is
+ * tighter; Philip's Home line keeps to two lines.
+ */
+.tl-foot .tl-window {
+  padding: 0;
+  gap: 0;
+}
+.tl-foot .tl-window button {
+  position: relative;
+  min-height: 32px;
+  padding: 0 var(--space-2);
+}
+.tl-foot .tl-window button::after {
+  content: '';
+  position: absolute;
+  inset: calc((32px - var(--touch)) / 2) 0;
+}
+.tl {
+  gap: 0;
+}
+.tl-card.pm-cart {
+  padding-top: var(--space-1);
+}
+.tl-grid {
+  row-gap: 0;
+}
+.home-dialog .pm-dialog-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
 .tl-empty {
   cursor: default;
 }

@@ -2,8 +2,8 @@
  * Builds one day's session — Philip's orders — and keeps it inside the lifting budget (60 minutes since Story 12; cardio and stretching are never counted) (Story 5 §4.6, T-012).
  * Pure. The result is frozen onto the stored session; later rule changes never rewrite it.
  */
-import { exerciseFor, exerciseInfo, MAIN_EXERCISE, menuSlot, type ExerciseId, type Slot } from './exercises';
-import { focusSlotFor } from './focusSlots';
+import { exerciseFor, exerciseInfo, isExtraSlot, MAIN_EXERCISE, menuSlot, type ExerciseId, type Slot } from './exercises';
+import { extraSlotsFor, focusSlotFor } from './focusSlots';
 import { startingKg, startRule } from './startLoad';
 import type { LoadReason } from '../playbook/loads';
 import { PB_BODYWEIGHT } from '../playbook/rules';
@@ -63,7 +63,8 @@ export interface PlannedExercise {
   prescription: Prescribed[];
 }
 
-export type Trim = 'dropBulkRound' | 'restFloor' | 'slotBTwoSets';
+/** Story 21: `dropExtra` = an extra Focus slot left out because the day ran over its minutes. */
+export type Trim = 'dropBulkRound' | 'dropExtra' | 'restFloor' | 'slotBTwoSets';
 
 export interface PlannedSession {
   cycle: number;
@@ -156,6 +157,12 @@ export function estimateSeconds(exercises: readonly PlannedExercise[]): number {
     else if (y) total += workSec(y) + y.restSec;
   }
   for (const p of b?.prescription ?? []) total += workSec(p) + p.restSec;
+  // Story 21: extra Focus slots run as straight sets after B, one transition each.
+  for (const e of exercises) {
+    if (!isExtraSlot(e.slot)) continue;
+    if (e.prescription.length) total += TIME.transitionSec;
+    for (const p of e.prescription) total += workSec(p) + p.restSec;
+  }
   return total;
 }
 
@@ -298,6 +305,11 @@ export function buildSession(input: SessionInput): PlannedSession {
     accessory(input, block, 'A2', unit),
     accessory(input, block, 'B', unit),
   ];
+  // Story 21 (PB-4.9): the extra slots Focus gave this day (not in the deload week).
+  if (input.week !== DELOAD_WEEK) {
+    const at = { cycle: input.cycle, week: input.week };
+    for (const x of extraSlotsFor(input.day, block, at)) exercises.push(accessory(input, block, x as Slot, unit));
+  }
   const bonus = input.restBonusSec ?? 0;
   if (bonus > 0) {
     exercises = exercises.map((e) => ({
@@ -315,6 +327,12 @@ export function buildSession(input: SessionInput): PlannedSession {
       e.slot === 'A1' || e.slot === 'A2' ? { ...e, prescription: e.prescription.slice(0, baseSets) } : e,
     );
     trims.push('dropBulkRound');
+  }
+  // Story 21: a day over its minutes (less time set since Focus was planned) drops extra slots, last first.
+  while (over() && exercises.some((e) => isExtraSlot(e.slot))) {
+    const i = exercises.map((e) => isExtraSlot(e.slot)).lastIndexOf(true);
+    exercises = exercises.filter((_, j) => j !== i);
+    if (!trims.includes('dropExtra')) trims.push('dropExtra');
   }
   if (over()) {
     exercises = exercises.map((e) => ({

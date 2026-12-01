@@ -9,9 +9,6 @@ import { dayOrderFor, planDates, type DayOrderSource } from './schedule';
 import {
   cycleOutcome,
   DAY_LIFT,
-  epley,
-  EPLEY_MAX_REPS,
-  isKeySet,
   LIFTS,
   type CycleOutcome,
   type Day,
@@ -69,27 +66,7 @@ export interface E1rmPoint {
   e1rmKg: number;
 }
 
-/** e1RM points from logged + sets and top sets of 10 reps or fewer (feeds PRs and Strength charts). */
-export function e1rmPoints(sessions: readonly WorkoutSession[], liftOf: (exerciseId: string) => LiftId | null): E1rmPoint[] {
-  const pts: E1rmPoint[] = [];
-  for (const s of sessions) {
-    if (s.status !== 'done') continue;
-    for (const ex of s.exercises) {
-      if (ex.slot !== 'main') continue;
-      const lift = liftOf(ex.exerciseId);
-      if (!lift) continue;
-      let best = 0;
-      for (const a of ex.actual) {
-        const order = ex.prescription.find((p) => p.order === a.order);
-        if (!order || !isKeySet(order.kind) || !a.done || a.kg === null || a.reps === null) continue;
-        if (a.reps < 1 || a.reps > EPLEY_MAX_REPS) continue;
-        best = Math.max(best, epley(a.kg, a.reps));
-      }
-      if (best > 0) pts.push({ date: s.date, lift, e1rmKg: Math.round(best * 10) / 10 });
-    }
-  }
-  return pts.sort((a, b) => a.date.localeCompare(b.date));
-}
+/* e1RM points: lib/training/e1rmPoints.ts (Story 21: kept off the first screen). */
 
 /* ---------------- Strength chart dots (OBS-1F8106) ---------------- */
 
@@ -116,9 +93,8 @@ export interface WeeklyE1rm extends E1rmPoint {
 }
 
 /**
- * Blue dots: per lift, the best estimated 1RM of each Monday–Sunday week from the main-lift sets logged
- * that week (e1rmPoints: Epley, kg × (1 + reps ÷ 30), top and + sets of 10 reps or fewer). Dated at the
- * session that set it.
+ * Green points: per lift, the best estimated 1RM of each Monday–Sunday week from the main-lift sets
+ * logged that week (e1rmPoints, PB-8.1 with RIR). Dated at the session that set it.
  */
 export function weeklyE1rm(points: readonly E1rmPoint[]): WeeklyE1rm[] {
   const best = new Map<string, WeeklyE1rm>();

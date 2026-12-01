@@ -8,6 +8,7 @@ import type { CycleBreak } from './breaks';
 import { CUSTOM_KINDS, cleanCustomName, type CustomExercise } from './custom';
 import type { DeloadCall } from './deload';
 import { MUSCLES, type FocusLevel, type FocusSetting, type FocusSlot } from './focusSlots';
+import { EXTRA_SLOTS } from './exercises';
 import type { PhilipDB } from '../../db/db';
 import type {
   AccessoryOverride,
@@ -162,10 +163,12 @@ function focus(x: unknown, path: string): FocusSetting {
   const so = obj(o.slots ?? {}, `${path}.slots`);
   const slots: Record<string, FocusSlot> = {};
   for (const [k, v] of Object.entries(so)) {
-    if (!/^D[1-4]-(A1|A2|B)-[ABCD]$/.test(k)) fail(`${path}.slots`, `bad slot ${k}`);
+    if (!/^D[1-4]-(A1|A2|B|C[1-6])-[ABCD]$/.test(k)) fail(`${path}.slots`, `bad slot ${k}`);
     const q = `${path}.slots.${k}`;
     const f = obj(v, q);
-    const kind = oneOf(f, 'kind', ['sets', 'moved'] as const, q);
+    const kind = oneOf(f, 'kind', ['sets', 'moved', 'added'] as const, q);
+    // Story 21: extra slots (C1–C6) are always `added`, and only they are.
+    if ((kind === 'added') !== /-C[1-6]-/.test(k)) fail(q, 'kind');
     const ids = (key: string) => list(f[key] ?? [], `${q}.${key}`).filter((id): id is string => typeof id === 'string').slice(0, 12);
     slots[k] = {
       muscle: oneOf(f, 'muscle', MUSCLES, q),
@@ -173,11 +176,11 @@ function focus(x: unknown, path: string): FocusSetting {
       kind,
       sets: num(f, 'sets', q, 1, 10),
       setsWas: num(f, 'setsWas', q, 0, 10),
-      ...(kind === 'moved'
+      ...(kind === 'moved' || kind === 'added'
         ? { pick: str(f, 'pick', q, 60), swaps: ids('swaps').slice(0, 2) as [string, string], more: ids('more'), repMin: num(f, 'repMin', q, 1, 120), repMax: num(f, 'repMax', q, 1, 120) }
         : {}),
     };
-    if (kind === 'moved' && slots[k]!.swaps!.length !== 2) fail(q, 'swaps');
+    if ((kind === 'moved' || kind === 'added') && slots[k]!.swaps!.length !== 2) fail(q, 'swaps');
   }
   return { levels, from: { cycle: num(from, 'cycle', `${path}.from`, 1, 10000), week: int(from, 'week', [1, 2, 3, 4] as const, `${path}.from`) }, slots, setAt: num(o, 'setAt', path) };
 }
@@ -250,7 +253,7 @@ function treadmillIncline(x: unknown, path: string): NonNullable<Treadmill['incl
   };
 }
 
-const SLOTS = ['main', 'A1', 'A2', 'B'] as const;
+const SLOTS = ['main', 'A1', 'A2', 'B', ...EXTRA_SLOTS] as const;
 
 function dayOrder(x: unknown, path: string): Partial<Record<string, (typeof SLOTS)[number][]>> {
   const o = obj(x, path);
@@ -526,7 +529,7 @@ function actual(x: unknown, path: string): ActualSet {
 function exercise(x: unknown, path: string): SessionExercise {
   const o = obj(x, path);
   return {
-    slot: oneOf(o, 'slot', ['main', 'A1', 'A2', 'B'], path),
+    slot: oneOf(o, 'slot', ['main', 'A1', 'A2', 'B', ...EXTRA_SLOTS], path),
     exerciseId: str(o, 'exerciseId', path, 60),
     swappedFrom: o.swappedFrom == null ? null : str(o, 'swappedFrom', path, 60),
     note: o.note == null ? '' : str(o, 'note', path, 1000),

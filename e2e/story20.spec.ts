@@ -127,7 +127,7 @@ test('PB-9.2: Skip the deload → the next cycle briefing with Undo; Undo brings
   await noHorizontalScroll(page);
 });
 
-test('PB-4.9 Focus: preview before and after, confirm, the summary and the Exercise menu tags', async ({ page }) => {
+test('PB-4.9 Focus: live table before and after (Story 21: no Preview step), confirm, the summary and the Exercise menu tags', async ({ page }) => {
   await setUp(page);
   await openSettings(page);
   await page.getByTestId('focus-open').click();
@@ -138,11 +138,10 @@ test('PB-4.9 Focus: preview before and after, confirm, the summary and the Exerc
   await pick('Quads', 'Maintain');
   await pick('Hamstrings and glutes', 'Maintain');
   await pick('Calves', 'Maintain');
-  await f.getByTestId('focus-preview').click();
   const table = f.getByTestId('focus-table');
   await expect(table.locator('tr[data-muscle="core"]')).toBeVisible();
   await expect(table).toContainText('Starts week 4 of cycle 1.');
-  await expect(table).toContainText(/Every day fits your 60 minutes\.|over your 60 min/);
+  await expect(table).toContainText(/Every aim met inside your 60 minutes\.|Still short:/);
   await noHorizontalScroll(page);
   await table.getByTestId('focus-confirm').click();
   await expect(page.getByText('Focus set. The menu changes from week 4 of cycle 1.')).toBeVisible();

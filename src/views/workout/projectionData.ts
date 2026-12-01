@@ -73,7 +73,7 @@ export function csvLabels(): CsvLabels {
       backoff: t18('csv.kind.backoff'),
       accessory: t18('csv.kind.accessory'),
     },
-    status: { done: t18('csv.status.done'), planned: t18('csv.status.planned'), deload: t18('csv.status.deload'), projected: t18('csv.status.projected') },
+    status: { done: t18('csv.status.done'), planned: t18('csv.status.planned'), deload: t18('csv.status.deload'), projected: t18('csv.status.projected'), skipped: t18('csv.status.skipped') },
     unitHand: t18('csv.unitHand'),
     unitAdded: t18('csv.unitAdded'),
     unitAssist: t18('csv.unitAssist'),

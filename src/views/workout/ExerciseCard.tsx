@@ -3,7 +3,7 @@ import type { ActualSet, SessionExercise } from '../../db/types';
 import { t, type StringKey } from '../../i18n';
 import { tp, type PlaybookKey } from '../../i18n/playbook';
 import { parseDecimal } from '../../lib/numbers';
-import { menuSlot, type ExerciseId, type Slot } from '../../lib/training/exercises';
+import { isExtraSlot, menuSlot, type ExerciseId, type Slot } from '../../lib/training/exercises';
 import { loadFor, type BarSetup, type PlateUnit } from '../../lib/training/plates';
 import type { Block, Day } from '../../lib/training/program';
 import type { Prescribed } from '../../lib/training/session';
@@ -43,7 +43,7 @@ const loadKindOf = (id: string): LoadKind => {
   }
 };
 
-const SLOT_KEY: Record<SessionExercise['slot'], StringKey> = {
+const SLOT_KEY: Partial<Record<SessionExercise['slot'], StringKey>> = {
   main: 'session.slot.main',
   A1: 'session.slot.A1',
   A2: 'session.slot.A2',
@@ -140,7 +140,7 @@ export function ExerciseCard({ ex, at, day, block, unit, bar, onChange, onRest, 
   return (
     <section className={`card ex-card${ex.skipped ? ' is-skipped' : ''}`} aria-labelledby={titleId}>
       <header className={`ex-head${onReorder ? ' can-reorder' : ''}`} {...longPress.handlers} title={onReorder ? t('reorder.press') : undefined}>
-        <span className="pm-pill ex-slot">{t(SLOT_KEY[ex.slot])}</span>
+        <span className="pm-pill ex-slot">{t(SLOT_KEY[ex.slot] ?? 'session.slot.extra')}</span>
         <h2 id={titleId} className="ex-name">
           {menu && !ex.skipped ? (
             <button type="button" className="ex-name-btn" aria-expanded={swapOpen} onClick={() => setSwapOpen((v) => !v)}>
@@ -157,7 +157,7 @@ export function ExerciseCard({ ex, at, day, block, unit, bar, onChange, onRest, 
       <div className="ex-orders" aria-label={t('session.orders')}>
         <p className="ex-label">{t('session.orders')}</p>
         {cue && <p className="small ex-cue">{cue}</p>}
-        {slot && <p className="small muted ex-why">{t(`why.D${day}-${slot}` as StringKey)}</p>}
+        {slot && <p className="small muted ex-why">{t(isExtraSlot(slot) ? 'why.extra' : (`why.D${day}-${slot}` as StringKey))}</p>}
         {slot && summaryLine(ex, { kind: loadKindOf(ex.exerciseId), pair }, unit) && <p className="ex-summary num">{summaryLine(ex, { kind: loadKindOf(ex.exerciseId), pair }, unit)}</p>}
         <BodyweightNote ex={ex} unit={unit} onAddLoad={onAddLoad} />
         {ex.prescription.some((p) => p.estimate) && (

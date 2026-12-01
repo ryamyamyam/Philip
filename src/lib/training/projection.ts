@@ -13,9 +13,11 @@
  */
 import type { CycleRecord, TmRecord, TrainingProgram, WorkoutSession, YMD } from '../../db/types';
 import { addDays } from '../date';
-import type { ExerciseId } from './exercises';
+import { MAIN_EXERCISE, type ExerciseId } from './exercises';
 import { blockForCycle, DAY_LIFT, DELOAD_WEEK, LIFTS, tmIncrement, type Block, type Day, type LiftId, type LoggedAccessorySet, type MainKind, type Phase, type Week } from './program';
 import { tmsForCycle } from './progress';
+import { bestQualifyingE1rm } from './e1rmPoints';
+import { e1rmEpley, PB_LOADS } from '../playbook/rules';
 import { buildSession, type PlannedExercise, type Prescribed, type SessionInput, type SessionSlot } from './session';
 import { lastSessionIdFor, lastSetsFor } from './sessionLog';
 import { dayOrderFor, isTrainingDate, planDates } from './schedule';
@@ -41,9 +43,16 @@ export interface ProjectedExercise {
   slot: SessionSlot;
   exerciseId: string;
   groups: SetGroup[];
+  /**
+   * Story 21 (PB-8.1): estimated 1RM for Progress estimation's Est. 1RM view: done = his best qualifying
+   * set; planned = the best ordered work set as if hit as ordered. null when nothing qualifies (timed,
+   * bodyweight without load, a different machine, skipped).
+   */
+  e1rm?: number | null;
 }
 
-export type ProjectedStatus = 'done' | 'open' | 'planned' | 'projected';
+/** Story 21: `skipped` = a day he closed without training (shown as n/a). */
+export type ProjectedStatus = 'done' | 'open' | 'planned' | 'projected' | 'skipped';
 
 export interface ProjectedSession {
   date: YMD;
@@ -103,6 +112,18 @@ export function groupsFromPrescription(p: readonly Prescribed[]): SetGroup[] {
         timed: s.timed,
       })),
   );
+}
+
+/** Story 21 (PB-8.1): the e1RM an order asks for: its best qualifying work set done exactly as ordered. */
+export function orderedE1rm(p: readonly Prescribed[]): number | null {
+  let best = 0;
+  for (const s of p) {
+    if (s.kind === 'warmup' || s.timed || s.kg === null || s.kg <= 0) continue;
+    if (s.kind !== 'amrap' && s.kind !== 'top' && s.rir > PB_LOADS.chartMaxRir) continue;
+    const v = e1rmEpley(s.kg, s.targetReps ?? s.repMin, s.rir);
+    if (v !== null) best = Math.max(best, v);
+  }
+  return best > 0 ? Math.round(best * 10) / 10 : null;
 }
 
 /** What he actually lifted in a finished session (done sets only, kinds from the orders). */
@@ -181,7 +202,15 @@ export function projectSessions(input: ProjectionInput): ProjectedSession[] {
 
   // 1. What's in the log.
   for (const s of sessions) {
-    if (s.date < from || s.date > to || s.status === 'skipped') continue; // incl. a skipped deload (Story 20)
+    if (s.date < from || s.date > to) continue;
+    if (s.status === 'skipped') {
+      // Story 21: a day he skipped shows as n/a. A deload skipped by PB-9.2 (Story 20) isn't a missed day.
+      if (s.skipReason === 'deload') continue;
+      const lift = DAY_LIFT[s.day];
+      const ids = s.exercises.length ? s.exercises.map((e) => ({ slot: e.slot, exerciseId: e.exerciseId })) : [{ slot: 'main' as const, exerciseId: s.block === 'D' && s.week !== DELOAD_WEEK ? MAIN_EXERCISE[lift].control : MAIN_EXERCISE[lift].normal }];
+      out.push({ date: s.date, cycle: s.cycle, block: s.block, week: s.week, day: s.day, lift, status: 'skipped', deload: s.week === DELOAD_WEEK, needsTm: false, exercises: ids.map((e) => ({ ...e, groups: [] })) });
+      continue;
+    }
     out.push({
       date: s.date,
       cycle: s.cycle,
@@ -194,7 +223,12 @@ export function projectSessions(input: ProjectionInput): ProjectedSession[] {
       needsTm: false,
       exercises: s.exercises
         .filter((e) => !e.skipped)
-        .map((e) => ({ slot: e.slot, exerciseId: e.exerciseId, groups: s.status === 'done' ? groupsFromLog(e) : groupsFromPrescription(e.prescription) }))
+        .map((e) => ({
+          slot: e.slot,
+          exerciseId: e.exerciseId,
+          groups: s.status === 'done' ? groupsFromLog(e) : groupsFromPrescription(e.prescription),
+          e1rm: e.otherMachine ? null : s.status === 'done' ? bestQualifyingE1rm(e) : orderedE1rm(e.prescription),
+        }))
         .filter((e) => e.groups.length > 0 || s.status !== 'done'),
     });
   }
@@ -269,7 +303,7 @@ export function projectSessions(input: ProjectionInput): ProjectedSession[] {
       out.push({
         ...base,
         needsTm: false,
-        exercises: plan.exercises.map((e) => ({ slot: e.slot, exerciseId: e.exerciseId, groups: groupsFromPrescription(e.prescription) })),
+        exercises: plan.exercises.map((e) => ({ slot: e.slot, exerciseId: e.exerciseId, groups: groupsFromPrescription(e.prescription), e1rm: orderedE1rm(e.prescription) })),
       });
     }
   }

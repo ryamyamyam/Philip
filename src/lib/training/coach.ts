@@ -7,7 +7,7 @@
  * days. Every proposal is checked here against the same kind of bounds the rule engine keeps; anything
  * out of bounds or not in Philip's approved menu is dropped. Nothing changes until the owner taps Apply.
  */
-import { focusSlotFor } from './focusSlots';
+import { extraSlotsFor, focusSlotFor } from './focusSlots';
 import type { CoachChange, CoachMessage, CoachThread, IsoWeekday, WorkoutSession } from '../../db/types';
 import { exerciseFor, LOAD_RULE, loadKind, menuSlot, type ExerciseId, type Slot } from './exercises';
 import { blockForCycle, DAY_LIFT, LIFTS, missedLoad, roundTo, type Day, type LiftId, type Phase } from './program';
@@ -99,7 +99,7 @@ export function contextText(c: CoachContext): string {
   lines.push('The whole plan: approved swaps per accessory slot for the rest of this block (slot: current | options), and each day\'s exercise order (main lift always first):');
   for (const day of [1, 2, 3, 4] as Day[]) {
     lines.push(`  day ${day} (${DAY_LIFT[day]} day) order: ${currentOrder(c, day).join(' > ')}`);
-    for (const slot of ['A1', 'A2', 'B'] as Slot[]) {
+    for (const slot of ['A1', 'A2', 'B', ...extraSlotsFor(day, block)] as Slot[]) {
       const m = menuSlot(day, slot, block);
       const current = exerciseFor(day, slot, block, c.choices as Record<string, ExerciseId>);
       lines.push(`  day ${day} ${slot}: ${current} | ${[m.pick, ...m.swaps].join(', ')}`);

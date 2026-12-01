@@ -3,11 +3,15 @@ import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
 import { t18 } from '../../i18n/s18';
 import { todayYmd } from '../../lib/date';
-import { exportDates, exportFileName, toCsv, workoutCsvRows, type ExportRange } from '../../lib/training/estimateTable';
+import { customDates, customFileName, EXPORT_MAX_AHEAD_WEEKS, exportDates, exportFileName, toCsv, workoutCsvRows, type ExportRange } from '../../lib/training/estimateTable';
+import { useWorkoutSessions } from '../../hooks/useData';
+import { t21 } from '../../i18n/s21';
+import { addDays } from '../../lib/date';
+import { fmtDate } from '../../lib/format';
 import { useUI } from '../../ui';
 import { csvLabels, csvNames, useProjection } from './projectionData';
 
-export type ExportChoice = 'today' | 'week' | '4w';
+export type ExportChoice = 'today' | 'week' | '4w' | 'custom';
 
 /**
  * Story 18 (D-041): export workouts as CSV (UTF-8 with BOM, CRLF) through the share sheet, so iOS
@@ -20,21 +24,27 @@ export default function ExportSheet({ range: initial = 'today' }: { range?: Expo
   const [choice, setChoice] = useState<ExportChoice>(initial);
   const [weekMode, setWeekMode] = useState<'weekFull' | 'weekRest'>('weekFull');
   const [error, setError] = useState<string | null>(null);
-  const range: ExportRange = choice === 'week' ? weekMode : choice;
-  const { from, to } = exportDates(range, today);
+  // Story 21: Custom — any From/To, back to his first logged workout, up to 8 weeks ahead.
+  const logged = useWorkoutSessions();
+  const firstLogged = logged?.filter((s) => s.status === 'done').reduce<string | null>((m, s) => (m === null || s.date < m ? s.date : m), null) ?? null;
+  const [customFrom, setCustomFrom] = useState(() => addDays(today, -28));
+  const [customTo, setCustomTo] = useState(today);
+  const range: ExportRange = choice === 'week' ? weekMode : choice === 'custom' ? '4w' : choice;
+  const { from, to } = choice === 'custom' ? customDates(customFrom, customTo, today, firstLogged) : exportDates(range, today);
+  const latest = addDays(today, EXPORT_MAX_AHEAD_WEEKS * 7);
   const state = useProjection(today, from, to);
 
   const rows = useMemo(
-    () => (state.kind === 'ready' || state.kind === 'noCycle' ? workoutCsvRows(state.sessions, today, state.program, csvLabels(), csvNames) : null),
-    [state, today],
+    () => (state.kind === 'ready' || state.kind === 'noCycle' ? workoutCsvRows(state.sessions, today, state.program, csvLabels(), csvNames, from) : null),
+    [state, today, from],
   );
-  const workouts = state.kind === 'ready' || state.kind === 'noCycle' ? state.sessions.filter((s) => s.exercises.length > 0).length : 0;
+  const workouts = state.kind === 'ready' || state.kind === 'noCycle' ? state.sessions.filter((s) => s.exercises.length > 0 && s.status !== 'skipped').length : 0;
   const setRows = rows ? rows.length - 1 : 0;
 
   const save = async () => {
     if (!rows) return;
     setError(null);
-    const name = exportFileName(range, today);
+    const name = choice === 'custom' ? customFileName(from, to) : exportFileName(range, today);
     const file = new File([toCsv(rows)], name, { type: 'text/csv' });
     let done = false;
     // Share right away, inside the tap: iOS refuses a share started after other async work.
@@ -65,7 +75,7 @@ export default function ExportSheet({ range: initial = 'today' }: { range?: Expo
     closeSheet();
   };
 
-  const choices: ExportChoice[] = ['today', 'week', '4w'];
+  const choices: ExportChoice[] = ['today', 'week', '4w', 'custom'];
   return (
     <Sheet
       title={t18('export.title')}
@@ -80,7 +90,7 @@ export default function ExportSheet({ range: initial = 'today' }: { range?: Expo
         <div className="segmented" role="radiogroup" aria-label={t18('export.rangeLabel')}>
           {choices.map((c) => (
             <button key={c} type="button" role="radio" aria-checked={choice === c} onClick={() => setChoice(c)}>
-              {t18(c === 'today' ? 'export.today' : c === 'week' ? 'export.week' : 'export.4w')}
+              {c === 'custom' ? t21('export.custom') : t18(c === 'today' ? 'export.today' : c === 'week' ? 'export.week' : 'export.4w')}
             </button>
           ))}
         </div>
@@ -91,6 +101,40 @@ export default function ExportSheet({ range: initial = 'today' }: { range?: Expo
                 {t18(m === 'weekFull' ? 'export.weekFull' : 'export.weekRest')}
               </button>
             ))}
+          </div>
+        )}
+        {choice === 'custom' && (
+          <div className="stack-sm">
+            <div className="time-inputs export-dates">
+              <label className="field">
+                <span className="field-label">{t21('export.from')}</span>
+                <input
+                  className="input num"
+                  type="date"
+                  data-testid="export-from"
+                  value={customFrom}
+                  {...(firstLogged ? { min: firstLogged } : {})}
+                  max={latest}
+                  onChange={(e) => e.target.value && setCustomFrom(e.target.value)}
+                />
+              </label>
+              <label className="field">
+                <span className="field-label">{t21('export.to')}</span>
+                <input
+                  className="input num"
+                  type="date"
+                  data-testid="export-to"
+                  value={customTo}
+                  {...(firstLogged ? { min: firstLogged } : {})}
+                  max={latest}
+                  onChange={(e) => e.target.value && setCustomTo(e.target.value)}
+                />
+              </label>
+            </div>
+            <p className="small num" data-testid="export-range">
+              {t21('export.range', { from: fmtDate(from, 'short'), to: fmtDate(to, 'short') })}
+            </p>
+            <p className="small muted">{t21('export.customHint', { weeks: EXPORT_MAX_AHEAD_WEEKS })}</p>
           </div>
         )}
         <p className="num" role="status" data-testid="export-preview">

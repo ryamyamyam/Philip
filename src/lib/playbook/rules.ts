@@ -239,6 +239,9 @@ export const PB_BREAK = {
  * 14–18 sets, at least twice a week, freed slots first, then extra sets (≤ 5 a slot, ≤ 10 a muscle a
  * session). Maintain: 4–6 sets with heavy loads; slots above the floor are freed (a kept slot never goes
  * under 2 sets). Every set stays at 1–2 RIR. Within the session budget. `practice` (volume ranges `research`)
+ * Story 21 (owner-approved 2026-12-01): weekly = per calendar week at his days a week; no fixed number of
+ * exercises: days fill up to his lifting minutes only toward the aims, with another exercise (extra slots)
+ * once a slot has `maxSlotSets`; `maxPerSession` hard sets a muscle a session; Maintain raised to its floor.
  */
 export const PB_FOCUS = {
   growMore: { min: 14, max: 18, minDays: 2 },
@@ -255,6 +258,8 @@ export const PB_FOCUS = {
 export const PB_LOADS = {
   /** PB-8.1: sets count for e1RM only when reps + RIR is at most this. */
   e1rmMaxRepsPlusRir: 12,
+  /** Story 21 (PB-8.1): besides + and top sets, work sets ordered at this RIR or closer to failure count on the charts. */
+  chartMaxRir: 3,
   /** PB-8.4 step 4: "too heavy" = the load for +2 RIR; "too easy" = −2 RIR. */
   pushbackRir: 2,
   /** RIR a set is assumed to have had when the lifter fell short of the order. */

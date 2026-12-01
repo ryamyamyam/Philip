@@ -211,7 +211,7 @@ const LABELS: CsvLabels = {
   header: ['Date', 'Weekday', 'Week', 'Day lift', 'Exercise', 'Set group', 'Weight', 'Unit', 'Reps', 'Sets', 'Status'],
   weekdays: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
   kind: { warmup: 'Warm-up', main: 'Work', amrap: 'AMRAP', top: 'Top', backoff: 'Back-off', accessory: 'Accessory' },
-  status: { done: 'done', planned: 'planned', deload: 'deload', projected: 'projected' },
+  status: { done: 'done', planned: 'planned', deload: 'deload', projected: 'projected', skipped: 'skipped' },
   unitHand: '{unit} per hand',
   unitAdded: '{unit} added',
   unitAssist: '{unit} assist',

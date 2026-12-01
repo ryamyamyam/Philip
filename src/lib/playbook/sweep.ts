@@ -4,6 +4,7 @@
  * implausible ones are fixed (overrides rewritten; computed ones are corrected by the session builder
  * from now on) and listed for the owner. Pure, tested.
  */
+import { extraSlotsFor } from '../training/focusSlots';
 import type { AccessoryOverride, WorkoutSession } from '../../db/types';
 import { exerciseFor, exerciseInfo, menuSlot, type ExerciseId, type Slot } from '../training/exercises';
 import { incrementKg, type BarSetup, type PlateUnit } from '../training/plates';
@@ -38,7 +39,7 @@ export function sweepNextOrders(i: SweepInput): { overrides: AccessoryOverride[]
   const rules = accessoryRules(i.block, 1);
   const seen = new Set<string>();
   for (const day of [1, 2, 3, 4] as Day[])
-    for (const slot of ['A1', 'A2', 'B'] as Slot[]) {
+    for (const slot of ['A1', 'A2', 'B', ...extraSlotsFor(day, i.block)] as Slot[]) {
       const id = exerciseFor(day, slot, i.block, i.choices as Record<string, ExerciseId>);
       if (seen.has(id)) continue;
       seen.add(id);

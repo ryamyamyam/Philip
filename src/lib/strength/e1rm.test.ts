@@ -6,6 +6,7 @@ import { e1rmEpley } from '../playbook/rules';
 import { buildSession } from '../training/session';
 import { createSession } from '../training/sessionLog';
 import {
+  anchoredLine,
   combinedStrengthDate,
   lastWeekLine,
   lighterThanPlanned,
@@ -127,5 +128,29 @@ describe('PB-8.5 lighter than planned (AC 12, unit)', () => {
     // A hair lighter barely moves it.
     expect(strengthDateShift(base, done('hair', '2026-11-24', 1, 0.995), [c], c).kind).toBe('barely');
     // The body-weight goal date isn't an input here at all: it follows calories (PB-8.5).
+  });
+});
+
+describe('Story 21 (PB-8.2): the planned line starts where he is', () => {
+  const line = { lift: 'squat' as const, start: 155.6, startDate: '2026-11-27', target: 158.7, targetDate: '2026-12-17', perWeek: 1.1 };
+  it('starts at the latest estimate and ends at the cycle target on the goal date', () => {
+    const a = anchoredLine(line, { date: '2026-11-26', e1rmKg: 146 }, { date: '2026-11-06', oneRmKg: 150 });
+    expect(a.start).toBe(146);
+    expect(a.startDate).toBe('2026-11-26');
+    expect(a.target).toBe(158.7);
+    expect(a.targetDate).toBe('2026-12-17');
+    expect(plannedAt(a, '2026-12-17')).toBeCloseTo(158.7, 5);
+    expect(a.perWeek).toBeCloseTo((158.7 - 146) / 3, 5);
+  });
+  it('with no estimate yet, starts from the PR he entered', () => {
+    const a = anchoredLine(line, null, { date: '2026-11-06', oneRmKg: 150 });
+    expect(a.start).toBe(150);
+    expect(a.startDate).toBe('2026-11-06');
+  });
+  it('with neither, keeps the cycle plan; past the goal date it is just the target', () => {
+    expect(anchoredLine(line, null, null)).toEqual(line);
+    const past = anchoredLine(line, { date: '2026-12-20', e1rmKg: 160 }, null);
+    expect(past.start).toBe(158.7);
+    expect(past.perWeek).toBe(0);
   });
 });

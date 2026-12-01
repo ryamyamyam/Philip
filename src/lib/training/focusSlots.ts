@@ -6,6 +6,18 @@
  */
 import type { Block, Day, Week } from './program';
 
+/** Story 21: the extra slots a day has in a block (C1, C2, … in order), for a program week when given. */
+export function extraSlotsFor(day: Day, block: Block, at?: { cycle: number; week: Week }): string[] {
+  const f = current;
+  if (!f) return [];
+  if (at && (at.cycle < f.from.cycle || (at.cycle === f.from.cycle && at.week < f.from.week))) return [];
+  const re = new RegExp(`^D${day}-(C\\d)-${block}$`);
+  return Object.keys(f.slots)
+    .map((k) => re.exec(k)?.[1])
+    .filter((x): x is string => !!x && f.slots[`D${day}-${x}-${block}`]?.kind === 'added')
+    .sort();
+}
+
 export type Muscle = 'upperChest' | 'chest' | 'back' | 'shoulders' | 'rearDelts' | 'arms' | 'core' | 'quads' | 'hamsGlutes' | 'calves';
 export const MUSCLES: readonly Muscle[] = ['upperChest', 'chest', 'back', 'shoulders', 'rearDelts', 'arms', 'core', 'quads', 'hamsGlutes', 'calves'];
 
@@ -17,10 +29,12 @@ export type FocusLevels = Partial<Record<Muscle, FocusLevel>>;
  * One menu slot the focus changed, keyed `D<day>-<slot>-<block>`.
  * - `sets`: same exercise row, a different number of work sets (outside the deload).
  * - `moved`: the slot now trains another muscle; `pick`, `swaps`, `more` and the rep range replace the row's.
+ * - `added` (Story 21): an extra slot (C1, C2, …) the day had time for; its own pick, swaps, more and rep
+ *   range. Not done in the deload week.
  */
 export interface FocusSlot {
   muscle: Muscle;
-  kind: 'sets' | 'moved';
+  kind: 'sets' | 'moved' | 'added';
   sets: number;
   /** The row's muscle before the change (for "what the focus changed"). */
   was: Muscle;

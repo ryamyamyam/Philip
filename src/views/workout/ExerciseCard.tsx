@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { ActualSet, SessionExercise } from '../../db/types';
 import { t, type StringKey } from '../../i18n';
 import { tp, type PlaybookKey } from '../../i18n/playbook';
@@ -14,10 +14,26 @@ import { Icon } from '../../components/Icon';
 import { startRule } from '../../lib/training/startLoad';
 import { useLongPress } from './ReorderList';
 import { t17 } from '../../i18n/s17';
-import { cueFor } from '../../i18n/cues';
 import { SwapMore } from './SwapMore';
 import { t19 } from '../../i18n/s19';
 import { PB_BODYWEIGHT } from '../../lib/playbook/rules';
+
+/** Story 19: technique cues are their own lazy chunk (D-042 size budget); loaded once, then cached. */
+let cueCache: Readonly<Record<string, string>> | null = null;
+let cueLoad: Promise<Readonly<Record<string, string>>> | null = null;
+function useCue(id: string): string {
+  const [, setReady] = useState(cueCache !== null);
+  useEffect(() => {
+    if (cueCache) return;
+    let live = true;
+    cueLoad ??= import('../../i18n/cues').then((m) => (cueCache = m.cues));
+    void cueLoad.then(() => live && setReady(true));
+    return () => {
+      live = false;
+    };
+  }, []);
+  return cueCache?.[id] ?? '';
+}
 
 const loadKindOf = (id: string): LoadKind => {
   try {
@@ -84,6 +100,7 @@ export function ExerciseCard({ ex, day, block, unit, bar, onChange, onRest, onSw
   const slot = ex.slot === 'main' ? null : (ex.slot as Slot);
   const menu = slot ? menuSlot(day, slot, block) : null;
   const titleId = `ex-${ex.slot}`;
+  const cue = useCue(ex.exerciseId);
   // Story 19 (OBS-87398C): a done set clearly above the order (10%+) gets one question, never a block.
   const heavier = ex.actual.some((a) => {
     const p = ex.prescription.find((x) => x.order === a.order);
@@ -137,7 +154,7 @@ export function ExerciseCard({ ex, day, block, unit, bar, onChange, onRest, onSw
 
       <div className="ex-orders" aria-label={t('session.orders')}>
         <p className="ex-label">{t('session.orders')}</p>
-        {cueFor(ex.exerciseId) && <p className="small ex-cue">{cueFor(ex.exerciseId)}</p>}
+        {cue && <p className="small ex-cue">{cue}</p>}
         {slot && <p className="small muted ex-why">{t(`why.D${day}-${slot}` as StringKey)}</p>}
         {slot && summaryLine(ex, { kind: loadKindOf(ex.exerciseId), pair }, unit) && <p className="ex-summary num">{summaryLine(ex, { kind: loadKindOf(ex.exerciseId), pair }, unit)}</p>}
         <BodyweightNote ex={ex} unit={unit} onAddLoad={onAddLoad} />

@@ -19,6 +19,7 @@ import { tmsForCycle } from './progress';
 import { buildSession, type PlannedExercise, type Prescribed, type SessionInput, type SessionSlot } from './session';
 import { lastSessionIdFor, lastSetsFor } from './sessionLog';
 import { dayOrderFor, isTrainingDate, planDates } from './schedule';
+import { activeReentry, applyReentry } from './breaks';
 
 export type SetKind = MainKind | 'accessory';
 
@@ -145,6 +146,7 @@ function plannedRefs(input: ProjectionInput, cycle: CycleRecord | null): Ref[] {
     cycle: cycle.index,
     weekDays: program.weekDays ?? null,
     order: program,
+    breaks: cycle.breaks ?? [],
   }).map((p) => ({ date: p.date, cycle: cycle.index, week: p.week, day: p.day }));
   // Later cycles: every session, on the usual training days after the last planned one.
   let last: YMD | null = out.at(-1)?.date ?? null;
@@ -212,6 +214,9 @@ export function projectSessions(input: ProjectionInput): ProjectedSession[] {
   };
   const sim = new Map<string, LoggedAccessorySet[]>();
   const usedOverride = new Set<string>();
+  // Story 19 (PB-9.1): the re-entry after time away covers the next few planned sessions.
+  const reentry = activeReentry(cycle.breaks, sessions, input.today);
+  let reentryLeft = reentry?.left ?? 0;
 
   for (const r of refs) {
     const tms = tmsFor(r.cycle);
@@ -231,7 +236,7 @@ export function projectSessions(input: ProjectionInput): ProjectedSession[] {
       if (r.date >= from) out.push({ ...base, exercises: [], needsTm: true });
       continue;
     }
-    const plan = buildSession({
+    const built = buildSession({
       cycle: r.cycle,
       week: r.week,
       day: r.day,
@@ -252,6 +257,8 @@ export function projectSessions(input: ProjectionInput): ProjectedSession[] {
         return o && lastSessionIdFor(sessions, id) === o.afterSessionId ? o : null;
       },
     });
+    const plan = reentry && reentryLeft > 0 && r.cycle === cycle.index ? applyReentry(built, reentry, program.weightUnit) : built;
+    if (plan !== built) reentryLeft -= 1;
     if (!base.deload) for (const e of plan.exercises) if (e.slot !== 'main') remember(sim, usedOverride, e);
     if (r.date >= from) {
       out.push({

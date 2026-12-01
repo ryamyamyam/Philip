@@ -56,7 +56,7 @@ export interface FiredPrompt {
   reason: GoalReason;
 }
 
-type CycleLike = Pick<CycleRecord, 'index' | 'phase' | 'startedAt' | 'goal'> & Partial<Pick<CycleRecord, 'endedEarly'>>;
+type CycleLike = Pick<CycleRecord, 'index' | 'phase' | 'startedAt' | 'goal'> & Partial<Pick<CycleRecord, 'endedEarly' | 'breaks'>>;
 
 export function goalEvent(cycle: CycleLike, weights: readonly WeightEntry[], bf: BodyFat | null, today: YMD): GoalEvent | null {
   if (cycle.endedEarly) return null;
@@ -79,6 +79,8 @@ export function goalEvent(cycle: CycleLike, weights: readonly WeightEntry[], bf:
   }
 
   if (ratePct === null || daysIn < GOAL_RULES.paceFromDay) return null;
+  // Story 19 (PB-9.1): no off-track nudges while he is away (a logged or planned break covers today).
+  if (cycle.breaks?.some((b) => today >= b.start && today <= b.end)) return null;
   const planned = g.weeklyRatePct;
   if (cycle.phase === 'maintain') {
     return Math.abs(ratePct) > GOAL_RULES.maintainDriftPct ? { ...base, kind: 'offtrack', reason: 'tooFast', ratePct } : null;

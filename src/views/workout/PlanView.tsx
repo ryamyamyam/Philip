@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import type { CycleRecord, TmRecord, TrainingProgram, WorkoutSession } from '../../db/types';
 import { t, type StringKey } from '../../i18n';
 import { tg } from '../../i18n/goal';
@@ -16,6 +16,8 @@ import { useUI } from '../../ui';
 import { useProfile } from '../../hooks/useData';
 import { dayOrderFor } from '../../lib/training/schedule';
 import { SwapDays } from './SwapDays';
+
+const BreaksCard = lazy(() => import('./TimeAway').then((m) => ({ default: m.BreaksCard })));
 
 const DAYS: Day[] = [1, 2, 3, 4];
 const WEEKS: Week[] = [1, 2, 3, 4];
@@ -55,6 +57,9 @@ export function PlanView({
       <section className="card stack-sm plan-replan" aria-label={tg('replan.button')}>
         <ReplanButton line />
       </section>
+      <Suspense fallback={null}>
+        <BreaksCard cycle={cycle} />
+      </Suspense>
       <section className="card stack-sm plan-learn" aria-label={tl('learn.title')}>
         <p className="small">{tl('learn.cardLine')}</p>
         <button type="button" className="btn btn-block" onClick={() => openSheet({ kind: 'whyPlan' })}>

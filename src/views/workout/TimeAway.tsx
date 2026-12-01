@@ -1,0 +1,182 @@
+import { useEffect, useId, useState } from 'react';
+import { DialogBar } from '../../components/DialogBar';
+import { GymCharacter } from '../../components/GymCharacter';
+import { useToast } from '../../components/Toast';
+import { dismissGap, logBreak, previewBreak, undoBreak, type BreakPreview } from '../../db/breakRepo';
+import type { CycleRecord, YMD } from '../../db/types';
+import { t } from '../../i18n';
+import { ta, type S19AwayKey } from '../../i18n/s19away';
+import { addDays, daysBetween, todayYmd } from '../../lib/date';
+import { fmtDate } from '../../lib/format';
+import { breakDays, UNDO_MS, type BreakActivity, type BreakChoice, type BreakRange } from '../../lib/training/breaks';
+
+const ACTS: BreakActivity[] = ['none', 'light', 'trained'];
+const md = (d: YMD) => fmtDate(d, 'short');
+
+/** Story 19 (PB-9.1): "Were you away?" above the calendar, once per gap. */
+export function AwayPrompt({ gap, onYes }: { gap: BreakRange; onYes: () => void }) {
+  return (
+    <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose="phone" framing="bust" scale={2} className="pm-dialog-portrait" />}>
+      <span className="stack-sm">
+        <span>{ta('away.ask', { from: md(gap.start), to: md(gap.end) })}</span>
+        <span className="row-wrap">
+          <button type="button" className="btn btn-sm btn-primary" onClick={onYes}>
+            {ta('away.yes')}
+          </button>
+          <button type="button" className="btn btn-sm btn-ghost" onClick={() => void dismissGap(gap.start)}>
+            {ta('away.no')}
+          </button>
+        </span>
+      </span>
+    </DialogBar>
+  );
+}
+
+/**
+ * Story 19 (PB-9.1): the Time away panel. Dates (prefilled), what he did while away, Philip's return
+ * plan with the goal date before and after, Shift everything / Keep my dates, then Yes, confirm with
+ * 24 h Undo. Used under "Were you away?" and from Cycle plan › Log a break.
+ */
+export function TimeAwayPanel({ cycle, initial, onClose }: { cycle: CycleRecord; initial?: BreakRange; onClose: () => void }) {
+  const toast = useToast();
+  const today = todayYmd();
+  const id = useId();
+  const [start, setStart] = useState<YMD>(initial?.start ?? today);
+  const [end, setEnd] = useState<YMD>(initial?.end ?? addDays(today, 6));
+  const [activity, setActivity] = useState<BreakActivity>('none');
+  const [choice, setChoice] = useState<BreakChoice>('shift');
+  const [preview, setPreview] = useState<BreakPreview | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const valid = !!start && !!end && start <= end && daysBetween(start, end) <= 90;
+  const overlaps = valid && (cycle.breaks ?? []).some((b) => start <= b.end && end >= b.start);
+  useEffect(() => {
+    let live = true;
+    if (!valid || overlaps) {
+      setPreview(null);
+      return;
+    }
+    void previewBreak({ start, end, activity, choice }).then((p) => live && setPreview(p));
+    return () => {
+      live = false;
+    };
+  }, [start, end, activity, choice, valid, overlaps]);
+
+  const confirm = async () => {
+    if (!valid || overlaps || busy) return;
+    setBusy(true);
+    const rec = await logBreak({ start, end, activity, choice }).catch(() => null);
+    setBusy(false);
+    if (!rec) {
+      setError(ta('away.failed'));
+      return;
+    }
+    toast(ta(end < today ? 'away.done' : 'away.donePlanned'), {
+      label: ta('away.undo'),
+      run: () => void undoBreak(rec.createdAt).then((ok) => ok && toast(ta('away.undone'))),
+    });
+    onClose();
+  };
+
+  const tierLine = preview ? ta(`away.tier.${preview.tier}` as S19AwayKey, { n: preview.reentry?.sessions ?? 0 }) : null;
+  return (
+    <section className="card stack-sm" aria-labelledby={`${id}-h`} data-testid="time-away">
+      <h2 id={`${id}-h`}>{ta('away.title')}</h2>
+      <div className="row-wrap">
+        <label className="field">
+          <span className="field-label">{ta('away.from')}</span>
+          <input className="input input-date" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+        </label>
+        <label className="field">
+          <span className="field-label">{ta('away.to')}</span>
+          <input className="input input-date" type="date" value={end} min={start} onChange={(e) => setEnd(e.target.value)} />
+        </label>
+      </div>
+      {!valid && <p className="small" role="alert">{ta('away.bad')}</p>}
+      {overlaps && <p className="small" role="alert">{ta('away.overlap')}</p>}
+      <fieldset className="stack-sm">
+        <legend className="field-label">{ta('away.activity')}</legend>
+        <div className="segmented segmented-sm" role="radiogroup" aria-label={ta('away.activity')}>
+          {ACTS.map((a) => (
+            <button key={a} type="button" role="radio" aria-checked={activity === a} onClick={() => setActivity(a)}>
+              {ta(`away.act.${a}`)}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      {preview && valid && !overlaps && (
+        <>
+          <p className="small num">{ta('away.days', { n: breakDays({ start, end }) })}</p>
+          <p>{tierLine}</p>
+          <p className="small muted">{ta('away.basis')}</p>
+          <div className="stack-sm" role="radiogroup" aria-label={ta('away.title')}>
+            {(['shift', 'keep'] as const).map((c) => (
+              <button key={c} type="button" role="radio" aria-checked={choice === c} className="btn btn-sm btn-secondary menu-option" onClick={() => setChoice(c)}>
+                {ta(c === 'shift' ? 'away.shift' : 'away.keep')}
+                {c === 'shift' ? ` · ${ta('away.pick')}` : ''}
+              </button>
+            ))}
+          </div>
+          <p className="small">
+            {choice === 'shift' ? ta('away.shiftWhy', { n: preview.days }) : preview.skipCount ? ta('away.keepWhy', { n: preview.skipCount }) : ta('away.keepNone')}
+          </p>
+          {preview.goalDayFrom && preview.goalDayTo && (
+            <p className="small num">{ta('away.goalDay', { from: md(preview.goalDayFrom), to: md(preview.goalDayTo) })}</p>
+          )}
+          {preview.deadlineFrom && preview.deadlineTo && preview.deadlineFrom !== preview.deadlineTo && (
+            <p className="small num">{ta('away.deadline', { from: md(preview.deadlineFrom), to: md(preview.deadlineTo) })}</p>
+          )}
+        </>
+      )}
+      {error && <p className="small" role="alert">{error}</p>}
+      <div className="row-wrap">
+        <button type="button" className="btn btn-primary" disabled={!valid || overlaps || !preview || busy} onClick={() => void confirm()}>
+          {ta('away.confirm')}
+        </button>
+        <button type="button" className="btn btn-ghost" onClick={onClose}>
+          {ta('away.cancel')}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+/** Cycle plan: Log a break, plus this cycle's breaks with Undo for 24 h. */
+export function BreaksCard({ cycle }: { cycle: CycleRecord }) {
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const now = Date.now();
+  const list = cycle.breaks ?? [];
+  return (
+    <section className="card stack-sm" aria-label={ta('away.title')}>
+      {open ? (
+        <TimeAwayPanel cycle={cycle} onClose={() => setOpen(false)} />
+      ) : (
+        <>
+          <p className="small">{ta('away.logHint')}</p>
+          <button type="button" className="btn btn-block" onClick={() => setOpen(true)}>
+            {ta('away.log')}
+          </button>
+        </>
+      )}
+      {list.length > 0 && (
+        <>
+          <h3 className="field-label">{ta('away.list')}</h3>
+          <ul className="stack-sm">
+            {list.map((b) => (
+              <li key={b.createdAt} className="row-wrap num">
+                <span className="small">{ta('away.item', { from: md(b.start), to: md(b.end), n: breakDays(b) })}</span>
+                {now - b.createdAt < UNDO_MS && (
+                  <button type="button" className="btn btn-sm btn-ghost" onClick={() => void undoBreak(b.createdAt).then((ok) => ok && toast(ta('away.undone')))}>
+                    {ta('away.undo')}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}

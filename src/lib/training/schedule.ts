@@ -147,6 +147,8 @@ export interface PlanInput {
   weekDays?: WeekDays | null;
   /** Story 17: day rotation / this-week swap. */
   order?: DayOrderSource | null;
+  /** Story 19 (PB-9.1): logged or planned time away; no workout is planned inside one. */
+  breaks?: readonly { start: YMD; end: YMD }[];
 }
 
 /**
@@ -154,11 +156,12 @@ export interface PlanInput {
  * day with nothing done yet, or when a session is in progress today; otherwise the next training day.
  * The last one is the cycle's goal day.
  */
-export function planDates({ today, trainingDays, sessions, cycle, weekDays, order }: PlanInput): PlannedDay[] {
+export function planDates({ today, trainingDays, sessions, cycle, weekDays, order, breaks }: PlanInput): PlannedDay[] {
   if (cycle === null || cycle < 1) return [];
   const refs = remainingRefs(sessions, cycle, order);
   if (refs.length === 0) return [];
-  const isDay = (d: YMD) => isTrainingDate(d, trainingDays, weekDays);
+  const away = (d: YMD) => !!breaks?.some((b) => d >= b.start && d <= b.end);
+  const isDay = (d: YMD) => isTrainingDate(d, trainingDays, weekDays) && !away(d);
   const todays = sessions.filter((s) => s.date === today);
   const doneToday = todays.some((s) => s.status === 'done');
   const openToday = todays.some((s) => s.status === 'in_progress');

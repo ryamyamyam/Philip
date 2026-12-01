@@ -75,6 +75,8 @@ export interface PlannedSession {
   estMinutes: number;
   /** Trims applied to fit the lifting-time budget, in order. */
   trims: Trim[];
+  /** Story 19 (PB-9.1): a re-entry session after time away (lighter loads, fewer sets). */
+  reentry?: boolean;
 }
 
 export interface SessionInput {

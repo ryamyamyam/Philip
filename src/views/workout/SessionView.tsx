@@ -4,6 +4,8 @@ import { DialogBar } from '../../components/DialogBar';
 import { GymCharacter } from '../../components/GymCharacter';
 import { Icon } from '../../components/Icon';
 import { SwapMore } from './SwapMore';
+import { t19 } from '../../i18n/s19';
+import { activeReentry, applyReentry } from '../../lib/training/breaks';
 import { StatRow } from '../../components/StatRow';
 import { addTm, allCoachNotes, applyCheckin, applyReview, deleteWorkoutSession, isPastCycleLog, META, saveWorkoutSession, setDayOrder, setNextLoad, setSlotChoice, updateTrainingProgram, type ReviewChange } from '../../db/repo';
 import { exerciseHistory } from '../../lib/coach/brief';
@@ -96,8 +98,11 @@ function planFor(
   const tms = tmsForCycle(tmHistory, cycle.index);
   const lift = DAY_LIFT[day];
   if (tms[lift] === null) return { plan: null, missing: lift };
+  // Story 19 (PB-9.1): the first sessions back from time away run lighter and shorter.
+  const reentry = activeReentry(cycle.breaks, sessions, todayYmd());
+  const withReentry = (p: PlannedSession): PlannedSession => (reentry ? { ...applyReentry(p, reentry, program.weightUnit), reentry: true } : p);
   return {
-    plan: buildSession({
+    plan: withReentry(buildSession({
       cycle: cycle.index,
       week,
       day,
@@ -117,7 +122,7 @@ function planFor(
         const o = program.nextOverrides?.find((x) => x.exerciseId === id);
         return o && lastSessionIdFor(sessions, id) === o.afterSessionId ? o : null;
       },
-    }),
+    })),
     missing: null,
   };
 }
@@ -148,7 +153,9 @@ function StartScreen({ program, cycle, sessions, tmHistory, choices }: Omit<Prop
   return (
     <div className="stack">
       <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose={deload ? 'cross-smug' : 'point-down-smirk'} framing="bust" scale={2} className="pm-dialog-portrait" />}>
-        {t(deload ? 'session.startDeload' : 'session.startLine', { lift: t(LIFT_KEY[plan.lift]), min: program.availability?.strengthMin ?? SESSION_BUDGET_MIN })}
+        {plan.reentry
+          ? t19('away.reentryLine', { pct: Math.round((activeReentry(cycle.breaks, sessions, todayYmd())?.loadPct ?? 1) * 100) })
+          : t(deload ? 'session.startDeload' : 'session.startLine', { lift: t(LIFT_KEY[plan.lift]), min: program.availability?.strengthMin ?? SESSION_BUDGET_MIN })}
       </DialogBar>
       <section className="card stack-sm" aria-labelledby="start-h">
         <h2 id="start-h">{t('home.workout.dayTitle', { day: plan.day, lift: t(LIFT_KEY[plan.lift]) })}</h2>

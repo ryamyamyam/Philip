@@ -1,0 +1,143 @@
+/**
+ * Story 19 (D-042, PB-9.1): time away. Pure helpers behind the "Were you away?" prompt, the Time away
+ * sheet, the calendar's BREAK days and the re-entry week. Breaks live on the cycle record (optional
+ * `breaks`); nothing here writes.
+ *
+ * The schedule is sequence-based (`planDates`): missed days never skip sessions, they push the rest
+ * forward. So "Shift everything" only has to move the goal deadline by the days away; "Keep my dates"
+ * closes the sessions that would have fallen in the break (status 'skipped') so the cycle still ends
+ * on its old goal day.
+ */
+import type { IsoWeekday, WeekDays, WorkoutSession, YMD } from '../../db/types';
+import { addDays, daysBetween } from '../date';
+import { PB_BREAK } from '../playbook/rules';
+import type { PlateUnit } from './plates';
+import { isTrainingDate } from './schedule';
+import type { PlannedSession } from './session';
+import { KG_PER_LB } from './plates';
+
+export type BreakActivity = 'none' | 'light' | 'trained';
+export type BreakChoice = 'shift' | 'keep';
+export type TierId = (typeof PB_BREAK.tiers)[number]['id'];
+
+export interface BreakRange {
+  start: YMD;
+  end: YMD;
+}
+
+export interface CycleBreak extends BreakRange {
+  activity: BreakActivity;
+  choice: BreakChoice;
+  tier: TierId;
+  /** Re-entry: this many sessions after the break run at `loadPct` loads and `volume` of the work sets. */
+  reentry: { sessions: number; loadPct: number; volume: number } | null;
+  createdAt: number;
+  /** What confirming changed, so Undo (24 h) can put it back. */
+  undo: { deadline: YMD | null; skippedIds: string[]; tmBefore: { lift: string; tmKg: number }[] };
+}
+
+export const UNDO_MS = 24 * 60 * 60 * 1000;
+
+/** Days away, From and To included. */
+export const breakDays = (r: BreakRange): number => daysBetween(r.start, r.end) + 1;
+
+export const inBreak = (date: YMD, breaks: readonly BreakRange[] | undefined): boolean => !!breaks?.some((b) => date >= b.start && date <= b.end);
+
+export interface Pb9 {
+  tier: TierId;
+  loadPct: number;
+  volume: number;
+  weeks: number;
+  tmPct: number | null;
+}
+
+/** PB-9.1: the return plan for a break. Light activity or training elsewhere counts one tier softer. */
+export function pb9For(days: number, activity: BreakActivity): Pb9 {
+  const tiers = PB_BREAK.tiers;
+  let i = tiers.findIndex((t) => days <= t.maxDays);
+  if (i < 0) i = tiers.length - 1;
+  if (activity !== 'none') i = Math.max(0, i - 1);
+  const t = tiers[i]!;
+  return { tier: t.id, loadPct: t.loadPct, volume: t.volume, weeks: t.weeks, tmPct: t.tmPct };
+}
+
+/** Training dates in a range (the owner's weekdays and one-week move), From and To included. */
+export function trainingDatesIn(r: BreakRange, trainingDays: readonly IsoWeekday[] | null | undefined, weekDays?: WeekDays | null): YMD[] {
+  const out: YMD[] = [];
+  for (let d = r.start; d <= r.end; d = addDays(d, 1)) if (isTrainingDate(d, trainingDays, weekDays)) out.push(d);
+  return out;
+}
+
+export interface GapInput {
+  today: YMD;
+  sessions: readonly WorkoutSession[];
+  /** The running cycle's start day; null when no cycle runs (then nothing is asked). */
+  cycleStart: YMD | null;
+  trainingDays: readonly IsoWeekday[] | null | undefined;
+  weekDays?: WeekDays | null;
+  breaks: readonly BreakRange[] | undefined;
+  /** "No" was answered for a gap starting on this day. */
+  dismissedFrom?: YMD | null;
+}
+
+/**
+ * The gap to ask about, or null: from the day after the last workout (or the cycle start) to yesterday,
+ * at least PB_BREAK.askAfterDays long, with a missed training day and no break already covering it.
+ */
+export function gapToAsk(i: GapInput): BreakRange | null {
+  if (!i.cycleStart) return null;
+  const last = i.sessions.filter((s) => s.date < i.today).reduce<YMD | null>((m, s) => (m === null || s.date > m ? s.date : m), null);
+  const from = last && last >= i.cycleStart ? addDays(last, 1) : i.cycleStart;
+  const to = addDays(i.today, -1);
+  if (to < from || breakDays({ start: from, end: to }) < PB_BREAK.askAfterDays) return null;
+  if (i.dismissedFrom === from) return null;
+  const missed = trainingDatesIn({ start: from, end: to }, i.trainingDays, i.weekDays).filter((d) => !inBreak(d, i.breaks));
+  if (missed.length === 0) return null;
+  if (i.breaks?.some((b) => b.start <= from && b.end >= to)) return null;
+  return { start: from, end: to };
+}
+
+/**
+ * The re-entry that applies to the next session, or null: the latest break with a re-entry whose end
+ * is before `date`, while fewer than `sessions` workouts were finished after it.
+ */
+export function activeReentry(breaks: readonly CycleBreak[] | undefined, sessions: readonly WorkoutSession[], date: YMD): { loadPct: number; volume: number; left: number } | null {
+  const b = [...(breaks ?? [])].filter((x) => x.reentry && x.end < date).sort((a, c) => (a.end < c.end ? 1 : -1))[0];
+  if (!b?.reentry) return null;
+  const done = sessions.filter((s) => s.status === 'done' && s.date > b.end && s.date < date).length;
+  const left = b.reentry.sessions - done;
+  return left > 0 ? { loadPct: b.reentry.loadPct, volume: b.reentry.volume, left } : null;
+}
+
+const stepKg = (unit: PlateUnit): number => (unit === 'kg' ? 2.5 : 5 * KG_PER_LB);
+const floorStep = (kg: number, unit: PlateUnit): number => {
+  const s = stepKg(unit);
+  return Math.max(s, Math.round(Math.floor(kg / s + 1e-9) * s * 1000) / 1000);
+};
+
+/**
+ * PB-9.1 re-entry on a planned session: every load × loadPct (rounded down to the loading step), and
+ * work sets × volume (at least one; warm-ups kept). Bodyweight sets keep no load.
+ */
+export function applyReentry(plan: PlannedSession, r: { loadPct: number; volume: number }, unit: PlateUnit): PlannedSession {
+  return {
+    ...plan,
+    exercises: plan.exercises.map((e) => {
+      const warm = e.prescription.filter((p) => p.kind === 'warmup');
+      const work = e.prescription.filter((p) => p.kind !== 'warmup');
+      const keep = Math.max(1, Math.round(work.length * r.volume));
+      // Keep the key set (AMRAP / top) when one exists: drop from the back of the plain sets.
+      const key = work.findIndex((p) => p.kind === 'amrap' || p.kind === 'top');
+      let kept = work.slice(0, keep);
+      if (key >= keep) kept = [...work.slice(0, keep - 1), work[key]!];
+      const scale = (kg: number | null, assist?: boolean) => (kg === null || kg <= 0 || assist ? kg : floorStep(kg * r.loadPct, unit));
+      return {
+        ...e,
+        prescription: [...warm, ...kept].map((p, i) => ({ ...p, order: i, kg: scale(p.kg, p.assist), corrected: undefined })),
+      };
+    }),
+  };
+}
+
+/** The deadline after "Shift everything": moved by the days away. */
+export const shiftedDeadline = (deadline: YMD | null | undefined, r: BreakRange): YMD | null => (deadline ? addDays(deadline, breakDays(r)) : null);

@@ -111,8 +111,10 @@ test.describe('Workout (Story 5, T-013)', () => {
     await main(page).getByRole('button', { name: 'Start workout' }).click();
     const a1 = main(page).getByRole('region', { name: 'Bulgarian split squat' });
     await a1.getByRole('button', { name: 'Swap' }).click();
-    const options = a1.getByRole('group', { name: 'Approved swaps' }).getByRole('button');
+    // Story 19 (OBS-51786D): Philip's pick and two approved swaps, then "More options".
+    const options = a1.getByRole('group', { name: 'Approved swaps' }).getByRole('button').filter({ hasNotText: /More options/ });
     await expect(options).toHaveCount(3);
+    await expect(a1.getByRole('button', { name: /^More options \(\d+\)$/ })).toBeVisible();
     await options.filter({ hasText: 'Hack squat' }).click();
     await expect(main(page).getByRole('region', { name: 'Hack squat' })).toBeVisible();
   });
@@ -164,8 +166,9 @@ test.describe('Workout T-014: briefing, plan, strength, settings', () => {
     await tab(page, 'Progress').click();
     await page.locator('#progress-strength > summary').click();
     // OBS-1F8106: red dot = the PR entered at setup, blue dot = this week's best estimate.
-    await expect(main(page)).toContainText('Back squat: PR entered');
-    await expect(main(page)).toContainText('Latest estimate');
+    // Story 19 (OBS-AC2F9A): the PR is also a red reference line; the caption names the estimate.
+    await expect(main(page)).toContainText('Back squat: PR you entered');
+    await expect(main(page)).toContainText('Estimated 1RM now');
     const squat = main(page).getByRole('img', { name: /^Back squat:/ });
     await expect(squat.locator('rect[data-dot="pr"]')).toHaveCount(1);
     await expect(squat.locator('rect[data-dot="est"]')).toHaveCount(1);

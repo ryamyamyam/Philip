@@ -2,8 +2,9 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { analyzeBatch, type BatchAnalysis } from '../ai/analysis';
 import { AiError } from '../ai/provider';
-import { copyText, promptFileName, saveTextFile, screenshotFileName, shareFiles } from '../browser';
+import { copyText, promptFileName, saveTextFile, shareFiles } from '../browser';
 import { shortRef } from '../db';
+import { screenshotNames } from '../prompt/files';
 import { moveObservation, planFromAi, planFromFeatures, resolveGroups, type GroupPlan } from '../prompt/grouping';
 import { buildDevelopmentPrompt } from '../prompt/template';
 import {
@@ -68,20 +69,24 @@ export function PromptBuilder() {
 
   useEffect(() => () => window.clearTimeout(saveTimer.current), []);
 
-  // OBS-41CEBE: the prompt is text, so screenshots never travel inside it. Load them as files once the
-  // prompt exists, so "Share screenshots" can hand them to the share sheet within the tap (iOS rule).
+  // Story 19: the screenshots travel with the prompt in one share sheet. They are loaded as files as
+  // soon as the prompt exists, so the tap can call the share sheet with no await before it (iOS rule).
   const [shots, setShots] = useState<File[]>([]);
   const promptKey = prompt ? prompt.observationIds.join(',') : '';
   useEffect(() => {
     let live = true;
     void (async () => {
+      const ids = promptKey ? promptKey.split(',') : [];
+      const inPrompt = (observations ?? []).filter((o) => ids.includes(o.id) && o.attachmentCount);
+      const lists: Record<string, ScreenshotAttachment[]> = {};
+      for (const o of inPrompt) lists[o.id] = await listAttachments(db, projectId, o.id);
+      // Same order and names as the prompt text (template.ts uses the observation order too).
+      const names = screenshotNames((observations ?? []).map((o) => o.id), lists);
       const files: File[] = [];
-      for (const o of observations ?? []) {
-        if (!promptKey.split(',').includes(o.id) || !o.attachmentCount) continue;
-        const list = await listAttachments(db, projectId, o.id);
-        for (const [i, a] of list.entries()) {
+      for (const o of inPrompt) {
+        for (const a of lists[o.id] ?? []) {
           const blob = await getAttachmentBlob(db, projectId, a.id);
-          if (blob) files.push(new File([blob], screenshotFileName(shortRef(o.id), i, a.fileName, a.mimeType), { type: a.mimeType }));
+          if (blob) files.push(new File([blob], names.get(a.id) ?? a.id, { type: a.mimeType }));
         }
       }
       if (live) setShots(files);
@@ -91,10 +96,25 @@ export function PromptBuilder() {
     };
   }, [db, projectId, observations, promptKey]);
 
-  const shareShots = async () => {
-    const r = await shareFiles(shots, 'Screenshots');
+  /** One share sheet with the prompt (.md) and every screenshot. Nothing is awaited before the share. */
+  const shareBundle = async () => {
+    if (!content.trim()) return;
+    const md = new File([content], promptFileName(config.appId, 'md'), { type: 'text/markdown' });
+    const r = await shareFiles([md, ...shots], `${config.appName} development prompt`);
     if (r === 'cancelled') return;
-    setExportMsg({ ok: true, text: r === 'shared' ? 'Screenshots shared. Attach them next to the prompt in Claude.' : 'Screenshots downloaded. Attach them next to the prompt in Claude.' });
+    const what = shots.length ? `The prompt and ${shots.length} screenshot${shots.length === 1 ? '' : 's'}` : 'The prompt';
+    setExportMsg(
+      r === 'shared'
+        ? { ok: true, text: `${what} shared together. Send them to Claude in one message.` }
+        : r === 'blocked'
+          ? { ok: false, text: `The share sheet was blocked, so ${what.toLowerCase()} were downloaded instead. Attach all of them in Claude.` }
+          : { ok: true, text: `${what} downloaded. Attach all of them in Claude.` },
+    );
+    if (prompt) {
+      window.clearTimeout(saveTimer.current);
+      await updatePromptContent(db, projectId, prompt.id, content);
+      await markPromptExported(db, projectId, prompt.id, 'md');
+    }
   };
 
   const loadAttachments = async (obs: Observation[]) => {
@@ -329,8 +349,11 @@ export function PromptBuilder() {
           <textarea id={editorId} className="qa-input qa-textarea qa-editor" value={content} onChange={(e) => onEdit(e.target.value)} spellCheck={false} />
           <span className="qa-hint">{content.length.toLocaleString()} characters</span>
           <div className="qa-sticky-actions qa-row qa-wrap">
-            <button type="button" className="qa-btn qa-btn-primary" onClick={() => void exportAs('clipboard')}>
-              Copy
+            <button type="button" className="qa-btn qa-btn-primary" onClick={() => void shareBundle()}>
+              {shots.length > 0 ? `Share prompt + ${shots.length} screenshot${shots.length === 1 ? '' : 's'}` : 'Share prompt'}
+            </button>
+            <button type="button" className="qa-btn qa-btn-secondary" onClick={() => void exportAs('clipboard')}>
+              Copy text only
             </button>
             <button type="button" className="qa-btn qa-btn-secondary" onClick={() => void exportAs('txt')}>
               Save .txt
@@ -338,11 +361,6 @@ export function PromptBuilder() {
             <button type="button" className="qa-btn qa-btn-secondary" onClick={() => void exportAs('md')}>
               Save .md
             </button>
-            {shots.length > 0 && (
-              <button type="button" className="qa-btn qa-btn-secondary" onClick={() => void shareShots()}>
-                Share {shots.length} screenshot{shots.length === 1 ? '' : 's'}
-              </button>
-            )}
           </div>
           {exportMsg && (
             <p className={`qa-banner ${exportMsg.ok ? 'qa-banner-success' : 'qa-banner-danger'}`} role="status">

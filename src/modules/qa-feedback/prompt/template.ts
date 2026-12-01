@@ -6,6 +6,7 @@
 import type { BatchAnalysis } from '../ai/analysis';
 import { shortRef } from '../db';
 import type { Observation, ScreenshotAttachment } from '../types';
+import { screenshotNames } from './files';
 import type { PromptGroup } from './grouping';
 
 export interface PromptAppInfo {
@@ -90,7 +91,7 @@ export function templateMissingInfo(o: Observation): string[] {
   return out;
 }
 
-function observationSection(o: Observation, shots: ScreenshotAttachment[], batch: BatchAnalysis | null | undefined): string {
+function observationSection(o: Observation, shots: ScreenshotAttachment[], batch: BatchAnalysis | null | undefined, names: Map<string, string>): string {
   const lines: string[] = [];
   lines.push(`#### ${shortRef(o.id)} · ${o.title}`);
   lines.push('');
@@ -121,10 +122,10 @@ function observationSection(o: Observation, shots: ScreenshotAttachment[], batch
 
   if (shots.length) {
     lines.push('');
-    lines.push(`**Screenshots (${shots.length}):** stored in the QA tool, not in the repository, and not part of this text. The person can send them with “Share screenshots” in the QA tool’s prompt builder; ask for them if visual detail matters.`);
+    lines.push(`**Screenshots (${shots.length}):** attached alongside this prompt as image files (shared together with it from the QA tool). Match them by file name below. If any are missing, ask the person to share them again with “Share prompt + screenshots”.`);
     shots.forEach((a, i) => {
       const dims = a.width && a.height ? `, ${a.width}×${a.height}` : '';
-      lines.push(`- Screenshot ${i + 1}: ${a.fileName ?? 'unnamed'} (${a.mimeType}, ${fmtBytes(a.size)}${dims})${a.description ? ` — user note: ${a.description}` : ''}`);
+      lines.push(`- Screenshot ${i + 1}: ${names.get(a.id) ?? a.fileName ?? 'unnamed'} (${a.mimeType}, ${fmtBytes(a.size)}${dims})${a.description ? ` — user note: ${a.description}` : ''}`);
       if (a.aiAnalysis) {
         const ai = a.aiAnalysis;
         lines.push(`  - AI visual description (unverified, not a user statement): ${ai.summary}`);
@@ -176,6 +177,8 @@ function observationSection(o: Observation, shots: ScreenshotAttachment[], batch
 
 export function buildDevelopmentPrompt(input: BuildPromptInput): string {
   const { app, observations, groups, attachments, batch } = input;
+  // Same names (and order) as the files shared next to the prompt (PromptBuilder).
+  const names = screenshotNames(observations.map((o) => o.id), attachments);
   const byId = new Map(observations.map((o) => [o.id, o]));
   const out: string[] = [];
   const n = observations.length;
@@ -228,7 +231,7 @@ export function buildDevelopmentPrompt(input: BuildPromptInput): string {
       const o = byId.get(id);
       if (!o) continue;
       out.push('');
-      out.push(observationSection(o, attachments[id] ?? [], batch));
+      out.push(observationSection(o, attachments[id] ?? [], batch, names));
     }
   });
 
@@ -248,7 +251,7 @@ export function buildDevelopmentPrompt(input: BuildPromptInput): string {
   out.push('');
   out.push('## Technical uncertainties');
   out.push('- File locations, component names and data structures are unknown — inspect the repository.');
-  if (observations.some((o) => (attachments[o.id] ?? []).length)) out.push('- Screenshots are referenced but not included in this text; ask for them if needed.');
+  if (observations.some((o) => (attachments[o.id] ?? []).length)) out.push('- Screenshots are attached as separate image files next to this prompt (see the file names above); ask for them if they did not arrive.');
   for (const u of batch?.uncertainties ?? []) out.push(`- ${u} _(AI-suggested)_`);
   out.push('');
   out.push('## Report back');

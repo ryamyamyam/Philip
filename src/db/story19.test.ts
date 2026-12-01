@@ -33,3 +33,21 @@ describe('OBS-51786D: own exercises are stored on the program', () => {
     expect((await db2.trainingProgram.get('me'))?.customExercises).toEqual([expect.objectContaining({ id: 'custom-1', name: 'Banded hip thrust', kind: 'machine', row: 'D3-A1' })]);
   });
 });
+
+describe('OBS-87398C: the Different machine tag is kept in backups', () => {
+  it('round-trips otherMachine and heavyOk', async () => {
+    const db = await setup();
+    const { buildSession } = await import('../lib/training/session');
+    const { createSession } = await import('../lib/training/sessionLog');
+    const s = createSession(buildSession({ cycle: 1, week: 1, day: 2, phase: 'maintain', tms: TMS, bodyWeightKg: 73, weightUnit: 'kg' }), 's1', '2026-11-10', 1000);
+    const tagged = { ...s, status: 'done' as const, finishedAt: 2000, exercises: s.exercises.map((e, i) => (i === 1 ? { ...e, otherMachine: true } : i === 2 ? { ...e, heavyOk: true } : e)) };
+    await db.workoutSessions.put(tagged);
+    const parsed = parseBackup(JSON.stringify(await createBackup(db)));
+    const db2 = await freshDb();
+    await restoreBackup(db2, parsed.file, 'replace');
+    const back = await db2.workoutSessions.get('s1');
+    expect(back?.exercises[1]?.otherMachine).toBe(true);
+    expect(back?.exercises[2]?.heavyOk).toBe(true);
+    expect(back?.exercises[0]?.otherMachine).toBeUndefined();
+  });
+});

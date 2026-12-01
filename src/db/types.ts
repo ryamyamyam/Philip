@@ -287,6 +287,13 @@ export interface SessionExercise {
   originalPrescription?: Prescribed[];
   /** Story 16: when the note was last saved (ms; blur or Enter). Absent = never saved since Story 16. */
   noteSavedAt?: number;
+  /**
+   * Story 19 (OBS-87398C): done on a different machine today. Logged and shown, but it never feeds his
+   * next orders, the load check, e1RM tracking or the projection (machine numbers aren't comparable).
+   */
+  otherMachine?: boolean;
+  /** Story 19 (OBS-87398C): he confirmed a load heavier than ordered is real; the load check trusts it. */
+  heavyOk?: boolean;
 }
 
 export type SessionStatus = 'in_progress' | 'done' | 'skipped';

@@ -38,7 +38,7 @@ const mainIds = (lift: LiftId): string[] => [MAIN_EXERCISE[lift].normal, MAIN_EX
 export function sessionE1rm(s: WorkoutSession, exerciseIds: readonly string[], keyOnly = false): number | null {
   let best = 0;
   for (const e of s.exercises) {
-    if (!exerciseIds.includes(e.exerciseId) || e.skipped) continue;
+    if (!exerciseIds.includes(e.exerciseId) || e.skipped || e.otherMachine) continue;
     for (const a of e.actual) {
       const p = e.prescription.find((x) => x.order === a.order);
       if (!p || p.kind === 'warmup' || p.timed || !a.done || a.kg === null || a.reps === null || a.kg <= 0) continue;
@@ -289,7 +289,7 @@ export function lastWeekLine(sessions: readonly WorkoutSession[], exerciseId: st
     .filter((s) => s.status === 'done' && s.date <= beforeDate && s.id !== excludeId)
     .sort((a, b) => b.date.localeCompare(a.date) || (b.finishedAt ?? 0) - (a.finishedAt ?? 0));
   for (const s of done) {
-    const e = s.exercises.find((x) => x.exerciseId === exerciseId && !x.skipped);
+    const e = s.exercises.find((x) => x.exerciseId === exerciseId && !x.skipped && !x.otherMachine);
     if (!e) continue;
     const sets = e.actual.filter((a) => a.done && e.prescription.find((p) => p.order === a.order)?.kind !== 'warmup');
     const line = topLine(sets);

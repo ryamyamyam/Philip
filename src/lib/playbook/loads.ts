@@ -31,6 +31,8 @@ export interface HistorySet {
   reps: number | null;
   done: boolean;
   rir?: number;
+  /** Story 19 (OBS-87398C): he confirmed this heavier log is real ("Count it"). */
+  trusted?: boolean;
 }
 
 export interface ExerciseTraits {
@@ -120,11 +122,13 @@ export function plausibleBand(id: string, reps: number, rir: number, profile: Lo
   if (expected === null || !(reps >= 1)) return null;
   const outerHigh = expected * PB_LOADS.ratioBand.high;
   const own = ownE1rm(history, rir);
-  const ownOk = own !== null && own <= outerHigh;
+  // Story 19 (OBS-87398C): above the ratio band his own log is trusted once he confirmed it.
+  const trusted = own !== null && history.some((h) => h.trusted && h.done);
+  const ownOk = own !== null && (own <= outerHigh || trusted);
   const e1rm = ownOk ? own : expected;
   const capKg = capFor(id, traits, profile);
   let target = loadForEffort(e1rm, reps, rir);
-  const outerMax = loadForEffort(outerHigh, reps, rir);
+  const outerMax = trusted ? Infinity : loadForEffort(outerHigh, reps, rir);
   if (capKg !== null) target = Math.min(target, capKg);
   const tol = PB_LOADS.tolerance;
   const max = Math.min(target * (1 + tol), outerMax, capKg ?? Infinity);

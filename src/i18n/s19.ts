@@ -45,7 +45,7 @@ export const s19Strings = {
   'chart.estAria': 'Estimated 1RM {w}',
   'chart.axis': '{min} to {max}, {from} to {to}',
   'chart.prLine': '{lift}: PR you entered {pr} ({date}).',
-  'chart.estLine': 'Estimated 1RM now {est} ({date}), from {weeks} weeks of top sets.',
+  'chart.estLine': 'Estimated 1RM now {est} ({date}), from {weeks} weeks of your hardest sets.',
   'chart.estLineOne': 'Estimated 1RM now {est} ({date}).',
   'chart.oneWeek': 'One week logged so far: the line starts with your next one.',
 

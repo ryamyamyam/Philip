@@ -277,6 +277,15 @@
   display: flex;
   justify-content: space-between;
 }
+/* Story 21: the PR value at the red line's right end. */
+.strength-pr-label {
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  fill: var(--color-notable);
+  paint-order: stroke;
+  stroke: var(--color-surface);
+  stroke-width: 3px;
+}
 .menu-options {
   display: flex;
   flex-direction: column;
@@ -757,8 +766,15 @@
   padding: 0;
   margin: 0;
 }
-.goal-history li + li {
-  margin-top: var(--space-2);
+.goal-history > li + li {
+  margin-top: var(--space-3);
+}
+/* Story 21: a goal's cycles, indented under it. */
+.goal-cycles {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 var(--space-4);
+  border-left: 2px solid var(--color-border-strong);
 }
 
 /* Story 12: "Your time" — both boxes on one line even if a label wraps. */
@@ -915,6 +931,13 @@
 .est-done {
   background: var(--color-success-soft);
 }
+/* Story 21: a skipped day, and the week-on-week change in the Est. 1RM view. */
+.est-skipped {
+  color: var(--color-text-2);
+}
+.est-delta {
+  color: var(--color-text-2);
+}
 
 /* Story 20 (PB-4.9): Settings › Training › Focus */
 .focus-row {
@@ -944,4 +967,24 @@
 }
 .focus-tag {
   margin: 0;
+}
+/* Story 21: the Focus time meter, a line per day, and Philip's suggestions. */
+.focus-days {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.focus-days li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.focus-day-full {
+  font-weight: 700;
+}
+.focus-suggestion {
+  white-space: normal;
+  text-align: left;
+  height: auto;
 }

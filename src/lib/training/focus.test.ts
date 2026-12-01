@@ -29,14 +29,13 @@ describe('PB-4.9 Grow everywhere = today’s menu', () => {
 
 describe('PB-4.9 weekly sets per level', () => {
   for (const phase of PHASES) {
-    it(`${phase}: Maintain lands in ${PB_FOCUS.maintain.min}–${PB_FOCUS.maintain.max} or stays where it was below it; Grow more rises toward ${PB_FOCUS.growMore.min}+ at 2x a week; the main lifts stay`, () => {
+    it(`${phase}: Maintain lands in ${PB_FOCUS.maintain.min}–${PB_FOCUS.maintain.max} (Story 21: raised to the floor); Grow more rises toward ${PB_FOCUS.growMore.min}+ at 2x a week; the main lifts stay`, () => {
       const p = planFocus(RYAN, { phase });
       for (const b of p.blocks) {
         for (const m of ['quads', 'hamsGlutes', 'calves'] as const) {
           const a = b.after.sets[m];
-          if (b.before.sets[m] > PB_FOCUS.maintain.max) expect(a).toBeGreaterThanOrEqual(PB_FOCUS.maintain.min);
+          expect(a).toBeGreaterThanOrEqual(PB_FOCUS.maintain.min);
           expect(a).toBeLessThanOrEqual(Math.max(PB_FOCUS.maintain.max, b.before.sets[m]));
-          expect(a).toBeLessThanOrEqual(b.before.sets[m]);
         }
         for (const m of ['upperChest', 'core'] as const) {
           expect(b.after.sets[m]).toBeGreaterThan(b.before.sets[m]);

@@ -2,22 +2,25 @@ import { StatPanel } from '../components/StatPanel';
 import { StatRow } from '../components/StatRow';
 import { useCycles, useProfile, useTmHistory, useTrainingProgram, useWorkoutSessions } from '../hooks/useData';
 import { t19 } from '../i18n/s19';
+import { t21 } from '../i18n/s21';
 import type { BreakRange } from '../lib/training/breaks';
 import { useWidth } from '../hooks/useWidth';
 import { t, type StringKey } from '../i18n';
 import { fmtDate } from '../lib/format';
 import { LIFTS, type LiftId } from '../lib/training/program';
-import { datePosition, e1rmPoints, enteredPrPoints, weeklyE1rm, type PrPoint, type WeeklyE1rm } from '../lib/training/progress';
+import { datePosition, enteredPrPoints, weeklyE1rm, type PrPoint, type WeeklyE1rm } from '../lib/training/progress';
+import { e1rmPoints } from '../lib/training/e1rmPoints';
 import { liftOf } from '../lib/training/sessionLog';
 import { fmtIn } from './workout/units';
 import { StrengthGoal } from './StrengthGoal';
-import { linesFor, type PlannedLine } from '../lib/strength/e1rm';
+import { anchoredLine, linesFor, type PlannedLine } from '../lib/strength/e1rm';
 
 const LIFT_KEY: Record<LiftId, StringKey> = { squat: 'exercise.squat', bench: 'exercise.bench', rdl: 'exercise.rdl', ohp: 'exercise.ohp' };
 
 /**
- * Progress › Strength (Story 5 §7, T-014): per lift, red dots for the 1RMs he entered and blue dots for
- * the best estimated 1RM of each week from his logged main-lift sets (OBS-1F8106); training max by cycle,
+ * Progress › Strength (Story 5 §7, T-014): per lift, the red PR line for the 1RM he entered and green
+ * points for the best estimated 1RM of each week from his logged main-lift sets (OBS-1F8106, PB-8.1 with
+ * RIR since Story 21), the planned line from his latest estimate (Story 21); training max by cycle,
  * sessions done per week, average session time. Inline SVG, no chart library.
  */
 export function StrengthPanel() {
@@ -86,6 +89,24 @@ export function StrengthPanel() {
 const H = 120;
 const PAD = { top: 8, right: 8, bottom: 8, left: 8 };
 const DOT = 6;
+/** Story 21: the PR label's text height (the pixel font at its smallest size). */
+const LABEL = 15;
+
+/** Story 21: room the PR label takes (about "PR 331 lb" in the pixel font). */
+const LABEL_W = 84;
+
+/**
+ * Story 21: where the PR label sits: next to the PR's dot at the left (the planned line starts at his
+ * latest estimate, far right), just above the red line; below it when that would leave the chart or sit
+ * on a green point.
+ */
+export function prLabelY(prY: number, points: readonly { x: number; y: number }[], labelX: number): number {
+  const above = prY - 4;
+  const below = prY + LABEL;
+  const hits = (top: number, bottom: number) => points.some((p) => p.x >= labelX - DOT && p.x <= labelX + LABEL_W && p.y >= top && p.y <= bottom);
+  if (above - LABEL < PAD.top || hits(above - LABEL, above + 2)) return Math.min(below, H - PAD.bottom);
+  return above;
+}
 
 /**
  * Story 19 (OBS-AC2F9A): one lift's chart with its scale (min and max on the left, first and last date
@@ -93,10 +114,12 @@ const DOT = 6;
  * planned line, and time away shaded. The badge, the line's last point and the caption all read the
  * same latest estimate.
  */
-function LiftChart({ lift, weekly, prs, unit, plan, breaks }: { lift: LiftId; weekly: WeeklyE1rm[]; prs: PrPoint[]; unit: 'kg' | 'lb'; plan: PlannedLine | null; breaks: readonly BreakRange[] }) {
+function LiftChart({ lift, weekly, prs, unit, plan: rawPlan, breaks }: { lift: LiftId; weekly: WeeklyE1rm[]; prs: PrPoint[]; unit: 'kg' | 'lb'; plan: PlannedLine | null; breaks: readonly BreakRange[] }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const pr = prs[prs.length - 1];
   const est = weekly[weekly.length - 1];
+  // Story 21 (PB-8.2): the planned line picks up where the green line ends (or at the PR before any sets).
+  const plan = rawPlan ? anchoredLine(rawPlan, est ?? null, pr ?? null) : null;
   const values = [...weekly.map((p) => p.e1rmKg), ...(pr ? [pr.oneRmKg] : []), ...(plan ? [plan.start, plan.target] : [])];
   const dates = [...weekly.map((p) => p.date), ...(pr ? [pr.date] : []), ...(plan ? [plan.startDate, plan.targetDate] : [])].sort();
   const first = dates[0];
@@ -144,6 +167,14 @@ function LiftChart({ lift, weekly, prs, unit, plan, breaks }: { lift: LiftId; we
                 <>
                   <line data-line="pr" x1={PAD.left} y1={y(pr.oneRmKg)} x2={PAD.left + innerW} y2={y(pr.oneRmKg)} stroke="var(--color-notable)" strokeWidth={1} strokeDasharray="2 3" />
                   <rect data-dot="pr" x={x(pr.date) - DOT / 2} y={y(pr.oneRmKg) - DOT / 2} width={DOT} height={DOT} fill="var(--color-notable)" stroke="var(--color-ink)" strokeWidth={1} />
+                  <text
+                    data-label="pr"
+                    className="strength-pr-label num"
+                    x={Math.min(x(pr.date) + DOT, PAD.left + innerW - LABEL_W)}
+                    y={prLabelY(y(pr.oneRmKg), weekly.map((p) => ({ x: x(p.date), y: y(p.e1rmKg) })), Math.min(x(pr.date) + DOT, PAD.left + innerW - LABEL_W))}
+                  >
+                    {t21('chart.prLabel', { pr: fmtIn(pr.oneRmKg, unit) })}
+                  </text>
                 </>
               )}
               {weekly.length > 1 && <polyline fill="none" stroke="var(--cat-leaf)" strokeWidth={2} points={weekly.map((p) => `${x(p.date)},${y(p.e1rmKg)}`).join(' ')} />}

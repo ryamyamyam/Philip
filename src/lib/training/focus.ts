@@ -12,8 +12,8 @@
  *    ≤ maxPerSession a muscle a session) while the day stays inside the session budget.
  * Grow everywhere = no change (today's menu).
  */
-import type { ExerciseId, Slot } from './exercises';
-import { exerciseFor, slotKey, FREE } from './exercises';
+import type { BaseSlot, ExerciseId, Slot } from './exercises';
+import { EXTRA_SLOTS, exerciseFor, slotKey, FREE } from './exercises';
 import { focusSetting, MUSCLES, setFocus, type FocusLevels, type FocusSetting, type FocusSlot, type Muscle } from './focusSlots';
 import { DAY_LIFT, type Block, type Day, type LiftId, type Phase, type Week } from './program';
 import { buildSession, SESSION_BUDGET_MIN, type PlannedSession } from './session';
@@ -21,14 +21,14 @@ import { PB_FOCUS } from '../playbook/rules';
 
 export const BLOCKS: readonly Block[] = ['A', 'B', 'C', 'D'];
 const DAYS: readonly Day[] = [1, 2, 3, 4];
-const SLOTS: readonly Slot[] = ['A1', 'A2', 'B'];
+const SLOTS: readonly BaseSlot[] = ['A1', 'A2', 'B'];
 const CYCLE_OF: Record<Block, number> = { A: 1, B: 2, C: 3, D: 4 };
 
 /** Main-lift work sets count toward these muscles. */
 export const MAIN_MUSCLE: Record<LiftId, Muscle> = { squat: 'quads', bench: 'chest', rdl: 'hamsGlutes', ohp: 'shoulders' };
 
 /** What each menu row trains (by block where a block trains something else). */
-export function rowMuscle(day: Day, slot: Slot, block: Block): Muscle {
+export function rowMuscle(day: Day, slot: BaseSlot, block: Block): Muscle {
   const k = `${day}-${slot}`;
   switch (k) {
     case '1-A1':
@@ -83,11 +83,21 @@ export interface PlanContext {
   phase: Phase;
   choices?: Readonly<Record<string, ExerciseId>>;
   budgetMin?: number;
+  /**
+   * Story 21: training days a week (3–5, default 4). The four program days rotate through the calendar,
+   * so a calendar week holds days ÷ 4 rotations: the weekly targets are met per calendar week.
+   */
+  daysPerWeek?: number;
 }
+
+/** Story 21: rotations of the four program days per calendar week. */
+export const weekFactor = (daysPerWeek: number | undefined): number => (daysPerWeek ?? 4) / 4;
 
 interface WorkSlot {
   day: Day;
   slot: Slot;
+  /** Story 21: an extra slot (C1, …) the planner added because the day had time. */
+  added?: boolean;
   muscle: Muscle;
   sets: number;
   was: Muscle;
@@ -110,9 +120,13 @@ function withSlots<T>(slots: Record<string, FocusSlot> | null, fn: () => T): T {
 
 const TMS: Record<LiftId, number> = { squat: 100, bench: 80, rdl: 100, ohp: 50 };
 
-function buildWeek(block: Block, ctx: PlanContext): PlannedSession[] {
+/**
+ * One non-deload week of `block`. `raw` (Story 21): with no time limit, so the planner sees the real
+ * minutes of what it planned (the builder would otherwise trim a long day and hide the overrun).
+ */
+function buildWeek(block: Block, ctx: PlanContext, raw = false): PlannedSession[] {
   return DAYS.map((day) =>
-    buildSession({ cycle: CYCLE_OF[block], week: 1 as Week, day, phase: ctx.phase, tms: TMS, ...(ctx.choices ? { choices: ctx.choices } : {}), budgetMin: ctx.budgetMin ?? SESSION_BUDGET_MIN }),
+    buildSession({ cycle: CYCLE_OF[block], week: 1 as Week, day, phase: ctx.phase, tms: TMS, ...(ctx.choices ? { choices: ctx.choices } : {}), budgetMin: raw ? 999 : (ctx.budgetMin ?? SESSION_BUDGET_MIN) }),
   );
 }
 
@@ -123,6 +137,8 @@ export interface WeekCount {
   days: Record<Muscle, number>;
   /** Estimated lifting minutes per program day. */
   minutes: Record<Day, number>;
+  /** Story 21: exercises per program day (main lift included). */
+  exercises: Record<Day, number>;
 }
 
 const zero = (): Record<Muscle, number> => Object.fromEntries(MUSCLES.map((m) => [m, 0])) as Record<Muscle, number>;
@@ -132,8 +148,10 @@ export function countWeek(sessions: readonly PlannedSession[], block: Block, slo
   const sets = zero();
   const daySets: Record<Muscle, Set<Day>> = Object.fromEntries(MUSCLES.map((m) => [m, new Set<Day>()])) as Record<Muscle, Set<Day>>;
   const minutes = { 1: 0, 2: 0, 3: 0, 4: 0 } as Record<Day, number>;
+  const exercises = { 1: 0, 2: 0, 3: 0, 4: 0 } as Record<Day, number>;
   for (const s of sessions) {
     minutes[s.day] = s.estMinutes;
+    exercises[s.day] = s.exercises.length;
     for (const e of s.exercises) {
       const n = e.prescription.filter((p) => p.kind !== 'warmup').length;
       if (n === 0) continue;
@@ -141,7 +159,7 @@ export function countWeek(sessions: readonly PlannedSession[], block: Block, slo
       if (e.slot === 'main') m = MAIN_MUSCLE[DAY_LIFT[s.day]];
       else {
         const f = slots?.[slotKey(s.day, e.slot, block)];
-        m = f?.kind === 'moved' ? f.muscle : muscleOf(e.exerciseId, rowMuscle(s.day, e.slot, block));
+        m = f?.kind === 'moved' || f?.kind === 'added' ? f.muscle : muscleOf(e.exerciseId, rowMuscle(s.day, e.slot as BaseSlot, block));
       }
       sets[m] += n;
       daySets[m].add(s.day);
@@ -152,7 +170,7 @@ export function countWeek(sessions: readonly PlannedSession[], block: Block, slo
     }
   }
   const days = Object.fromEntries(MUSCLES.map((m) => [m, daySets[m].size])) as Record<Muscle, number>;
-  return { sets, days, minutes };
+  return { sets, days, minutes, exercises };
 }
 
 const levelOf = (levels: FocusLevels, m: Muscle) => levels[m] ?? 'grow';
@@ -162,7 +180,7 @@ function toSlots(work: readonly WorkSlot[], block: Block): Record<string, FocusS
   for (const w of work) {
     if (!w.moved && w.sets === w.setsWas && w.muscle === w.was) continue;
     out[slotKey(w.day, w.slot, block)] = w.moved
-      ? { muscle: w.muscle, kind: 'moved', sets: w.sets, was: w.was, setsWas: w.setsWas, pick: w.moved.pick, swaps: w.moved.swaps, more: w.moved.more, repMin: w.moved.repMin, repMax: w.moved.repMax }
+      ? { muscle: w.muscle, kind: w.added ? 'added' : 'moved', sets: w.sets, was: w.was, setsWas: w.setsWas, pick: w.moved.pick, swaps: w.moved.swaps, more: w.moved.more, repMin: w.moved.repMin, repMax: w.moved.repMax }
       : { muscle: w.muscle, kind: 'sets', sets: w.sets, was: w.was, setsWas: w.setsWas };
   }
   return out;
@@ -185,11 +203,18 @@ function repick(m: Muscle, day: Day, work: readonly WorkSlot[], block: Block, ct
   return { pick: first![0], swaps, more, repMin: first![1], repMax: first![2] };
 }
 
+/** Story 21: why a Grow more muscle stays short: no time left, or every day with time is at the per-session cap. */
+export type ShortReason = 'time' | 'cap';
+
 export interface BlockPlan {
   block: Block;
   slots: Record<string, FocusSlot>;
   before: WeekCount;
   after: WeekCount;
+  /** Story 21: Grow more muscles (and Maintain floors) still short per calendar week, and why. */
+  short: Partial<Record<Muscle, ShortReason>>;
+  /** Story 21: rotations per calendar week (days a week ÷ 4); multiply counts by it for weekly numbers. */
+  factor: number;
 }
 
 /** The menu changes for one block (planned against today's menu, whatever focus is stored). */
@@ -213,17 +238,23 @@ function planBlockInner(levels: FocusLevels, block: Block, ctx: PlanContext): Bl
     }
   }
   const budget = ctx.budgetMin ?? SESSION_BUDGET_MIN;
-  if (MUSCLES.every((m) => levelOf(levels, m) === 'grow')) return { block, slots: {}, before, after: before };
+  const factor = weekFactor(ctx.daysPerWeek);
+  if (MUSCLES.every((m) => levelOf(levels, m) === 'grow')) return { block, slots: {}, before, after: before, short: {}, factor };
+  // Story 21: weekly targets, as sets per rotation of the four program days.
+  const perRotation = (weekly: number) => Math.ceil(weekly / factor - 1e-9);
+  const moreMin = perRotation(PB_FOCUS.growMore.min);
+  const maintainMin = perRotation(PB_FOCUS.maintain.min);
+  const moreMinDays = PB_FOCUS.growMore.minDays / factor;
 
-  // 1. Maintain.
+  // 1. Maintain: one slot as far as the floor needs (raised up to it, Story 21), the rest freed.
   const freed: WorkSlot[] = [];
   for (const m of MUSCLES) {
     if (levelOf(levels, m) !== 'maintain') continue;
     const mine = work.filter((w) => w.muscle === m);
-    const need = Math.max(0, PB_FOCUS.maintain.min - mainSets[m]);
+    const need = Math.max(0, maintainMin - mainSets[m]);
     mine.forEach((w, i) => {
       if (need === 0 || i > 0) freed.push(w);
-      else w.sets = Math.min(w.sets, Math.max(PB_FOCUS.minSlotSets, need));
+      else w.sets = Math.min(PB_FOCUS.maxSlotSets, Math.max(PB_FOCUS.minSlotSets, need));
     });
   }
   // 2. Upper chest on Grow more: the chest slot becomes incline work.
@@ -250,11 +281,14 @@ function planBlockInner(levels: FocusLevels, block: Block, ctx: PlanContext): Bl
     return d;
   };
   const more = MUSCLES.filter((m) => levelOf(levels, m) === 'more');
+  const maintain = MUSCLES.filter((m) => levelOf(levels, m) === 'maintain');
+  const shortOf = (c: Record<Muscle, number>, m: Muscle): number =>
+    levelOf(levels, m) === 'more' ? Math.max(0, moreMin - c[m]) + (daysOf(m).size < moreMinDays ? 1 : 0) : levelOf(levels, m) === 'maintain' ? Math.max(0, maintainMin - c[m]) : 0;
   // 3. Freed slots → Grow more first, then Grow.
   const pool = [...freed];
   while (pool.length) {
     const c = count();
-    const short = more.filter((m) => c[m] < PB_FOCUS.growMore.min).sort((a, b) => PB_FOCUS.growMore.min - c[b] - (PB_FOCUS.growMore.min - c[a]) || more.indexOf(a) - more.indexOf(b));
+    const short = more.filter((m) => c[m] < moreMin).sort((a, b) => moreMin - c[b] - (moreMin - c[a]) || more.indexOf(a) - more.indexOf(b));
     const target = short[0] ?? MUSCLES.filter((m) => levelOf(levels, m) === 'grow').sort((a, b) => c[a] - c[b] || daysOf(a).size - daysOf(b).size)[0];
     if (!target) break;
     const have = daysOf(target);
@@ -271,49 +305,95 @@ function planBlockInner(levels: FocusLevels, block: Block, ctx: PlanContext): Bl
     w.sets = w.setsWas;
   }
   freed.length = 0;
-  // 4. Extra sets for Grow more muscles still under the range, inside the budget.
+
+  // 4. Story 21: fill the days up to his minutes, only toward targets (never padding). A short muscle
+  //    first gets a set on one of its slots (≤ 5 a slot); past that, another exercise on a day with time
+  //    (a new day first, for frequency). Never more than 10 hard sets for one muscle in one session.
   const minutes = (): Record<Day, number> => {
-    const built = withSlots(toSlots(work, block), () => buildWeek(block, ctx));
+    const built = withSlots(toSlots(work, block), () => buildWeek(block, ctx, true));
     return Object.fromEntries(built.map((s) => [s.day, s.estMinutes])) as Record<Day, number>;
   };
+  const perDay = (m: Muscle, d: Day) =>
+    work.filter((w) => w.day === d && (w.muscle === m || (m === 'chest' && w.muscle === 'upperChest'))).reduce((s, w) => s + w.sets, 0) + (MAIN_MUSCLE[DAY_LIFT[d]] === m ? mainSets[m] : 0);
   let mins = minutes();
-  for (let round = 0; round < 12; round++) {
+  const stuck = new Set<Muscle>();
+  for (let round = 0; round < 80; round++) {
     const c = count();
-    const short = more.filter((m) => c[m] < PB_FOCUS.growMore.min);
-    if (!short.length) break;
-    let added = false;
-    for (const m of short) {
-      const perDay = (d: Day) => work.filter((w) => w.day === d && (w.muscle === m || (m === 'chest' && w.muscle === 'upperChest'))).reduce((s, w) => s + w.sets, 0) + (MAIN_MUSCLE[DAY_LIFT[d]] === m ? mainSets[m] : 0);
-      const w = work
-        .filter((x) => x.muscle === m && x.sets < PB_FOCUS.maxSlotSets && perDay(x.day) < PB_FOCUS.maxPerSession && mins[x.day] < budget)
-        .sort((a, b) => a.sets - b.sets)[0];
-      if (!w) continue;
-      w.sets += 1;
-      w.extra += 1;
+    const needy = [...more, ...maintain].filter((m) => !stuck.has(m) && shortOf(c, m) > 0).sort((a, b) => {
+      const pa = levelOf(levels, a) === 'more' ? 0 : 1;
+      const pb = levelOf(levels, b) === 'more' ? 0 : 1;
+      return pa - pb || shortOf(c, b) - shortOf(c, a);
+    });
+    const m = needy[0];
+    if (!m) break;
+    const needDays = levelOf(levels, m) === 'more' && daysOf(m).size < moreMinDays;
+    // (a) one more set on an existing slot (not when the muscle needs another day).
+    const slot = needDays
+      ? undefined
+      : work
+          .filter((x) => x.muscle === m && x.sets < PB_FOCUS.maxSlotSets && perDay(m, x.day) < PB_FOCUS.maxPerSession && mins[x.day] < budget)
+          .sort((a, b) => a.sets - b.sets || mins[a.day] - mins[b.day])[0];
+    if (slot) {
+      slot.sets += 1;
+      slot.extra += 1;
       mins = minutes();
-      if (mins[w.day] > budget) {
-        w.sets -= 1;
-        w.extra -= 1;
-        mins = minutes();
-        continue;
-      }
-      added = true;
+      if (mins[slot.day] <= budget) continue;
+      slot.sets -= 1;
+      slot.extra -= 1;
+      mins = minutes();
     }
-    if (!added) break;
+    // (b) another exercise for it on a day with time.
+    const have = daysOf(m);
+    const days = DAYS.filter((d) => perDay(m, d) + PB_FOCUS.minSlotSets <= PB_FOCUS.maxPerSession && mins[d] < budget && work.filter((x) => x.day === d && x.added).length < EXTRA_SLOTS.length).sort(
+      (a, b) => Number(have.has(a)) - Number(have.has(b)) || mins[a] - mins[b],
+    );
+    let placed = false;
+    for (const d of days) {
+      const name = EXTRA_SLOTS[work.filter((x) => x.day === d && x.added).length]!;
+      const want = Math.min(PB_FOCUS.slotSets, Math.max(PB_FOCUS.minSlotSets, shortOf(count(), m)), PB_FOCUS.maxPerSession - perDay(m, d));
+      const w: WorkSlot = { day: d, slot: name, added: true, muscle: m, was: m, sets: want, setsWas: 0, extra: 0 };
+      w.moved = repick(m, d, work, block, ctx);
+      work.push(w);
+      mins = minutes();
+      while (mins[d] > budget && w.sets > PB_FOCUS.minSlotSets) {
+        w.sets -= 1;
+        mins = minutes();
+      }
+      if (mins[d] <= budget) {
+        placed = true;
+        break;
+      }
+      work.splice(work.indexOf(w), 1);
+      mins = minutes();
+    }
+    if (!placed) stuck.add(m);
   }
-  // A day over budget gives back added sets first.
+  // A day over budget gives back added sets first, then its extra exercises.
   for (const day of DAYS) {
     while (mins[day] > budget) {
-      const w = work.filter((x) => x.day === day && (x.extra > 0 || (x.moved && x.sets > PB_FOCUS.minSlotSets + 1))).sort((a, b) => b.extra - a.extra || b.sets - a.sets)[0];
-      if (!w) break;
-      w.sets -= 1;
-      if (w.extra > 0) w.extra -= 1;
+      const w = work.filter((x) => x.day === day && (x.extra > 0 || (x.moved && !x.added && x.sets > PB_FOCUS.minSlotSets + 1))).sort((a, b) => b.extra - a.extra || b.sets - a.sets)[0];
+      if (w) {
+        w.sets -= 1;
+        if (w.extra > 0) w.extra -= 1;
+      } else {
+        const x = [...work].reverse().find((y) => y.day === day && y.added);
+        if (!x) break;
+        work.splice(work.indexOf(x), 1);
+      }
       mins = minutes();
     }
+  }
+  // Why the short ones are short.
+  const final = count();
+  const short: Partial<Record<Muscle, ShortReason>> = {};
+  for (const m of [...more, ...maintain]) {
+    if (shortOf(final, m) <= 0) continue;
+    const roomy = DAYS.filter((d) => budget - mins[d] >= 4);
+    short[m] = roomy.length > 0 && roomy.every((d) => perDay(m, d) + PB_FOCUS.minSlotSets > PB_FOCUS.maxPerSession) ? 'cap' : 'time';
   }
   const slots = toSlots(work, block);
   const after = countWeek(withSlots(slots, () => buildWeek(block, ctx)), block, slots);
-  return { block, slots, before, after };
+  return { block, slots, before, after, short, factor };
 }
 
 export interface FocusPlan {
@@ -330,7 +410,7 @@ export function planFocus(levels: FocusLevels, ctx: PlanContext): FocusPlan {
 
 export type RangeStatus = 'ok' | 'short' | 'over' | null;
 
-/** Where a muscle's weekly sets sit against its level's range (Grow has no range: today's dose). */
+/** Where a muscle's weekly sets sit against its level's range (Grow has no range: today's dose). Weekly numbers (× the week factor). */
 export function rangeStatus(level: 'more' | 'grow' | 'maintain', sets: number, days: number): RangeStatus {
   if (level === 'grow') return null;
   const r = level === 'more' ? PB_FOCUS.growMore : PB_FOCUS.maintain;
@@ -355,9 +435,63 @@ export const settingFor = (plan: FocusPlan, from: { cycle: number; week: Week },
 /** Menu rows the focus changed, for Settings › Exercise menu and the reports: "D2-A2" → what it trains now. */
 export function changedRows(slots: Record<string, FocusSlot>, block: Block): { day: Day; slot: Slot; f: FocusSlot }[] {
   const out: { day: Day; slot: Slot; f: FocusSlot }[] = [];
-  for (const day of DAYS) for (const slot of SLOTS) {
+  for (const day of DAYS) for (const slot of [...SLOTS, ...EXTRA_SLOTS]) {
     const f = slots[slotKey(day, slot, block)];
     if (f) out.push({ day, slot, f });
   }
   return out;
+}
+
+/* ---------------- Story 21: what would close the gap ---------------- */
+
+/** Weekly sets still missing (Grow more to 14, Maintain to 4) in a block plan, per calendar week. */
+export function weeklyShortfall(levels: FocusLevels, b: BlockPlan): number {
+  let n = 0;
+  for (const m of MUSCLES) {
+    const lv = levelOf(levels, m);
+    const wk = b.after.sets[m] * b.factor;
+    if (lv === 'more') n += Math.max(0, PB_FOCUS.growMore.min - wk) + (b.after.days[m] * b.factor < PB_FOCUS.growMore.minDays ? 1 : 0);
+    if (lv === 'maintain') n += Math.max(0, PB_FOCUS.maintain.min - wk);
+  }
+  return Math.round(n * 10) / 10;
+}
+
+export type Suggestion =
+  | { kind: 'minutes'; to: number; plan: BlockPlan; left: number }
+  | { kind: 'days'; to: number; plan: BlockPlan; left: number }
+  | { kind: 'maintain'; muscle: Muscle; plan: BlockPlan; left: number };
+
+/** Limits of "Your time" the suggestions stay inside (AVAILABILITY_RULES: 3–5 days, 30–90 min). */
+export const SUGGEST_LIMITS = { maxDays: 5, maxMinutes: 90, minuteStep: 10 } as const;
+
+/**
+ * Story 21 (PB-4.9): when a Grow more muscle is short, the changes that would close the gap, each from a
+ * re-run of the planner on the changed draft (real numbers, nothing guessed): 10 more lifting minutes, one
+ * more day a week, or a Grow muscle on Maintain. Only changes that help, best first, at most `max`.
+ */
+export function suggestFor(levels: FocusLevels, ctx: PlanContext, block: Block, current: BlockPlan, max = 3): Suggestion[] {
+  const before = weeklyShortfall(levels, current);
+  if (before <= 0) return [];
+  const out: Suggestion[] = [];
+  const budget = ctx.budgetMin ?? SESSION_BUDGET_MIN;
+  const days = ctx.daysPerWeek ?? 4;
+  if (budget + SUGGEST_LIMITS.minuteStep <= SUGGEST_LIMITS.maxMinutes) {
+    const to = budget + SUGGEST_LIMITS.minuteStep;
+    const plan = planBlock(levels, block, { ...ctx, budgetMin: to });
+    out.push({ kind: 'minutes', to, plan, left: weeklyShortfall(levels, plan) });
+  }
+  if (days + 1 <= SUGGEST_LIMITS.maxDays) {
+    const plan = planBlock(levels, block, { ...ctx, daysPerWeek: days + 1 });
+    out.push({ kind: 'days', to: days + 1, plan, left: weeklyShortfall(levels, plan) });
+  }
+  for (const m of MUSCLES) {
+    if (levelOf(levels, m) !== 'grow') continue;
+    const next = { ...levels, [m]: 'maintain' as const };
+    const plan = planBlock(next, block, ctx);
+    out.push({ kind: 'maintain', muscle: m, plan, left: weeklyShortfall(next, plan) });
+  }
+  return out
+    .filter((x) => x.left < before)
+    .sort((a, b) => a.left - b.left || (a.kind === 'maintain' ? 1 : 0) - (b.kind === 'maintain' ? 1 : 0))
+    .slice(0, max);
 }

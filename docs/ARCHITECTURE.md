@@ -284,3 +284,14 @@ These are the seams that keep parallel work safe. Changing any of them is an arc
 - **Data:** optional `program.focus`, `CycleRecord.breakAskDismissedAll/deloadCall`, `CycleBreak.confessed`, `WorkoutSession.skipReason` (parsed in `trainingBackup.ts`; `schemaVersion` 1; no Dexie version change).
 - **Strings:** lazy pack `i18n/s20.ts` (`t20`).
 
+
+
+## Story 21 (D-044)
+- **Home fit:** `e2e/story21.spec.ts` seeds a real training state at 375/393/440 × 793; `.tl-foot .tl-window` is drawn 32 px with a 44 px tap; `.home-dialog .pm-dialog-text` clamps to two lines.
+- **e1RM (PB-8.1):** `lib/training/e1rmPoints.ts` (`bestQualifyingE1rm`, `e1rmPoints`; lazy users only: `StrengthPanel`, `projection.ts`, `views/progress/plannedFor.ts`). `PB_LOADS.chartMaxRir`.
+- **Planned line (PB-8.2):** `strength/e1rm.ts#anchoredLine`; `StrengthPanel` draws it from the last point, `prLabelY` places the PR label.
+- **Goals:** `lib/goal/history.ts#goalGroups` → `views/goal/GoalHistory.tsx`.
+- **Progress estimation:** `buildEstimateTable(sessions, today, program, mode, { plannedFor })`; cells `skipped` and `e1rm`; `ProjectedStatus` gains `skipped`; `ProjectedExercise.e1rm` (`orderedE1rm` for orders).
+- **Export:** `estimateTable.ts#customDates`, `customFileName`, `EXPORT_MAX_AHEAD_WEEKS`; `workoutCsvRows(…, rangeFrom)`.
+- **Focus:** `Slot` = `BaseSlot | ExtraSlot` (`C1`–`C6`); `menuSlot/optionsFor/moreFor/exerciseFor` serve extra slots from the focus; `session.ts#buildSession` appends `extraSlotsFor(day, block, at)` (no deload) and trims `dropExtra`; `estimateSeconds` counts them as straight sets; `order.ts` keeps them. Planner `focus.ts`: `PlanContext.daysPerWeek`, `weekFactor`, `BlockPlan.short/factor`, `WeekCount.exercises`, `weeklyShortfall`, `suggestFor`. UI: `views/workout/FocusSettings.tsx` (live), `FocusCard.tsx` + `focusOpen.ts` (Cycle plan → Settings with the editor open), `goal/YourTime.tsx#useAvailabilityResult` (shared) and Focus re-plan on Your time changes. Coach context and the load sweep list extra slots.
+- **Strings:** lazy pack `i18n/s21.ts` (`t21`); `en.ts` adds `session.slot.extra`, `why.extra`.

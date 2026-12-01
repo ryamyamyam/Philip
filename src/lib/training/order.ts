@@ -6,16 +6,20 @@
  * any order. The order is remembered per program day and can be changed in every session.
  */
 import type { SessionSlot } from './session';
+import { isExtraSlot } from './exercises';
 
 export const DEFAULT_ORDER: readonly SessionSlot[] = ['main', 'A1', 'A2', 'B'];
 const ACCESSORY: readonly SessionSlot[] = ['A1', 'A2', 'B'];
 
-/** A valid order: main first, then each accessory slot once (unknown or missing slots fall back to default). */
+/**
+ * A valid order: main first, then each accessory slot once (unknown or missing slots fall back to default).
+ * Story 21: extra Focus slots (C1, …) keep their place when the order lists them.
+ */
 export function normalizeOrder(order: readonly string[] | null | undefined): SessionSlot[] {
   const seen = new Set<SessionSlot>();
   const acc: SessionSlot[] = [];
   for (const s of order ?? []) {
-    if ((ACCESSORY as readonly string[]).includes(s) && !seen.has(s as SessionSlot)) {
+    if (((ACCESSORY as readonly string[]).includes(s) || isExtraSlot(s)) && !seen.has(s as SessionSlot)) {
       seen.add(s as SessionSlot);
       acc.push(s as SessionSlot);
     }

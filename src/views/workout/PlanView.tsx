@@ -18,6 +18,8 @@ import { dayOrderFor } from '../../lib/training/schedule';
 import { SwapDays } from './SwapDays';
 
 const BreaksCard = lazy(() => import('./TimeAway').then((m) => ({ default: m.BreaksCard })));
+// Story 21: Focus from the Cycle plan (lazy, with its string packs).
+const FocusCard = lazy(() => import('./FocusCard'));
 
 const DAYS: Day[] = [1, 2, 3, 4];
 const WEEKS: Week[] = [1, 2, 3, 4];
@@ -57,6 +59,9 @@ export function PlanView({
       <section className="card stack-sm plan-replan" aria-label={tg('replan.button')}>
         <ReplanButton line />
       </section>
+      <Suspense fallback={null}>
+        <FocusCard levels={program.focus?.levels} />
+      </Suspense>
       <Suspense fallback={null}>
         <BreaksCard cycle={cycle} sessions={sessions} program={program} />
       </Suspense>

@@ -10,7 +10,16 @@ import type { Block, Day, LiftId, Week } from './program';
 /** Story 20 (PB-4.9): which program week a menu is for (focus changes start at a week). */
 export type At = { cycle: number; week: Week };
 
-export type Slot = 'A1' | 'A2' | 'B';
+/**
+ * Story 21 (PB-4.9): extra accessory slots Focus adds when a day has time left (C1, C2, …). They exist
+ * only in the stored focus (`FocusSlot.kind === 'added'`); today's menu has A1, A2 and B.
+ */
+export const EXTRA_SLOTS = ['C1', 'C2', 'C3', 'C4', 'C5', 'C6'] as const;
+export type ExtraSlot = (typeof EXTRA_SLOTS)[number];
+export type BaseSlot = 'A1' | 'A2' | 'B';
+export type Slot = BaseSlot | ExtraSlot;
+export const BASE_SLOTS: readonly BaseSlot[] = ['A1', 'A2', 'B'];
+export const isExtraSlot = (s: string): s is ExtraSlot => (EXTRA_SLOTS as readonly string[]).includes(s);
 
 export interface ExerciseInfo {
   /** Done one leg or arm at a time: reps are per side and the set takes twice as long. */
@@ -182,6 +191,12 @@ export const MENU: readonly MenuSlot[] = [
 export const slotKey = (day: Day, slot: Slot, block: Block): string => `D${day}-${slot}-${block}`;
 
 export function menuSlot(day: Day, slot: Slot, block: Block, at?: At): MenuSlot {
+  // Story 21 (PB-4.9): an extra slot is the focus's own (pick, swaps, rep range).
+  if (isExtraSlot(slot)) {
+    const x = focusSlotFor(day, slot, block, at) ?? focusSlotFor(day, slot, block);
+    if (!x?.pick || !x.swaps) throw new Error(`No menu slot ${slotKey(day, slot, block)}`);
+    return { day, slot, block, pick: x.pick as ExerciseId, swaps: x.swaps as [ExerciseId, ExerciseId], repMin: x.repMin ?? 10, repMax: x.repMax ?? 12 };
+  }
   const m = MENU.find((s) => s.day === day && s.slot === slot && s.block === block);
   if (!m) throw new Error(`No menu slot ${slotKey(day, slot, block)}`);
   // Story 20 (PB-4.9): a slot the focus moved to another muscle has its own pick, swaps and rep range.
@@ -192,8 +207,11 @@ export function menuSlot(day: Day, slot: Slot, block: Block, at?: At): MenuSlot 
   return m;
 }
 
-/** Story 20: the slot trains another muscle now (its row's own exercises don't fit it). */
-const moved = (day: Day, slot: Slot, block: Block, at?: At): boolean => focusSlotFor(day, slot, block, at)?.kind === 'moved';
+/** Story 20: the slot trains another muscle now (its row's own exercises don't fit it). Story 21: extra slots too. */
+const moved = (day: Day, slot: Slot, block: Block, at?: At): boolean => {
+  const k = focusSlotFor(day, slot, block, at)?.kind;
+  return k === 'moved' || k === 'added' || isExtraSlot(slot);
+};
 
 /**
  * Story 19 (OBS-51786D): more options per menu row, shown under the two approved swaps. Same movement
@@ -233,7 +251,7 @@ export const rowKey = (day: Day, slot: Slot): string => `D${day}-${slot}`;
 export function optionsFor(day: Day, slot: Slot, block: Block, at?: At): ExerciseId[] {
   const m = menuSlot(day, slot, block, at);
   const f = focusSlotFor(day, slot, block, at);
-  const more = f?.kind === 'moved' ? ((f.more ?? []) as ExerciseId[]) : (MORE[`${rowKey(day, slot)}-${block}`] ?? MORE[rowKey(day, slot)] ?? []);
+  const more = f?.kind === 'moved' || f?.kind === 'added' ? ((f.more ?? []) as ExerciseId[]) : (MORE[`${rowKey(day, slot)}-${block}`] ?? MORE[rowKey(day, slot)] ?? []);
   return [...new Set<ExerciseId>([m.pick, ...m.swaps, ...more])];
 }
 

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { WorkoutSession } from '../../db/types';
-import { e1rmPoints, inProgress } from './progress';
+import { inProgress } from './progress';
+import { bestQualifyingE1rm, e1rmPoints } from './e1rmPoints';
+import type { Prescribed } from './session';
 import { buildSession } from './session';
 
 const TMS = { squat: 135, bench: 90, rdl: 103.5, ohp: 45 };
@@ -26,11 +28,32 @@ function done(id: string, date: string, reps: number | null, status: WorkoutSess
 const liftOf = (id: string) => (id === 'bench' || id === 'pause-bench' ? 'bench' : null);
 
 describe('e1rmPoints', () => {
-  it('uses the + set of finished sessions (Epley) and skips sets above 10 reps', () => {
-    const pts = e1rmPoints([done('a', '2026-11-06', 8), done('b', '2026-11-13', 12), done('c', '2026-11-20', 8, 'in_progress')], liftOf);
+  it('uses the + set of finished sessions (Epley with RIR) and skips sets above 12 reps + RIR (Story 21)', () => {
+    const pts = e1rmPoints([done('a', '2026-11-06', 8), done('b', '2026-11-13', 13), done('c', '2026-11-20', 8, 'in_progress')], liftOf);
     expect(pts).toHaveLength(1);
     expect(pts[0]?.lift).toBe('bench');
     expect(pts[0]?.e1rmKg).toBeCloseTo(76.7 * (1 + 8 / 30), 0);
+  });
+});
+
+describe('bestQualifyingE1rm (Story 21, PB-8.1)', () => {
+  const p = (order: number, kind: Prescribed['kind'], rir: number, targetReps: number): Prescribed =>
+    ({ order, kind, kg: 100, repMin: targetReps, repMax: targetReps, targetReps, rir, timed: false }) as Prescribed;
+  const a = (order: number, kg: number, reps: number) => ({ order, kg, reps, done: true, pain: false, copiedFromOrder: false });
+  it('adds the reps left in the tank: 100 × 5 at 2 RIR = 100 × (1 + 7 ÷ 30)', () => {
+    expect(bestQualifyingE1rm({ prescription: [p(1, 'main', 2, 5)], actual: [a(1, 100, 5)] })).toBeCloseTo(123.3, 1);
+  });
+  it('ignores warm-ups and work sets ordered further than 3 reps from failure', () => {
+    expect(bestQualifyingE1rm({ prescription: [p(1, 'warmup', 0, 5), p(2, 'main', 4, 5)], actual: [a(1, 140, 5), a(2, 140, 5)] })).toBeNull();
+  });
+  it('a + set beyond its target loses RIR rep for rep; a short set counts as near failure', () => {
+    // + set ordered 5+ at 1 RIR, done for 7: RIR 0, effort 7.
+    expect(bestQualifyingE1rm({ prescription: [p(1, 'amrap', 1, 5)], actual: [a(1, 90, 7)] })).toBeCloseTo(111, 0);
+    // Work set ordered 8 at 2 RIR, only 6 done: RIR 0, effort 6.
+    expect(bestQualifyingE1rm({ prescription: [p(1, 'backoff', 2, 8)], actual: [a(1, 80, 6)] })).toBeCloseTo(96, 0);
+  });
+  it('keeps the best qualifying set', () => {
+    expect(bestQualifyingE1rm({ prescription: [p(1, 'main', 3, 5), p(2, 'amrap', 0, 5)], actual: [a(1, 100, 5), a(2, 110, 5)] })).toBeCloseTo(128.3, 1);
   });
 });
 

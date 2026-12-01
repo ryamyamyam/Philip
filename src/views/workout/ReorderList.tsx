@@ -3,7 +3,7 @@ import type { SessionExercise } from '../../db/types';
 import { t, type StringKey } from '../../i18n';
 import { dropIndex, moveTo } from '../../lib/training/order';
 
-const SLOT_KEY: Record<SessionExercise['slot'], StringKey> = {
+const SLOT_KEY: Partial<Record<SessionExercise['slot'], StringKey>> = {
   main: 'session.slot.main',
   A1: 'session.slot.A1',
   A2: 'session.slot.A2',
@@ -91,7 +91,7 @@ export function ReorderList({ exercises, onSave, onCancel }: { exercises: readon
               onPointerCancel={end}
               aria-label={fixed ? t('reorder.fixed', { name }) : name}
             >
-              <span className="pm-pill ex-slot">{t(SLOT_KEY[ex.slot])}</span>
+              <span className="pm-pill ex-slot">{t(SLOT_KEY[ex.slot] ?? 'session.slot.extra')}</span>
               <span className="reorder-name">{name}</span>
               {fixed ? (
                 <span className="small muted">{t('reorder.first')}</span>

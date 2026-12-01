@@ -1,4 +1,5 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { takeFocusEditorRequest } from './workout/focusOpen';
 import { SwapMore } from './workout/SwapMore';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Icon } from '../components/Icon';
@@ -11,7 +12,7 @@ import { defaultDaysFor, squatRdlTooClose, trainingDaysOrDefault } from '../lib/
 import { YourTime } from './goal/YourTime';
 import { useCycles, useMeta, useProfile, useSlotChoices, useTrainingProgram, useWorkoutSessions } from '../hooks/useData';
 import { t20 } from '../i18n/s20';
-import { focusSlotFor } from '../lib/training/focusSlots';
+import { extraSlotsFor, focusSlotFor } from '../lib/training/focusSlots';
 import { focusSummary, muscleName } from './workout/focusCopy';
 import { isStandalone } from '../lib/pwa';
 import { pushConfig, pushSupported, scheduleRestAlert, subscribeRestAlerts, unsubscribeRestAlerts, type StoredSubscription } from '../services/restPush';
@@ -19,7 +20,7 @@ import { t, type StringKey } from '../i18n';
 import { tp, type PlaybookKey } from '../i18n/playbook';
 import { todayYmd } from '../lib/date';
 import { parseDecimal } from '../lib/numbers';
-import { exerciseFor, menuSlot, slotKey, type ExerciseId } from '../lib/training/exercises';
+import { exerciseFor, isExtraSlot, menuSlot, slotKey, type ExerciseId, type Slot } from '../lib/training/exercises';
 import { KG_PLATES, LB_PLATES, type PlateUnit } from '../lib/training/plates';
 import { blockForCycle, epley, LIFTS, tmFromOneRm, type Block, type Day, type LiftId } from '../lib/training/program';
 import { useUI } from '../ui';
@@ -43,6 +44,8 @@ export function TrainingSettings() {
   return (
     // OBS-46BCAD: the Settings group around it is the "Training" region and header.
     <div className="stack">
+      {/* Story 21: Focus first (it was easy to miss near the bottom). */}
+      {program && <Focus program={program} sessions={sessions} choices={Object.fromEntries(choices.map((c) => [c.slotKey, c.exerciseId])) as Record<string, ExerciseId>} />}
       <TrainingAge />
       {!program ? (
         <button type="button" className="btn btn-secondary btn-block" onClick={() => navigate('workout')}>
@@ -56,7 +59,6 @@ export function TrainingSettings() {
           <Retest program={program} />
           <BarSettings program={program} />
           <TreadmillSettings program={program} />
-          <Focus program={program} sessions={sessions} choices={Object.fromEntries(choices.map((c) => [c.slotKey, c.exerciseId])) as Record<string, ExerciseId>} />
           <Menu program={program} choices={Object.fromEntries(choices.map((c) => [c.slotKey, c.exerciseId])) as Record<string, ExerciseId>} />
           <Danger program={program} sessions={sessions} />
         </>
@@ -68,10 +70,15 @@ export function TrainingSettings() {
 /** Story 20 (PB-4.9): Focus — the current setting in one line, and the editor (lazy). */
 function Focus({ program, sessions, choices }: { program: TrainingProgram; sessions: readonly WorkoutSession[]; choices: Record<string, ExerciseId> }) {
   const cycles = useCycles();
-  const [open, setOpen] = useState(false);
+  // Story 21: Workout › Cycle plan › Focus lands here with the editor open.
+  const [open, setOpen] = useState(takeFocusEditorRequest);
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (open) ref.current?.scrollIntoView?.({ block: 'start' });
+  }, []); // only on arrival
   const summary = focusSummary(program.focus?.levels);
   return (
-    <section className="stack-sm" aria-labelledby="focus-h" data-testid="focus-card">
+    <section ref={ref} className="stack-sm" aria-labelledby="focus-h" data-testid="focus-card">
       <h3 id="focus-h">{t20('focus.title')}</h3>
       {open && cycles ? (
         <Suspense fallback={null}>
@@ -345,20 +352,21 @@ function Menu({ program, choices }: { program: TrainingProgram; choices: Record<
           </button>
         ))}
       </div>
-      {(['A1', 'A2', 'B'] as const).map((slot) => {
+      {/* Story 21: extra Focus exercises (C1, …) are listed after B. */}
+      {(['A1', 'A2', 'B', ...(extraSlotsFor(day, block) as Slot[])] as Slot[]).map((slot) => {
         const m = menuSlot(day, slot, block);
         const current = exerciseFor(day, slot, block, choices);
         // Story 20 (PB-4.9): what the focus changed in this slot.
         const f = focusSlotFor(day, slot, block);
         return (
           <fieldset key={slot} className="setup-lift">
-            <legend>{t(`session.slot.${slot}` as StringKey)}</legend>
+            <legend>{isExtraSlot(slot) ? t('session.slot.extra') : t(`session.slot.${slot}` as StringKey)}</legend>
             {f && (
               <p className="small focus-tag" data-testid="focus-tag">
-                <span className="pm-pill">{f.kind === 'moved' ? t20('focus.tagMoved', { m: muscleName(f.muscle), n: f.sets }) : t20('focus.tagSets', { n: f.sets, was: f.setsWas })}</span>
+                <span className="pm-pill">{f.kind !== 'sets' ? t20('focus.tagMoved', { m: muscleName(f.muscle), n: f.sets }) : t20('focus.tagSets', { n: f.sets, was: f.setsWas })}</span>
               </p>
             )}
-            <div className="menu-options" role="radiogroup" aria-label={t(`session.slot.${slot}` as StringKey)}>
+            <div className="menu-options" role="radiogroup" aria-label={isExtraSlot(slot) ? `${t('session.slot.extra')} ${slot}` : t(`session.slot.${slot}` as StringKey)}>
               {[m.pick, ...m.swaps].map((id) => (
                 <button
                   key={id}

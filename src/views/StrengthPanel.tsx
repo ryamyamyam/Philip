@@ -1,9 +1,10 @@
 import { StatPanel } from '../components/StatPanel';
 import { StatRow } from '../components/StatRow';
-import { useCycles, useTmHistory, useTrainingProgram, useWorkoutSessions } from '../hooks/useData';
+import { useCycles, useProfile, useTmHistory, useTrainingProgram, useWorkoutSessions } from '../hooks/useData';
+import { t19 } from '../i18n/s19';
+import type { BreakRange } from '../lib/training/breaks';
 import { useWidth } from '../hooks/useWidth';
 import { t, type StringKey } from '../i18n';
-import { tp } from '../i18n/playbook';
 import { fmtDate } from '../lib/format';
 import { LIFTS, type LiftId } from '../lib/training/program';
 import { datePosition, e1rmPoints, enteredPrPoints, weeklyE1rm, type PrPoint, type WeeklyE1rm } from '../lib/training/progress';
@@ -21,12 +22,15 @@ const LIFT_KEY: Record<LiftId, StringKey> = { squat: 'exercise.squat', bench: 'e
  */
 export function StrengthPanel() {
   const program = useTrainingProgram();
+  const profile = useProfile();
   const sessions = useWorkoutSessions();
   const cycles = useCycles();
   const tmHistory = useTmHistory();
   if (program === undefined || !sessions || !cycles || !tmHistory) return null;
   if (!program) return <p className="subtle">{t('strength.noProgram')}</p>;
-  const unit = program.weightUnit;
+  // OBS-07FB96 (Story 19): the top-left kg ⇄ lb switch decides the unit here (display only).
+  const unit = profile?.unitPrefs.weight ?? program.weightUnit;
+  const breaks = cycles.flatMap((c) => c.breaks ?? []);
   const weekly = weeklyE1rm(e1rmPoints(sessions, liftOf));
   const prs = enteredPrPoints(tmHistory);
   const done = sessions.filter((s) => s.status === 'done' && s.finishedAt);
@@ -39,17 +43,19 @@ export function StrengthPanel() {
   return (
     <div className="stack">
       <StrengthGoal />
+      {/* Story 19 (OBS-AC2F9A): one legend row for every chart below. */}
       <div className="strength-legend small" aria-hidden="true">
-        <span><i className="strength-dot strength-dot-pr" /> {t('strength.legendPr')}</span>
-        <span><i className="strength-dot strength-dot-est" /> {t('strength.legendEst')}</span>
-        {lines && <span><i className="strength-dash" /> {tp('strength.legendPlan')}</span>}
+        <span><i className="strength-dot strength-dot-est" /> {t19('chart.legendEst')}</span>
+        <span><i className="strength-dash strength-dash-pr" /> {t19('chart.legendPr')}</span>
+        {lines && <span><i className="strength-dash" /> {t19('chart.legendPlan')}</span>}
+        {breaks.length > 0 && <span><i className="strength-dot strength-dot-away" /> {t19('chart.legendAway')}</span>}
       </div>
       <details className="strength-how">
         <summary className="details-summary">{t('strength.howTitle')}</summary>
         <p className="small">{t('strength.how')}</p>
       </details>
       {LIFTS.map((lift) => (
-        <LiftChart key={lift} lift={lift} weekly={weekly.filter((p) => p.lift === lift)} prs={prs.filter((p) => p.lift === lift)} unit={unit} plan={lines?.[lift] ?? null} />
+        <LiftChart key={lift} lift={lift} weekly={weekly.filter((p) => p.lift === lift)} prs={prs.filter((p) => p.lift === lift)} unit={unit} plan={lines?.[lift] ?? null} breaks={breaks} />
       ))}
       <StatPanel title={t('strength.training')}>
         <dl className="pm-rows">
@@ -77,63 +83,81 @@ export function StrengthPanel() {
   );
 }
 
-const H = 110;
+const H = 120;
 const PAD = { top: 8, right: 8, bottom: 8, left: 8 };
 const DOT = 6;
 
-function LiftChart({ lift, weekly, prs, unit, plan }: { lift: LiftId; weekly: WeeklyE1rm[]; prs: PrPoint[]; unit: 'kg' | 'lb'; plan: PlannedLine | null }) {
+/**
+ * Story 19 (OBS-AC2F9A): one lift's chart with its scale (min and max on the left, first and last date
+ * underneath), the estimated-1RM line, the entered PR as a red reference line (its dot sits on it), the
+ * planned line, and time away shaded. The badge, the line's last point and the caption all read the
+ * same latest estimate.
+ */
+function LiftChart({ lift, weekly, prs, unit, plan, breaks }: { lift: LiftId; weekly: WeeklyE1rm[]; prs: PrPoint[]; unit: 'kg' | 'lb'; plan: PlannedLine | null; breaks: readonly BreakRange[] }) {
   const [ref, width] = useWidth<HTMLDivElement>();
-  const values = [...weekly.map((p) => p.e1rmKg), ...prs.map((p) => p.oneRmKg), ...(plan ? [plan.start, plan.target] : [])];
-  const dates = [...weekly.map((p) => p.date), ...prs.map((p) => p.date), ...(plan ? [plan.startDate, plan.targetDate] : [])].sort();
+  const pr = prs[prs.length - 1];
+  const est = weekly[weekly.length - 1];
+  const values = [...weekly.map((p) => p.e1rmKg), ...(pr ? [pr.oneRmKg] : []), ...(plan ? [plan.start, plan.target] : [])];
+  const dates = [...weekly.map((p) => p.date), ...(pr ? [pr.date] : []), ...(plan ? [plan.startDate, plan.targetDate] : [])].sort();
   const first = dates[0];
   const lastDate = dates[dates.length - 1];
-  // Headroom above and below, so a single or flat series sits mid-chart instead of on an edge.
-  const pad = values.length && Math.max(...values) === Math.min(...values) ? Math.max(2.5, Math.max(...values) * 0.05) : (Math.max(...values) - Math.min(...values)) * 0.1;
-  const min = Math.min(...values) - pad;
-  const max = Math.max(...values) + pad;
+  // Headroom: at least 5 % of the value, so a small change isn't blown up and a flat line sits mid-chart.
+  const hi = values.length ? Math.max(...values) : 0;
+  const lo = values.length ? Math.min(...values) : 0;
+  const pad = Math.max((hi - lo) * 0.15, hi * 0.05, 2.5);
+  const min = Math.max(0, lo - pad);
+  const max = hi + pad;
   const span = Math.max(1, max - min);
   const innerW = Math.max(0, width - PAD.left - PAD.right);
-  const x = (d: string) => PAD.left + (first && lastDate ? datePosition(d, first, lastDate) : 0.5) * innerW;
+  const x = (d: string) => PAD.left + (first && lastDate && first !== lastDate ? datePosition(d, first, lastDate) : 0.5) * innerW;
   const y = (v: number) => PAD.top + (1 - (v - min) / span) * (H - PAD.top - PAD.bottom);
-  const est = weekly[weekly.length - 1];
-  const pr = prs[prs.length - 1];
   const name = t(LIFT_KEY[lift]);
-  const label =
-    est || pr
-      ? [
-          pr ? t('strength.prLabel', { lift: name, pr: fmtIn(pr.oneRmKg, unit), date: fmtDate(pr.date, 'short') }) : t('strength.noPr', { lift: name }),
-          est ? t('strength.estLabel', { est: fmtIn(est.e1rmKg, unit), date: fmtDate(est.date, 'short'), weeks: weekly.length }) : t('strength.noEst'),
-        ].join(' ')
-      : t('strength.noData', { lift: name });
+  const away = first && lastDate ? breaks.filter((b) => b.end >= first && b.start <= lastDate) : [];
+  const caption = [
+    pr ? t19('chart.prLine', { lift: name, pr: fmtIn(pr.oneRmKg, unit), date: fmtDate(pr.date, 'short') }) : t('strength.noPr', { lift: name }),
+    est ? t19('chart.estLine', { est: fmtIn(est.e1rmKg, unit), date: fmtDate(est.date, 'short'), weeks: weekly.length }) : t('strength.noEst'),
+    weekly.length === 1 ? t19('chart.oneWeek') : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const label = est || pr ? caption : t('strength.noData', { lift: name });
   return (
-    <StatPanel title={name} aside={est ? <span className="pm-pill num">{fmtIn(est.e1rmKg, unit)}</span> : undefined}>
-      <div ref={ref} className="strength-chart">
-        {values.length > 0 ? (
-          <svg width={width} height={H} role="img" aria-label={label} shapeRendering="crispEdges">
-            {plan && (
-              <line
-                data-line="plan"
-                x1={x(plan.startDate)}
-                y1={y(plan.start)}
-                x2={x(plan.targetDate)}
-                y2={y(plan.target)}
-                stroke="var(--color-text-2)"
-                strokeWidth={2}
-                strokeDasharray="4 4"
-              />
-            )}
-            {weekly.length > 1 && (
-              <polyline fill="none" stroke="var(--cat-sky)" strokeWidth={2} points={weekly.map((p) => `${x(p.date)},${y(p.e1rmKg)}`).join(' ')} />
-            )}
-            {weekly.map((p) => (
-              <rect key={`e-${p.week}`} data-dot="est" x={x(p.date) - DOT / 2} y={y(p.e1rmKg) - DOT / 2} width={DOT} height={DOT} fill="var(--cat-sky)" stroke="var(--color-ink)" strokeWidth={1} />
-            ))}
-            {prs.map((p, i) => (
-              <rect key={`p-${p.date}-${i}`} data-dot="pr" x={x(p.date) - DOT / 2 - 1} y={y(p.oneRmKg) - DOT / 2 - 1} width={DOT + 2} height={DOT + 2} fill="var(--color-notable)" stroke="var(--color-ink)" strokeWidth={1} />
-            ))}
-          </svg>
-        ) : null}
-      </div>
+    <StatPanel title={name} aside={est ? <span className="pm-pill num" aria-label={t19('chart.estAria', { w: fmtIn(est.e1rmKg, unit) })}>{t19('chart.est', { w: fmtIn(est.e1rmKg, unit) })}</span> : undefined}>
+      {values.length > 0 && first && lastDate && (
+        <div className="strength-plot">
+          <div className="strength-y small num" aria-hidden="true">
+            <span>{fmtIn(max, unit)}</span>
+            <span>{fmtIn(min, unit)}</span>
+          </div>
+          <div ref={ref} className="strength-chart">
+            <svg width={width} height={H} role="img" aria-label={`${label} ${t19('chart.axis', { min: fmtIn(min, unit), max: fmtIn(max, unit), from: fmtDate(first, 'short'), to: fmtDate(lastDate, 'short') })}`} shapeRendering="crispEdges">
+              <rect x={PAD.left} y={PAD.top} width={innerW} height={H - PAD.top - PAD.bottom} fill="none" stroke="var(--color-border-strong)" strokeWidth={1} />
+              {away.map((b) => {
+                const x1 = x(b.start < first ? first : b.start);
+                const x2 = x(b.end > lastDate ? lastDate : b.end);
+                return <rect key={b.start} data-band="away" x={x1} y={PAD.top} width={Math.max(2, x2 - x1)} height={H - PAD.top - PAD.bottom} fill="var(--color-text-2)" opacity={0.15} />;
+              })}
+              {plan && (
+                <line data-line="plan" x1={x(plan.startDate)} y1={y(plan.start)} x2={x(plan.targetDate)} y2={y(plan.target)} stroke="var(--color-text-2)" strokeWidth={2} strokeDasharray="4 4" />
+              )}
+              {pr && (
+                <>
+                  <line data-line="pr" x1={PAD.left} y1={y(pr.oneRmKg)} x2={PAD.left + innerW} y2={y(pr.oneRmKg)} stroke="var(--color-notable)" strokeWidth={1} strokeDasharray="2 3" />
+                  <rect data-dot="pr" x={x(pr.date) - DOT / 2} y={y(pr.oneRmKg) - DOT / 2} width={DOT} height={DOT} fill="var(--color-notable)" stroke="var(--color-ink)" strokeWidth={1} />
+                </>
+              )}
+              {weekly.length > 1 && <polyline fill="none" stroke="var(--cat-sky)" strokeWidth={2} points={weekly.map((p) => `${x(p.date)},${y(p.e1rmKg)}`).join(' ')} />}
+              {weekly.map((p) => (
+                <rect key={`e-${p.week}`} data-dot="est" x={x(p.date) - DOT / 2} y={y(p.e1rmKg) - DOT / 2} width={DOT} height={DOT} fill="var(--cat-sky)" stroke="var(--color-ink)" strokeWidth={1} />
+              ))}
+            </svg>
+            <div className="strength-x small num" aria-hidden="true">
+              <span>{fmtDate(first, 'short')}</span>
+              <span>{fmtDate(lastDate, 'short')}</span>
+            </div>
+          </div>
+        </div>
+      )}
       <p className="small">{label}</p>
     </StatPanel>
   );

@@ -48,7 +48,11 @@ export function useProjection(today: YMD, from: YMD, to: YMD): ProjectionState {
       bodyWeightKg,
       loadCheck: sessionLoadCheck(tms, bodyWeightKg, sessions, program.weightUnit, program.bar),
     });
-    return cycle ? { kind: 'ready', program, sessions: list } : { kind: 'noCycle', program, sessions: list };
+    // OBS-07FB96 (Story 19): the top-left kg ⇄ lb switch sets the unit the table and the CSV show.
+    // Display only: the projection above ran on the real program; storage stays metric.
+    const display = profile?.unitPrefs.weight;
+    const shown: TrainingProgram = display ? { ...program, bar: { ...program.bar, plateUnit: display }, weightUnit: display } : program;
+    return cycle ? { kind: 'ready', program: shown, sessions: list } : { kind: 'noCycle', program: shown, sessions: list };
   }, [program, sessions, cycles, tmHistory, choices, profile, weights, today, from, to]);
 }
 

@@ -249,6 +249,34 @@
 .strength-dot-est {
   background: var(--cat-sky);
 }
+/* Story 19 (OBS-AC2F9A): scale on the left, dates underneath, PR as a red reference line */
+.strength-dot-away {
+  background: var(--color-text-2);
+  opacity: 0.4;
+}
+.strength-dash-pr {
+  border-top: 2px dotted var(--color-notable);
+}
+.strength-plot {
+  display: flex;
+  gap: var(--space-1);
+}
+.strength-y {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: right;
+  white-space: nowrap;
+  padding-bottom: calc(var(--space-4) + var(--space-2));
+}
+.strength-plot .strength-chart {
+  flex: 1;
+  min-width: 0;
+}
+.strength-x {
+  display: flex;
+  justify-content: space-between;
+}
 .menu-options {
   display: flex;
   flex-direction: column;

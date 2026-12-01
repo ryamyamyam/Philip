@@ -376,8 +376,9 @@
   position: absolute;
   left: 30%;
   right: 30%;
-  bottom: var(--space-1);
-  height: var(--space-1);
+  /* OBS-AC2F9A (Story 19): below the label, so it no longer covers descenders ("Progress" read "Proaress"). */
+  bottom: 0;
+  height: calc(var(--space-1) - 1px);
   background: var(--color-meter-full);
   box-shadow: 0 0 0 var(--border-hair) var(--color-ink);
 }
@@ -784,11 +785,12 @@ h3 {
   letter-spacing: var(--display-tracking);
   text-transform: uppercase;
 }
-.pm-panel-title::before {
+/* OBS-699DBC (Story 19): « » only where the panel really has sub-views to flip through (tabs). */
+.pm-panel-head:has(.pm-panel-tabs) .pm-panel-title::before {
   content: '« ' / '';
   color: var(--color-on-deck-2);
 }
-.pm-panel-title::after {
+.pm-panel-head:has(.pm-panel-tabs) .pm-panel-title::after {
   content: ' »' / '';
   color: var(--color-on-deck-2);
 }
@@ -1137,6 +1139,8 @@ details.pm-panel > summary.pm-panel-head:focus-visible {
   position: sticky;
   top: 0;
   z-index: 15;
+  /* OBS-AC2F9A (Story 19): content scrolls under a solid strip instead of colliding with the switch and bug icon. */
+  background: var(--color-bg);
   display: flex;
   align-items: center;
   gap: var(--space-1);

@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { StatPanel } from '../components/StatPanel';
 import { StatRow } from '../components/StatRow';
-import { useCycles, useTrainingProgram, useWorkoutSessions } from '../hooks/useData';
+import { useCycles, useProfile, useTrainingProgram, useWorkoutSessions } from '../hooks/useData';
 import { t, type StringKey } from '../i18n';
 import { tp } from '../i18n/playbook';
 import { fmtDate } from '../lib/format';
@@ -19,13 +19,15 @@ const LIFT_KEY: Record<LiftId, StringKey> = { squat: 'exercise.squat', bench: 'e
  */
 export function StrengthGoal() {
   const program = useTrainingProgram();
+  const profile = useProfile();
   const sessions = useWorkoutSessions();
   const cycles = useCycles();
   const cycle = program && program.currentCycle > 0 ? (cycles?.find((c) => c.index === program.currentCycle) ?? null) : null;
   const lines = useMemo(() => (cycle ? linesFor(cycle) : null), [cycle]);
   const date = useMemo(() => (cycle && sessions && cycles ? combinedStrengthDate(sessions, cycles, cycle, todayYmd()) : null), [cycle, sessions, cycles]);
   if (!program || !cycle || !lines || !date || !sessions || !cycles) return null;
-  const unit = program.weightUnit;
+  // OBS-07FB96 (Story 19): shown in the unit of the top-left kg ⇄ lb switch.
+  const unit = profile?.unitPrefs.weight ?? program.weightUnit;
   const head =
     date.kind === 'date'
       ? tp('sg.date', { date: fmtDate(date.date, 'medium') })

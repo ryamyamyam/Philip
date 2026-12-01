@@ -36,6 +36,18 @@ export const s19Strings = {
   'heavy.count': 'It is real, count it',
   'heavy.counted': 'Counted. Your next orders build on it.',
 
+  // Strength charts (OBS-AC2F9A)
+  'chart.legendEst': 'Line: estimated 1RM (Epley, best set of the week)',
+  'chart.legendPr': 'Red line: PR you entered',
+  'chart.legendPlan': 'Grey dashes: planned line',
+  'chart.legendAway': 'Shaded: time away',
+  'chart.est': 'Est. {w}',
+  'chart.estAria': 'Estimated 1RM {w}',
+  'chart.axis': '{min} to {max}, {from} to {to}',
+  'chart.prLine': '{lift}: PR you entered {pr} ({date}).',
+  'chart.estLine': 'Estimated 1RM now {est} ({date}), from {weeks} weeks of top sets.',
+  'chart.oneWeek': 'One week logged so far: the line starts with your next one.',
+
   // Time away (PB-9.1): the panel's copy is in s19away.ts (lazy)
   'away.reentryLine': 'Back from time away. Today is lighter on purpose: {pct}% loads, fewer sets. Ease in.',
   'away.calTag': 'BREAK',

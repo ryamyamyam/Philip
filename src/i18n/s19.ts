@@ -27,6 +27,14 @@ export const s19Strings = {
   'own.bad': 'Give it a name of at least 2 letters.',
   'own.failed': 'Could not save the exercise. Try again.',
   'own.note': 'First time it says "Your pick": lift what feels right at the target reps. From then on I build on your log.',
+
+  // Different machine (OBS-87398C)
+  'machine.btn': 'Different machine',
+  'machine.on': 'Different machine today. Logged and kept, but it does not move your next orders or your 1RM tracking.',
+  'heavy.ask': 'Heavier than I ordered. Nice. Different machine, or is this the real you?',
+  'heavy.machine': 'Different machine',
+  'heavy.count': 'It is real, count it',
+  'heavy.counted': 'Counted. Your next orders build on it.',
 } as const;
 
 export type S19Key = keyof typeof s19Strings;

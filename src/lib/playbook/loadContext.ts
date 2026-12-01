@@ -38,12 +38,13 @@ export function historyFor(sessions: readonly WorkoutSession[], id: string, max 
   const out: HistorySet[] = [];
   let n = 0;
   for (const s of done) {
-    const ex = s.exercises.find((e) => e.exerciseId === id);
+    // Story 19 (OBS-87398C): another machine's numbers never anchor the check; confirmed heavy sets do.
+    const ex = s.exercises.find((e) => e.exerciseId === id && !e.otherMachine);
     if (!ex || !ex.actual.some((a) => a.done)) continue;
     for (const a of ex.actual) {
       const p = ex.prescription.find((x) => x.order === a.order);
       if (p?.kind === 'warmup') continue;
-      out.push({ kg: a.kg, reps: a.reps, done: a.done, ...(p ? { rir: setRir(p, a.reps) } : {}) });
+      out.push({ kg: a.kg, reps: a.reps, done: a.done, ...(p ? { rir: setRir(p, a.reps) } : {}), ...(ex.heavyOk ? { trusted: true } : {}) });
     }
     if (++n >= max) break;
   }

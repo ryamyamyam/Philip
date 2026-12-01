@@ -52,7 +52,7 @@ export function StrengthStrip({
     let planned: number | null = null;
     const latest = [...past].filter((x) => x.status === 'done').sort((a, b) => b.date.localeCompare(a.date) || (b.finishedAt ?? 0) - (a.finishedAt ?? 0));
     for (const x of latest) {
-      const e = x.exercises.find((y) => y.exerciseId === exerciseId && !y.skipped);
+      const e = x.exercises.find((y) => y.exerciseId === exerciseId && !y.skipped && !y.otherMachine);
       const r = e ? (bw ? bodyweightRatio(e, bodyWeightKg) : setRatio(e)) : null;
       if (r) {
         e1 = r.actual;

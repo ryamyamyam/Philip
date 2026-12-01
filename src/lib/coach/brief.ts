@@ -193,7 +193,7 @@ function accessorySection(i: BriefInput): string[] {
       const per = infoFor(e.exerciseId).pair ? ' per hand' : '';
       const load = best.kg === null || best.kg === 0 ? 'bodyweight' : `${r1(best.kg)} kg${per}`;
       // OBS-41CEBE: the equipment travels with the number, so a machine load is never read as a dumbbell one.
-      lines.push(`- ${i.name(e.exerciseId)} (${loadKind(e.exerciseId)}): ${md(s.date)}, ${sets.length} sets, best ${load} x ${best.reps ?? '?'}`);
+      lines.push(`- ${i.name(e.exerciseId)} (${loadKind(e.exerciseId)}${e.otherMachine ? ', different machine that day, not comparable' : ''}): ${md(s.date)}, ${sets.length} sets, best ${load} x ${best.reps ?? '?'}`);
     }
   }
   return lines.length ? ['Accessories, latest log each:', ...lines] : [];
@@ -263,7 +263,7 @@ export function exerciseHistory(sessions: readonly WorkoutSession[], exerciseId:
     if (!e) continue;
     const sets = e.actual.filter((a) => a.done && e.prescription.find((p) => p.order === a.order)?.kind !== 'warmup');
     if (!sets.length) continue;
-    lines.push(`${s.date}: ${sets.map((a) => `${a.kg ?? 'bw'}x${a.reps ?? '?'}${a.flag ? ` [${a.flag}]` : ''}`).join(', ')}`);
+    lines.push(`${s.date}${e.otherMachine ? ' (different machine)' : ''}: ${sets.map((a) => `${a.kg ?? 'bw'}x${a.reps ?? '?'}${a.flag ? ` [${a.flag}]` : ''}`).join(', ')}`);
     if (lines.length >= 3) break;
   }
   return lines.length ? `Earlier logs of this exercise (kg x reps): ${lines.join(' | ')}` : 'First time logging this exercise.';

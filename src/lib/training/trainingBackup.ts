@@ -447,6 +447,8 @@ function exercise(x: unknown, path: string): SessionExercise {
     actual: list(o.actual, `${path}.actual`).map((s, i) => actual(s, `${path}.actual[${i}]`)),
     ...(o.skipped === true ? { skipped: true } : {}),
     ...(o.noteSavedAt != null ? { noteSavedAt: num(o, 'noteSavedAt', path, 0) } : {}),
+    ...(o.otherMachine === true ? { otherMachine: true } : {}),
+    ...(o.heavyOk === true ? { heavyOk: true } : {}),
     ...(o.originalPrescription != null
       ? { originalPrescription: list(o.originalPrescription, `${path}.originalPrescription`).map((s, i) => prescribed(s, `${path}.originalPrescription[${i}]`)) }
       : {}),

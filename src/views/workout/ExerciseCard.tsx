@@ -16,6 +16,7 @@ import { useLongPress } from './ReorderList';
 import { t17 } from '../../i18n/s17';
 import { cueFor } from '../../i18n/cues';
 import { SwapMore } from './SwapMore';
+import { t19 } from '../../i18n/s19';
 import { PB_BODYWEIGHT } from '../../lib/playbook/rules';
 
 const loadKindOf = (id: string): LoadKind => {
@@ -83,6 +84,11 @@ export function ExerciseCard({ ex, day, block, unit, bar, onChange, onRest, onSw
   const slot = ex.slot === 'main' ? null : (ex.slot as Slot);
   const menu = slot ? menuSlot(day, slot, block) : null;
   const titleId = `ex-${ex.slot}`;
+  // Story 19 (OBS-87398C): a done set clearly above the order (10%+) gets one question, never a block.
+  const heavier = ex.actual.some((a) => {
+    const p = ex.prescription.find((x) => x.order === a.order);
+    return a.done && a.kg !== null && p?.kind === 'accessory' && p.kg !== null && p.kg > 0 && !p.assist && a.kg > p.kg * 1.1;
+  });
 
   const setActual = (order: number, next: ActualSet, restAfter?: number) => {
     const was = ex.actual.find((a) => a.order === order);
@@ -155,6 +161,28 @@ export function ExerciseCard({ ex, day, block, unit, bar, onChange, onRest, onSw
         )}
         {strength}
       </div>
+
+      {slot && !ex.skipped && (ex.otherMachine || ex.heavyOk || heavier) && (
+        <div className="ex-corrected" role="note" data-testid="heavier-load">
+          {ex.otherMachine ? (
+            <p className="small">{t19('machine.on')}</p>
+          ) : ex.heavyOk ? (
+            <p className="small">{t19('heavy.counted')}</p>
+          ) : (
+            <>
+              <p className="small">{t19('heavy.ask')}</p>
+              <div className="row-wrap">
+                <button type="button" className="btn btn-sm btn-secondary" onClick={() => onChange({ ...ex, otherMachine: true, heavyOk: undefined })}>
+                  {t19('heavy.machine')}
+                </button>
+                <button type="button" className="btn btn-sm btn-secondary" onClick={() => onChange({ ...ex, heavyOk: true, otherMachine: undefined })}>
+                  {t19('heavy.count')}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
 
       {ex.skipped ? (
         <p className="small muted">{t('session.skipped')}</p>
@@ -254,6 +282,11 @@ export function ExerciseCard({ ex, day, block, unit, bar, onChange, onRest, onSw
         {menu && !ex.skipped && (
           <button type="button" className="btn btn-sm btn-secondary" aria-expanded={swapOpen} onClick={() => setSwapOpen((v) => !v)}>
             {t('session.swap')}
+          </button>
+        )}
+        {slot && !ex.skipped && (
+          <button type="button" className="btn btn-sm btn-ghost" aria-pressed={!!ex.otherMachine} onClick={() => onChange({ ...ex, otherMachine: ex.otherMachine ? undefined : true, heavyOk: undefined })}>
+            {t19('machine.btn')}
           </button>
         )}
         <button type="button" className="btn btn-sm btn-ghost" onClick={() => onChange({ ...ex, skipped: !ex.skipped })}>

@@ -85,12 +85,15 @@ export function liftOf(exerciseId: string): LiftId | null {
 }
 
 /** The most recent logged sets for an exercise in earlier finished sessions (drives double progression). */
+/** Story 19 (OBS-87398C): a log counts toward progression unless it was done on a different machine. */
+export const countsForProgress = (ex: Pick<SessionExercise, 'otherMachine'>): boolean => !ex.otherMachine;
+
 export function lastSetsFor(sessions: readonly WorkoutSession[], id: ExerciseId): LoggedAccessorySet[] | null {
   const done = sessions
     .filter((s) => s.status === 'done')
     .sort((a, b) => (b.finishedAt ?? b.startedAt) - (a.finishedAt ?? a.startedAt));
   for (const s of done) {
-    const ex = s.exercises.find((e) => e.exerciseId === id);
+    const ex = s.exercises.find((e) => e.exerciseId === id && countsForProgress(e));
     if (ex && ex.actual.some((a) => a.done)) return ex.actual.map((a) => ({ kg: a.kg, reps: a.reps, done: a.done }));
   }
   return null;
@@ -102,7 +105,7 @@ export function lastSessionIdFor(sessions: readonly WorkoutSession[], id: string
     .filter((s) => s.status === 'done')
     .sort((a, b) => (b.finishedAt ?? b.startedAt) - (a.finishedAt ?? a.startedAt));
   for (const s of done) {
-    const ex = s.exercises.find((e) => e.exerciseId === id);
+    const ex = s.exercises.find((e) => e.exerciseId === id && countsForProgress(e));
     if (ex && ex.actual.some((a) => a.done)) return s.id;
   }
   return null;

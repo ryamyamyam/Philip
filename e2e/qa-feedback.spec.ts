@@ -220,7 +220,7 @@ test('batch select → template prompt → edit protection → copy and .txt exp
   await expect(editor).toHaveValue(/MY NOTE$/);
   // Copy/export no longer archive anything on their own.
 
-  await panel.getByRole('button', { name: 'Copy' }).click();
+  await panel.getByRole('button', { name: 'Copy text only' }).click();
   if (browserName === 'chromium') {
     // Clipboard read/write is only grantable in Chromium; WebKit shows the manual-copy fallback instead.
     await expect(panel.getByText('Copied. Paste it into Claude Code.')).toBeVisible();

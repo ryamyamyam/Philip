@@ -136,12 +136,14 @@ export async function saveTextFile(name: string, text: string, mime: string): Pr
 }
 
 /**
- * OBS-41CEBE: hands screenshots to the share sheet (iPhone: Save Images, or straight into the Claude
- * app) so they can be attached next to the prompt; falls back to downloading each file. Call it
- * directly from the tap, with the files already loaded: iOS only allows sharing during the gesture.
+ * Story 19: hands the prompt file and its screenshots to one share sheet (iPhone: straight into the
+ * Claude app, or Save to Files). Call it directly from the tap with every File already built: iOS
+ * only allows sharing during the gesture, so nothing may be awaited before it.
+ * 'blocked' = the share sheet refused (e.g. NotAllowedError) and the files were downloaded instead.
  */
-export async function shareFiles(files: File[], title: string): Promise<'shared' | 'downloaded' | 'cancelled'> {
+export async function shareFiles(files: File[], title: string): Promise<'shared' | 'downloaded' | 'blocked' | 'cancelled'> {
   if (!files.length) return 'cancelled';
+  let blocked = false;
   if (typeof navigator.canShare === 'function') {
     try {
       if (navigator.canShare({ files })) {
@@ -150,6 +152,7 @@ export async function shareFiles(files: File[], title: string): Promise<'shared'
       }
     } catch (e) {
       if (e instanceof DOMException && e.name === 'AbortError') return 'cancelled';
+      blocked = true;
     }
   }
   for (const file of files) {
@@ -162,15 +165,10 @@ export async function shareFiles(files: File[], title: string): Promise<'shared'
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   }
-  return 'downloaded';
+  return blocked ? 'blocked' : 'downloaded';
 }
 
-/** File name for a shared screenshot: the original name, else "<ref>-<n>.<ext>". Matches the prompt's list. */
-export function screenshotFileName(ref: string, index: number, fileName: string | null, mimeType: string): string {
-  if (fileName && fileName.trim()) return fileName.trim();
-  const ext = mimeType.split('/')[1]?.replace('jpeg', 'jpg') || 'png';
-  return `${ref}-${index + 1}.${ext}`;
-}
+export { screenshotFileName } from './prompt/files';
 
 export function promptFileName(appId: string, ext: 'txt' | 'md', now = new Date()): string {
   const p = (n: number) => String(n).padStart(2, '0');

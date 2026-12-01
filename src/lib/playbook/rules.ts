@@ -207,6 +207,25 @@ export const PB_TODAY_LINE = { weightKg: 0.5, bfPts: 1.5, bfStaleDays: 28, minWe
 /** PB-4.4: the Big 4 run a 4-week %TM wave; week 4 deloads. */
 export const PB_WAVE = { weeks: 4, deloadWeek: 4, tmShare: 0.9 } as const;
 
+/**
+ * PB-9.1 (Story 19, D-042): coming back from time away. Codifies PB §9 ("1–2 weeks missed: week back at
+ * 85–90 % of loads and ~70 % of volume; 3+ weeks: 2-week re-entry at 75–80 % loads") with the owner's
+ * Story 19 choices: up to a week off is the deload itself (no change), over four weeks also resets the
+ * training max to 90 %. Light activity or training elsewhere counts one tier softer. `practice`
+ */
+export const PB_BREAK = {
+  /** Ask "Were you away?" once the gap since the last workout is at least this many days. */
+  askAfterDays: 5,
+  /** Tiers by days away (From–To inclusive), first match wins. */
+  tiers: [
+    { id: 'deload', maxDays: 7, loadPct: 1, volume: 1, weeks: 0, tmPct: null },
+    { id: 'week90', maxDays: 14, loadPct: 0.9, volume: 0.7, weeks: 1, tmPct: null },
+    { id: 'week85', maxDays: 20, loadPct: 0.85, volume: 0.7, weeks: 1, tmPct: null },
+    { id: 'reentry2', maxDays: 28, loadPct: 0.775, volume: 0.7, weeks: 2, tmPct: null },
+    { id: 'reset', maxDays: Infinity, loadPct: 0.85, volume: 0.7, weeks: 2, tmPct: 0.9 },
+  ],
+} as const;
+
 /** PB-8: loads, e1RM and plausibility. */
 export const PB_LOADS = {
   /** PB-8.1: sets count for e1RM only when reps + RIR is at most this. */

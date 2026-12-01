@@ -3,6 +3,8 @@
  * Story 5) restore unchanged; `schemaVersion` stays 1. Validation is structural and strict on the
  * fields the app relies on; anything wrong throws `TrainingBackupError` (wrapped as `invalid`).
  */
+import { PB_BREAK } from '../playbook/rules';
+import type { CycleBreak } from './breaks';
 import { CUSTOM_KINDS, cleanCustomName, type CustomExercise } from './custom';
 import type { PhilipDB } from '../../db/db';
 import type {
@@ -390,6 +392,41 @@ function cycle(x: unknown, i: number): CycleRecord {
     ...(o.endedEarly != null
       ? { endedEarly: { at: num(obj(o.endedEarly, `${p}.endedEarly`), 'at', p), reason: oneOf(obj(o.endedEarly, `${p}.endedEarly`), 'reason', ['goal-reached', 'restart'], p) } }
       : {}),
+    ...(o.breaks != null ? { breaks: list(o.breaks, `${p}.breaks`).map((v, i) => cycleBreak(v, `${p}.breaks[${i}]`)) } : {}),
+    ...(o.breakAskDismissed != null ? { breakAskDismissed: isValidYmd(o.breakAskDismissed) ? o.breakAskDismissed : fail(p, 'breakAskDismissed') } : {}),
+  };
+}
+
+/** Story 19 (PB-9.1): one break on a cycle (optional field; schemaVersion stays 1). */
+function cycleBreak(x: unknown, path: string): CycleBreak {
+  const o = obj(x, path);
+  const ymd = (k: string) => (isValidYmd(o[k]) ? (o[k] as string) : fail(path, k));
+  const start = ymd('start');
+  const end = ymd('end');
+  if (end < start) fail(path, 'end before start');
+  const tier = oneOf(o, 'tier', PB_BREAK.tiers.map((t) => t.id), path);
+  let reentry: CycleBreak['reentry'] = null;
+  if (o.reentry != null) {
+    const r = obj(o.reentry, `${path}.reentry`);
+    reentry = { sessions: num(r, 'sessions', path, 0, 20), loadPct: num(r, 'loadPct', path, 0.5, 1), volume: num(r, 'volume', path, 0.3, 1) };
+  }
+  const u = obj(o.undo ?? {}, `${path}.undo`);
+  return {
+    start,
+    end,
+    activity: oneOf(o, 'activity', ['none', 'light', 'trained'], path),
+    choice: oneOf(o, 'choice', ['shift', 'keep'], path),
+    tier,
+    reentry,
+    createdAt: num(o, 'createdAt', path),
+    undo: {
+      deadline: isValidYmd(u.deadline) ? u.deadline : null,
+      skippedIds: list(u.skippedIds ?? [], `${path}.undo.skippedIds`).filter((v): v is string => typeof v === 'string'),
+      tmBefore: list(u.tmBefore ?? [], `${path}.undo.tmBefore`).map((v, i) => {
+        const t = obj(v, `${path}.undo.tmBefore[${i}]`);
+        return { lift: oneOf(t, 'lift', LIFTS, path), tmKg: num(t, 'tmKg', path, 0, 1000) };
+      }),
+    },
   };
 }
 

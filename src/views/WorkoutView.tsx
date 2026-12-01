@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { CornerButton } from '../components/CornerButton';
 import { DialogBar } from '../components/DialogBar';
 import { GymCharacter } from '../components/GymCharacter';
@@ -23,6 +23,12 @@ import { SetupView } from './workout/SetupView';
 import { StartCycleView } from './workout/StartCycleView';
 import { WorkoutCalendar } from './workout/WorkoutCalendar';
 import { PlanView } from './workout/PlanView';
+import { gapToAsk } from '../lib/training/breaks';
+import { toYmd } from '../lib/date';
+
+// Story 19: the Time away panel and its prompt load only when a gap needs them.
+const AwayPrompt = lazy(() => import('./workout/TimeAway').then((m) => ({ default: m.AwayPrompt })));
+const TimeAwayPanel = lazy(() => import('./workout/TimeAway').then((m) => ({ default: m.TimeAwayPanel })));
 
 /**
  * Workout section (Story 5). Setup → cycle briefing → today's session; `plan` is the cycle plan.
@@ -36,6 +42,7 @@ export default function WorkoutView({ plan = false }: { plan?: boolean }) {
   const [justFinished, setJustFinished] = useState(false);
   // Story 10 (OBS-7BAD75): a reopened log opens once the live query shows it as the open workout.
   const [editRequested, setEditRequested] = useState(false);
+  const [awayOpen, setAwayOpen] = useState(false);
   const program = useTrainingProgram();
   const sessions = useWorkoutSessions();
   const cycles = useCycles();
@@ -65,7 +72,28 @@ export default function WorkoutView({ plan = false }: { plan?: boolean }) {
     else if (state.kind === 'briefing' || state.kind === 'cycleDone' || !cycle || (briefingOpen && state.kind === 'doneToday' && state.cycleDone)) {
       body = <StartCycleView profile={profile} weights={weights} cycles={cycles} sessions={sessions} tmHistory={tmHistory} {...(program.trainingDays ? { trainingDays: program.trainingDays.length, days: program.trainingDays } : {})} carbOn={program.carbDays !== false} />;
     } else if (!inSession && !(editRequested && state.kind === 'resume')) {
+      // Story 19 (PB-9.1): after a long gap with missed workouts, Philip asks once whether he was away.
+      const gap =
+        state.kind === 'next'
+          ? gapToAsk({
+              today: todayYmd(),
+              sessions,
+              cycleStart: toYmd(new Date(cycle.startedAt)),
+              trainingDays: program.trainingDays,
+              weekDays: program.weekDays ?? null,
+              breaks: cycle.breaks,
+              dismissedFrom: cycle.breakAskDismissed ?? null,
+            })
+          : null;
       body = (
+        <>
+        <Suspense fallback={null}>
+          {awayOpen && gap ? (
+            <TimeAwayPanel cycle={cycle} initial={gap} onClose={() => setAwayOpen(false)} />
+          ) : gap ? (
+            <AwayPrompt gap={gap} onYes={() => setAwayOpen(true)} />
+          ) : null}
+        </Suspense>
         <WorkoutCalendar
           sessions={sessions}
           state={state}
@@ -83,6 +111,7 @@ export default function WorkoutView({ plan = false }: { plan?: boolean }) {
             else setInSession(true);
           }}
         />
+        </>
       );
     } else {
       body = (

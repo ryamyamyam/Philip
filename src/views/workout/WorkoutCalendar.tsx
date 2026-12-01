@@ -4,6 +4,8 @@ import { CornerButton } from '../../components/CornerButton';
 import { DialogBar } from '../../components/DialogBar';
 import { GymCharacter } from '../../components/GymCharacter';
 import { PixelStamp } from '../../components/PixelStamp';
+import { inBreak } from '../../lib/training/breaks';
+import { t19 } from '../../i18n/s19';
 import { combinedStrengthDate } from '../../lib/strength/e1rm';
 import { Icon } from '../../components/Icon';
 import { useToast } from '../../components/Toast';
@@ -89,7 +91,7 @@ export function WorkoutCalendar({ sessions, state, program, cycle, tmHistory, pr
     return m;
   }, [sessions]);
   const planned = useMemo(
-    () => planDates({ today, trainingDays: program.trainingDays, sessions, cycle: cycle ? program.currentCycle : null, weekDays: program.weekDays ?? null, order: program }),
+    () => planDates({ today, trainingDays: program.trainingDays, sessions, cycle: cycle ? program.currentCycle : null, weekDays: program.weekDays ?? null, order: program, breaks: cycle?.breaks ?? [] }),
     [today, program, sessions, cycle],
   );
   const plannedByDate = useMemo(() => new Map(planned.map((p) => [p.date, p])), [planned]);
@@ -118,6 +120,7 @@ export function WorkoutCalendar({ sessions, state, program, cycle, tmHistory, pr
     if (m) parts.push(t(m === 'done' ? 'cal.aria.done' : STATUS_KEY[m]));
     if (reached.has(date)) parts.push(t('cal.aria.reached'));
     if (date === strengthDate) parts.push(tp('cal.strengthDate'));
+    if (inBreak(date, cycle?.breaks)) parts.push(t19('away.calAria'));
     const p = plannedByDate.get(date);
     if (p && m !== 'done') {
       parts.push(t('cal.aria.planned', { day: p.day, lift: liftName(p.lift) }));
@@ -146,6 +149,7 @@ export function WorkoutCalendar({ sessions, state, program, cycle, tmHistory, pr
             if (!date) return <span key={`b${i}`} className="cal-blank" />;
             const m = mark(date);
             const p = m === 'done' ? undefined : plannedByDate.get(date);
+            const away = !m && !p && inBreak(date, cycle?.breaks);
             return (
               <button
                 key={date}
@@ -169,6 +173,10 @@ export function WorkoutCalendar({ sessions, state, program, cycle, tmHistory, pr
                 ) : p ? (
                   <span className="cal-tag" aria-hidden="true">
                     {t(TAG_KEY[p.lift])}
+                  </span>
+                ) : away ? (
+                  <span className="cal-tag cal-break" aria-hidden="true">
+                    {t19('away.calTag')}
                   </span>
                 ) : m ? (
                   <span className="cal-dot" aria-hidden="true">

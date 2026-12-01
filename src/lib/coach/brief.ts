@@ -140,6 +140,12 @@ function programSection(i: BriefInput): string[] {
     lines.push(`Cycle 1 training maxes (kg): ${LIFTS.map((l) => `${l} ${first[l] ?? '?'}`).join(', ')}.`);
   }
   if (cycle?.goal) lines.push(`This cycle's goal: ${r1(cycle.goal.startWeightKg)} → ${r1(cycle.goal.endWeightKg)} kg${cycle.goal.bfLinePct !== null ? `, body fat line ${cycle.goal.bfLinePct}%` : ''}.`);
+  // Story 19 (PB-9.1): time away, so Philip can say why loads are lighter on purpose.
+  for (const b of cycle?.breaks ?? []) {
+    lines.push(
+      `Time away: ${b.start} to ${b.end} (${b.activity === 'none' ? 'no training' : b.activity === 'light' ? 'light activity' : 'trained elsewhere'}), schedule ${b.choice === 'shift' ? 'shifted' : 'kept'}${b.reentry ? `; first ${b.reentry.sessions} workouts back at ${Math.round(b.reentry.loadPct * 100)}% loads, ~${Math.round(b.reentry.volume * 100)}% of the sets, on purpose (PB-9.1)` : '; loads unchanged'}.`,
+    );
+  }
   return lines;
 }
 

@@ -51,7 +51,10 @@ describe('AC 1: the changed values live only in rules.ts', () => {
   it('AC 6: no flat-percent load adjustments remain anywhere', () => {
     const FLAT: RegExp[] = [/loadFactor:\s*(0\.\d+|1\.\d*[1-9])/, /nextKgPct/, /loadPct\b/, /LOAD_PCT_PER_MISSED_REP/, /MAX_LOAD_DROP_PCT/, /dropForShort/, /loadDropPct/, /kg\s*\*\s*\(1\s*[-+]\s*0\.\d+\)/];
     const offenders: string[] = [];
-    for (const [f, text] of files()) for (const re of FLAT) if (re.test(text)) offenders.push(`${f}: ${re}`);
+    // Story 19 (D-042): PB-9.1's re-entry after time away is a playbook rule stated in % of loads (PB §9),
+    // not a correction of an implausible number, so `loadPct` is allowed only on that path.
+    const PB91 = /breaks\.ts$|breakRepo\.ts$|rules\.ts$|brief\.ts$|trainingBackup\.ts$|SessionView\.tsx$/;
+    for (const [f, text] of files()) for (const re of FLAT) if (re.test(text) && !(re.source === 'loadPct\\b' && PB91.test(f))) offenders.push(`${f}: ${re}`);
     expect(offenders).toEqual([]);
   });
 });

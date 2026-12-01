@@ -183,3 +183,11 @@ If the lifter logs less than the plan, the day's final report states the effect 
 | PB-2.2 | Now in code (`PB_TDEE`): mostly sitting 1.45 / 1.55, on the feet or 10,000+ steps 1.65 / 1.75 for 3–4 / 5–6 lifting days. Under 3 lifting days the general 1.2–1.9 table applies (no playbook row). | practice |
 | PB-4.8 | **Bodyweight moves** (pull-up, chin-up): progress by reps to the top of the range on every set, then one more set (max 4), then — only with the lifter's yes — +2.5 kg added. A logged weight within 15 % of body weight is read as body weight. e1RM uses body weight + added load. Far under the range → the assisted version. | practice |
 | PB-6.4 | **Today's line**: expected today = straight line from the goal's start to its target (weight, body fat), the cycle plan's weekly steps for the Big 4. Actual weight = 7-day average. On track within ±0.5 kg / ±1.5 BF points / Story 16's 3 % for lifts. A BF reading older than 28 days asks for a new one. Charts: plan and actual on the same axes, band shown, no dual axes, small multiples for the lifts. | practice |
+
+---
+
+## Story 19 additions (2026-11-30, D-042)
+
+| ID | Rule | Label |
+|---|---|---|
+| PB-9.1 | **Time away** (codifies §9 with the owner's Story 19 choices; `PB_BREAK` in `rules.ts`). Days away = From to To, inclusive. Up to 7 days: the break is the deload; pick up where you stopped, same loads. 8–14 days: the first training week back at 90 % of loads and ~70 % of the work sets. 15–20 days: one week at 85 %, ~70 % of sets. 21–28 days: two weeks at ~78 % (75–80 %), ~70 % of sets. Over 28 days: training maxes reset to 90 % (appended to tmHistory), then two weeks at 85 % of the new loads, ~70 % of sets. Light activity or training elsewhere counts one tier softer. Warm-ups stay; the key (+ or top) set stays. Schedule: "Shift everything" (Philip's pick: the remaining sessions and the goal date move by the days away) or "Keep my dates" (the sessions that fell in the break are closed as skipped). Asked when the gap since the last workout is 5+ days with a missed training day; no off-track nudges on break days. | practice |

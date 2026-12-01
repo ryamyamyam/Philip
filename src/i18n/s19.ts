@@ -35,6 +35,11 @@ export const s19Strings = {
   'heavy.machine': 'Different machine',
   'heavy.count': 'It is real, count it',
   'heavy.counted': 'Counted. Your next orders build on it.',
+
+  // Time away (PB-9.1): the panel's copy is in s19away.ts (lazy)
+  'away.reentryLine': 'Back from time away. Today is lighter on purpose: {pct}% loads, fewer sets. Ease in.',
+  'away.calTag': 'BREAK',
+  'away.calAria': 'Time away',
 } as const;
 
 export type S19Key = keyof typeof s19Strings;

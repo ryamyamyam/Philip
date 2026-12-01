@@ -1,5 +1,6 @@
 /** Persistent data types. All nutrition values are metric (grams, kcal); training loads in kg. */
 import type { CustomExercise } from '../lib/training/custom';
+import type { CycleBreak } from '../lib/training/breaks';
 import type { Prescribed, SessionSlot } from '../lib/training/session';
 import type { Block, Day, LiftId, Phase, TmReason, Week } from '../lib/training/program';
 import type { CheckinFlag } from '../lib/training/checkin';
@@ -256,6 +257,10 @@ export interface CycleRecord {
   reachedAt?: YMD;
   /** Story 11: the cycle closed before its 16 sessions because the goal was reached (or a restart). */
   endedEarly?: { at: number; reason: 'goal-reached' | 'restart' };
+  /** Story 19 (PB-9.1): time away logged or planned in this cycle, oldest first. */
+  breaks?: CycleBreak[];
+  /** Story 19: "No" was answered to "Were you away?" for the gap starting this day. */
+  breakAskDismissed?: YMD;
 }
 
 /** What the owner actually did on one set. Never derived from the order unless he taps "As ordered". */

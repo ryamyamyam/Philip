@@ -32,7 +32,7 @@ Several later stages changed earlier UI (calorie ring, macro bars, History tab, 
 | WebKit e2e (`--project=webkit-iphone`) | ✅ 51 passed, 3 skipped (2026-11-03) | T-002; skipped items go to the iPhone check |
 | Real-iPhone checklist | ⬜ Planned | T-003 |
 | Live Gemini key (photo, text, suggestions) | ⬜ Planned | T-004 |
-| Story 20 (0.20.1, D-043): Strength green, gap confession, PB-9.2, Focus (PB-4.9) | 🟡 Built, Chromium e2e green | Owner merge; WebKit on the Mac; precache 1355 KB needs owner approval |
+| Story 20 (0.20.1, D-043): Strength green, gap confession, PB-9.2, Focus (PB-4.9) | 🟡 Built, Chromium e2e green | Owner merge; WebKit on the Mac; precache 1355 KB approved 2026-12-01 |
 
 ## Stage 8 — QA & polish (🟡 In progress)
 

@@ -999,6 +999,10 @@
 .tl {
   gap: 0;
 }
+/* 0.21.2: breathing room between the Goal / 4 wk switch (and its tap area) and the card below. */
+.tl-foot {
+  margin-bottom: var(--space-2);
+}
 .tl-card.pm-cart {
   padding-top: var(--space-1);
 }

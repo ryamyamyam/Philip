@@ -27,7 +27,7 @@ async function setUpAndOpenDay1(page: Page) {
   await seedWeights(page, [73, 73.2, 72.8]);
   await page.reload();
   await main(page).getByRole('button', { name: 'Start cycle 1' }).click();
-  await main(page).getByRole('button', { name: /Today’s workout: Day 1/ }).click();
+  await main(page).getByRole('button', { name: /(?:Today’s workout|Train today anyway): Day 1/ }).click();
 }
 
 /** The nth exercise card's title (waits for it). */
@@ -70,11 +70,11 @@ test('OBS-F52773: move A2 above A1; the order is remembered for the day and can 
 
   // Survives a reload (autosave), then discard and start again: the day opens in the new order.
   await page.reload();
-  await main(page).getByRole('button', { name: /Resume|Today’s workout/ }).first().click();
+  await main(page).getByRole('button', { name: /Resume|Today’s workout|Train today anyway/ }).first().click();
   await expect(card(page, 1)).toContainText('Lying leg curl');
   await main(page).getByRole('button', { name: 'Discard workout' }).click();
   await page.getByRole('alertdialog', { name: 'Discard this workout?' }).getByRole('button', { name: 'Discard' }).click();
-  await main(page).getByRole('button', { name: /Today’s workout: Day 1/ }).click();
+  await main(page).getByRole('button', { name: /(?:Today’s workout|Train today anyway): Day 1/ }).click();
   const preview = main(page).locator('.start-list');
   await expect(preview.locator('li').nth(1)).toContainText('Lying leg curl');
   await main(page).getByRole('button', { name: 'Start workout' }).click();

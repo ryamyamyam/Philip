@@ -17,7 +17,7 @@ async function startDay1(page: Page) {
   await seedWeights(page, [73, 73.2, 72.8]);
   await page.reload();
   await main(page).getByRole('button', { name: 'Start cycle 1' }).click();
-  await main(page).getByRole('button', { name: /Today’s workout: Day 1/ }).click();
+  await main(page).getByRole('button', { name: /(?:Today’s workout|Train today anyway): Day 1/ }).click();
   await main(page).getByRole('button', { name: 'Start workout' }).click();
 }
 

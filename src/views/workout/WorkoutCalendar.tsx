@@ -348,14 +348,23 @@ function DayBox({
       </>
     );
   } else if (isToday && state.kind === 'next') {
-    const onPlan = isTrainingDate(today, program.trainingDays, program.weekDays);
+    // Story 21 (0.21.2): planned for today or not (one-week moves and time away included).
+    const onPlan = state.date ? state.date === today : isTrainingDate(today, program.trainingDays, program.weekDays);
     const preview = previewFor(program, cycle, tmHistory, state.week, state.day, unit);
     philip = (
       <Philip pose="point-down-smirk">
-        {onPlan ? t('cal.line.today', { day: state.day, lift: liftName(DAY_LIFT[state.day]) }) : t('cal.line.offDay')}
+        {onPlan
+          ? t('cal.line.today', { day: state.day, lift: liftName(DAY_LIFT[state.day]) })
+          : state.date
+            ? t('cal.line.restDay', { day: state.day, lift: liftName(DAY_LIFT[state.day]), date: fmtDate(state.date, 'weekday') })
+            : t('cal.line.offDay')}
       </Philip>
     );
-    body = (
+    body = !onPlan ? (
+      <button type="button" className="btn btn-secondary btn-block" onClick={onOpenToday}>
+        {t('cal.trainAnyway', { day: state.day, lift: liftName(DAY_LIFT[state.day]) })}
+      </button>
+    ) : (
       <>
         <p className="small num">
           {t('home.workout.blockLine', { block: blockOf(cycle), week: state.week })}

@@ -52,7 +52,7 @@ async function startCycleOne(page: Page) {
   await seedWeights(page, [73, 73.2, 72.8]);
   await page.reload();
   await main(page).getByRole('button', { name: 'Start cycle 1' }).click();
-  await expect(main(page).getByRole('button', { name: /Today’s workout: Day 1/ })).toBeVisible();
+  await expect(main(page).getByRole('button', { name: /(?:Today’s workout|Train today anyway): Day 1/ })).toBeVisible();
 }
 
 /** 18 Nov: yesterday 74.2 kg; logging 165 lb (74.8 kg) today puts the 7-day average over 74 kg. */
@@ -100,7 +100,8 @@ test('goal reached pops up; "Same again" is preselected; Philip plans; Apply sta
   await expect(toast).toBeVisible();
 
   await tab(page, 'Home').click();
-  await expect(main(page).getByRole('button', { name: /^Workout/ })).toContainText('Block B');
+  // 0.21.2: today isn't a planned day, so the card says Rest day and names cycle 2's first workout.
+  await expect(main(page).getByRole('button', { name: /^Workout/ })).toContainText(/Block B|Next: Day 1, Back squat/);
   await expect(main(page)).toContainText('Goal');
 
   // Progress › Goals shows the reached goal; Undo there puts cycle 1 back.
@@ -111,7 +112,13 @@ test('goal reached pops up; "Same again" is preselected; Philip plans; Apply sta
   await goals.getByRole('button', { name: 'Undo last plan' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Plan undone.' })).toBeVisible();
   await tab(page, 'Home').click();
-  await expect(main(page).getByRole('button', { name: /^Workout/ })).toContainText('Block A');
+  // 0.21.2: the card may read Rest day (no block shown), so check the program itself: back on cycle 1.
+  await expect.poll(() => page.evaluate(async () => {
+    const db: IDBDatabase = await new Promise((res, rej) => { const r = indexedDB.open('philip'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+    const v: { currentCycle: number } = await new Promise((res) => { const q = db.transaction('trainingProgram').objectStore('trainingProgram').get('me'); q.onsuccess = () => res(q.result); });
+    db.close();
+    return v.currentCycle;
+  })).toBe(1);
 });
 
 test('no key: ask Philip in Claude by pasting his reply; "Later" leaves a reminder on Home', async ({ page, context, browserName }) => {

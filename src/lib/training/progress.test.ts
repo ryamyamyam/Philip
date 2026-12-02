@@ -70,7 +70,7 @@ describe('workoutCardState', () => {
     const { workoutCardState } = await import('./progress');
     expect(workoutCardState(null, [], T).kind).toBe('setup');
     expect(workoutCardState({ currentCycle: 0 }, [], T)).toEqual({ kind: 'briefing', cycle: 1 });
-    expect(workoutCardState({ currentCycle: 1 }, [], T)).toEqual({ kind: 'next', cycle: 1, week: 1, day: 1 });
+    expect(workoutCardState({ currentCycle: 1 }, [], T)).toMatchObject({ kind: 'next', cycle: 1, week: 1, day: 1 });
     const open = done('x', '2026-11-06', null, 'in_progress');
     expect(workoutCardState({ currentCycle: 1 }, [open], T).kind).toBe('resume');
     const all = ([1, 2, 3, 4] as const).flatMap((week) =>
@@ -92,7 +92,7 @@ describe('workoutCardState: one workout a day (Story 6 §2)', () => {
     expect(st.nextDate).toBe('2026-11-09');
     expect(st.cycleDone).toBe(false);
     // Tomorrow the next day is offered.
-    expect(workoutCardState({ currentCycle: 1 }, [d1], '2026-11-07')).toEqual({ kind: 'next', cycle: 1, week: 1, day: 2 });
+    expect(workoutCardState({ currentCycle: 1 }, [d1], '2026-11-07')).toMatchObject({ kind: 'next', cycle: 1, week: 1, day: 2 });
   });
 
   it('a skipped session today does not block; an in-progress one still resumes', async () => {

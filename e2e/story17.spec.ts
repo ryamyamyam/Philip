@@ -134,7 +134,7 @@ test('AC 6: during the workout, “woodway / 14 / 2.5” → Philip reads it and
     await route.fulfill({ json: { candidates: [{ content: { parts: [{ text: JSON.stringify({ inclineScale: 'pct', scale: 'mph', maxLevel: null, minMph: null, maxMph: null, inclinePct: 14, mph: 2.5, confidence: 'high', note: '' }) }] }, finishReason: 'STOP' }] } });
   });
   await setUp(page, { geminiKey: 'test-key' });
-  await main(page).getByRole('button', { name: /Today’s workout: Day 1/ }).click();
+  await main(page).getByRole('button', { name: /(?:Today’s workout|Train today anyway): Day 1/ }).click();
   await main(page).getByRole('button', { name: 'Start workout' }).click();
   const cardio = main(page).getByRole('region', { name: 'Cardio: incline walk' });
   await cardio.scrollIntoViewIfNeeded();

@@ -39,7 +39,7 @@ async function startCycleOne(page: Page) {
   await seedWeights(page, [73, 73.2, 72.8]);
   await page.reload();
   await main(page).getByRole('button', { name: 'Start cycle 1' }).click();
-  await expect(main(page).getByRole('button', { name: /Today’s workout: Day 1/ })).toBeVisible();
+  await expect(main(page).getByRole('button', { name: /(?:Today’s workout|Train today anyway): Day 1/ })).toBeVisible();
 }
 
 const openAsk = async (page: Page) => {
@@ -77,7 +77,7 @@ test('the button: hidden before the first cycle; on Plan, Goals and Ask Philip d
 
   // Open workout → disabled with the plain line.
   await main(page).getByRole('button', { name: /^Workout/ }).click();
-  await main(page).getByRole('button', { name: /Today’s workout/ }).click();
+  await main(page).getByRole('button', { name: /(?:Today’s workout|Train today anyway)/ }).click();
   await expect(main(page)).toContainText('Give me 60 minutes');
   await expect(main(page)).toContainText('(outside the 60)');
   await main(page).getByRole('button', { name: 'Start workout' }).click();
@@ -119,7 +119,7 @@ test('your time: days a week and minutes re-plan on Confirm; the version line', 
 
   await tab(page, 'Home').click();
   await main(page).getByRole('button', { name: /^Workout/ }).click();
-  await main(page).getByRole('button', { name: /Today’s workout/ }).click();
+  await main(page).getByRole('button', { name: /(?:Today’s workout|Train today anyway)/ }).click();
   await expect(main(page)).toContainText('Give me 45 minutes');
 });
 

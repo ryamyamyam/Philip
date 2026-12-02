@@ -11,7 +11,7 @@ async function openWorkout(page: Page) {
 
 /** Workout opens on the calendar once a cycle runs; tap today's button to get into the session. */
 async function openToday(page: Page) {
-  await main(page).getByRole('button', { name: /Today’s workout|Next workout|Resume:/ }).click();
+  await main(page).getByRole('button', { name: /(?:Today’s workout|Train today anyway)|Next workout|Resume:/ }).click();
 }
 
 /** Setup with test numbers (squat 150, bench 100, OHP 50 kg 1RM; RDL left blank), then start cycle 1. */
@@ -285,7 +285,7 @@ test.describe('Check-in and calendar (T-017)', () => {
     // Story 6 §2: no second workout today.
     await expect(main(page)).toContainText('Done for today');
     await expect(main(page)).toContainText('Next: Day 2, Bench press');
-    await expect(main(page).getByRole('button', { name: /Today’s workout|Next workout/ })).toHaveCount(0);
+    await expect(main(page).getByRole('button', { name: /(?:Today’s workout|Train today anyway)|Next workout/ })).toHaveCount(0);
     await noHorizontalScroll(page);
   });
 });

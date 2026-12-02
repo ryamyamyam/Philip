@@ -59,7 +59,7 @@ async function startCycleOne(page: Page) {
   await seedStats(page);
   await page.reload();
   await main(page).getByRole('button', { name: 'Start cycle 1' }).click();
-  await expect(main(page).getByRole('button', { name: /Today’s workout: Day 1/ })).toBeVisible();
+  await expect(main(page).getByRole('button', { name: /(?:Today’s workout|Train today anyway): Day 1/ })).toBeVisible();
 }
 
 /** Body stats, so the calculator knows his maintenance (as on the owner's phone). */
@@ -124,7 +124,7 @@ test('no Philip connection: the app’s draft, tick, Looks good → final plan �
   await tab(page, 'Home').click();
   await main(page).getByRole('button', { name: /^Workout/ }).click();
   await expect(main(page)).toContainText('Block A · Week 1');
-  await expect(main(page).getByRole('button', { name: /Today’s workout: Day 1/ })).toBeVisible();
+  await expect(main(page).getByRole('button', { name: /(?:Today’s workout|Train today anyway): Day 1/ })).toBeVisible();
 });
 
 test('Philip plans; a note in Others sends it back; the revision moves the date; Yes applies days and food', async ({ page }) => {

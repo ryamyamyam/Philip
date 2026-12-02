@@ -20,7 +20,7 @@ async function setUpAndOpenDay1(page: Page) {
   await seedWeights(page, [73, 73.2, 72.8]);
   await page.reload();
   await main(page).getByRole('button', { name: 'Start cycle 1' }).click();
-  await main(page).getByRole('button', { name: /Today’s workout: Day 1/ }).click();
+  await main(page).getByRole('button', { name: /(?:Today’s workout|Train today anyway): Day 1/ }).click();
 }
 
 test.beforeEach(async ({ page }) => {
@@ -122,7 +122,7 @@ test('OBS-E19B38: a km/h treadmill shows the mph next to the setting', async ({ 
   await expect(page.getByRole('status').filter({ hasText: 'Treadmill saved' })).toBeVisible();
   await tab(page, 'Home').click();
   await main(page).getByRole('button', { name: /^Workout/ }).click();
-  await main(page).getByRole('button', { name: /Resume|Today’s workout/ }).first().click();
+  await main(page).getByRole('button', { name: /Resume|Today’s workout|Train today anyway/ }).first().click();
   const cardio = main(page).getByRole('region', { name: 'Cardio: incline walk' });
   await cardio.getByRole('textbox', { name: 'Speed (km/h)' }).fill('3.5');
   await expect(cardio).toContainText('= 2.2 mph');

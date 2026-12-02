@@ -33,7 +33,7 @@ Several later stages changed earlier UI (calorie ring, macro bars, History tab, 
 | Real-iPhone checklist | ⬜ Planned | T-003 |
 | Live Gemini key (photo, text, suggestions) | ⬜ Planned | T-004 |
 | Story 20 (0.20.1, D-043): Strength green, gap confession, PB-9.2, Focus (PB-4.9) | 🟡 Built, Chromium e2e green | Owner merge; WebKit on the Mac; precache 1355 KB approved 2026-12-01 |
-| Story 21 (0.21.1, D-044): Home fit, Strength chart (RIR e1RM, anchored line, PR label), Goals by goal, Est. 1RM view + n/a, custom export, time-driven Focus | 🟡 Merged (`36625e0`), push pending | WebKit on the Mac; precache 1370 KB approved 2026-12-01. Arch: ARCHITECTURE.md §Story 21 |
+| Story 21 (0.21.1, D-044): Home fit, Strength chart (RIR e1RM, anchored line, PR label), Goals by goal, Est. 1RM view + n/a, custom export, time-driven Focus | 🟡 Merged (`36625e0`), push pending | WebKit on the Mac; precache 1380 KB approved 2026-12-01 (CI build 1376 KB). Arch: ARCHITECTURE.md §Story 21 |
 
 ## Stage 8 — QA & polish (🟡 In progress)
 

@@ -439,3 +439,7 @@ Format: **Decision · Reason · Alternatives · Consequences · Date · Decided 
 - **Alternatives:** an "Exercises a day: 3–5" setting (owner: time and muscle limits should decide, not a count); anchoring the plan math itself (the goal date's ratio method in `combinedStrengthDate` already reads RIR and the plan; only the drawn line moves); an Excel export (CSV stays, D-041).
 - **Consequences:** no Dexie version change; optional data only (focus slots `C1`–`C6` with kind `added`, sessions with those slots; `trainingBackup.ts` accepts them, `schemaVersion` 1). Strength dots move up for past weeks.
 - **Date:** 2026-12-01 · **By:** Ryan (owner asks and answers) · **Status:** Implemented, 0.21.1 (Chromium e2e: see the bundle notes; WebKit and real iPhone pending)
+
+### D-044 addendum — 0.21.2 (owner, 2026-12-01)
+- **Rest days read as rest days:** `workoutCardState` 'next' carries the planned `date` (`planDates`, one-week moves and time away included). Not today → Home Workout card "Rest day / Next: Day N, Lift · Weekday"; Workout calendar today: Philip "Rest day. Next up: …" and a secondary "Train today anyway: Day N, Lift" (no top-set preview). Reason: after moving a workout a day later, the app still looked like a gym day.
+- **Space under the Goal / 4 wk switch** (`.tl-foot` margin `--space-2`); Home still fits 375/393/440 × 793 with the seeded real state.

@@ -60,8 +60,8 @@ async function seed(page: Page, stores: Record<string, unknown[]>) {
 const GOAL = { startWeightKg: 78.6, startBfPct: 15, endWeightKg: 80, weeklyRatePct: 0.3, bfLinePct: 16, source: 'philip', targetPlanId: null, deadline: '2026-12-17' };
 
 /** Two cycles under one goal; `extra` sessions in cycle 2. */
-async function setUp(page: Page, extra: WorkoutSession[] = []) {
-  await page.clock.setFixedTime(new Date('2026-12-01T10:00:00'));
+async function setUp(page: Page, extra: WorkoutSession[] = [], now = '2026-12-01T10:00:00') {
+  await page.clock.setFixedTime(new Date(now));
   await fresh(page, { at: 'home' });
   await setManualTargets(page, { calories: '2600', protein: '160', fat: '75', carbs: '300' });
   await seed(page, {
@@ -203,5 +203,21 @@ test.describe('393×793', () => {
     await expect(page.getByTestId('focus-table').locator('tr[data-muscle="chest"] .pm-pill')).toHaveText('covered by upper chest');
     await noHorizontalScroll(page);
     await page.screenshot({ path: 'e2e/screenshots/s21-focus.png', fullPage: true });
+  });
+
+  test('0.21.2: on a day with nothing planned, Home says Rest day and when the next one is; the calendar offers it only as an extra', async ({ page }) => {
+    // Training days Mon/Tue/Thu/Fri; Monday's workout done; Wednesday 2 Dec has nothing planned.
+    await setUp(page, [session('2026-11-30', 1, 1, 2), session('2026-12-01', 1, 2, 2)], '2026-12-02T10:00:00');
+    await tab(page, 'Home').click();
+    const card = main(page).getByRole('button', { name: /^Workout/ });
+    await expect(card).toContainText('Rest day');
+    await expect(card).toContainText(/Next: Day 3, Romanian deadlift · Thu/);
+    const overflow = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+    expect(overflow).toBeLessThanOrEqual(0);
+    await card.click();
+    await expect(main(page).getByText(/Rest day\. Next up: Day 3, Romanian deadlift, Thu/)).toBeVisible();
+    const anyway = main(page).getByRole('button', { name: 'Train today anyway: Day 3, Romanian deadlift' });
+    await expect(anyway).toBeVisible();
+    await expect(anyway).toHaveClass(/btn-secondary/);
   });
 });

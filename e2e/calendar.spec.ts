@@ -30,7 +30,7 @@ async function setUpAndStart(page: Page) {
 }
 
 async function finishDay1(page: Page) {
-  await main(page).getByRole('button', { name: /Today’s workout: Day 1/ }).click();
+  await main(page).getByRole('button', { name: /(?:Today’s workout|Train today anyway): Day 1/ }).click();
   await main(page).getByRole('button', { name: 'Start workout' }).click();
   const squat = main(page).getByRole('region', { name: 'Back squat', exact: true });
   await squat.getByRole('listitem').nth(3).getByRole('button', { name: 'Set 4: as ordered' }).click();
@@ -71,7 +71,7 @@ test.describe('Training calendar (Story 6, T-020)', () => {
     await expect(todayCell.locator('.pm-stamp-done')).toHaveCount(1);
     await expect(main(page)).toContainText('Done for today. Go eat, go sleep.');
     await expect(main(page)).toContainText('Next: Day 2, Bench press');
-    await expect(main(page).getByRole('button', { name: /Today’s workout|Next workout/ })).toHaveCount(0);
+    await expect(main(page).getByRole('button', { name: /(?:Today’s workout|Train today anyway)|Next workout/ })).toHaveCount(0);
     await expect(main(page).getByRole('button', { name: 'Delete log' })).toBeVisible();
     await noHorizontalScroll(page);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/t020-done-today.png`, fullPage: true });
@@ -93,7 +93,7 @@ test.describe('Training calendar (Story 6, T-020)', () => {
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/t020-delete-confirm.png` });
     await dialog.getByRole('button', { name: 'Delete log' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Log deleted.' })).toBeVisible();
-    await expect(main(page).getByRole('button', { name: /Today’s workout: Day 1, Back squat/ })).toBeVisible();
+    await expect(main(page).getByRole('button', { name: /(?:Today’s workout|Train today anyway): Day 1, Back squat/ })).toBeVisible();
     await expect(main(page).getByRole('grid').locator('.cal-day.is-today .pm-stamp-done')).toHaveCount(0);
   });
 
@@ -101,11 +101,11 @@ test.describe('Training calendar (Story 6, T-020)', () => {
     await atMonday(page);
     await fresh(page);
     await setUpAndStart(page);
-    await main(page).getByRole('button', { name: /Today’s workout: Day 1/ }).click();
+    await main(page).getByRole('button', { name: /(?:Today’s workout|Train today anyway): Day 1/ }).click();
     await main(page).getByRole('button', { name: 'Start workout' }).click();
     await main(page).getByRole('button', { name: 'Discard workout' }).click();
     await page.getByRole('alertdialog', { name: 'Discard this workout?' }).getByRole('button', { name: 'Discard' }).click();
-    await expect(main(page).getByRole('button', { name: /Today’s workout: Day 1, Back squat/ })).toBeVisible();
+    await expect(main(page).getByRole('button', { name: /(?:Today’s workout|Train today anyway): Day 1, Back squat/ })).toBeVisible();
   });
 
   test('Settings › Training days: exactly 4, warning, Philip’s pick; dates move live', async ({ page }) => {

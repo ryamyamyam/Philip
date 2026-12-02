@@ -101,7 +101,7 @@ test.describe('Efficiency budgets (Story 8)', () => {
     await seedWeights(page, [73, 73.2, 72.8]);
     await page.reload();
     await main(page).getByRole('button', { name: 'Start cycle 1' }).click();
-    await main(page).getByRole('button', { name: /Today’s workout|Next workout|Resume:/ }).click();
+    await main(page).getByRole('button', { name: /(?:Today’s workout|Train today anyway)|Next workout|Resume:/ }).click();
     await main(page).getByRole('button', { name: 'Start workout' }).click();
     const squat = main(page).getByRole('region', { name: 'Back squat', exact: true });
     await squat.getByRole('listitem').nth(3).getByRole('button', { name: 'Set 4: as ordered' }).click();

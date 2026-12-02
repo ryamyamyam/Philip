@@ -121,7 +121,8 @@ export type WorkoutCardState =
   | { kind: 'resume'; session: WorkoutSession }
   /** Story 6 §2: today's workout is done; nothing else starts today. */
   | { kind: 'doneToday'; session: WorkoutSession; next: SessionRef | null; nextDate: YMD | null; cycleDone: boolean }
-  | { kind: 'next'; cycle: number; week: Week; day: Day }
+  /** Story 21 (0.21.2): `date` = the day it is planned for (not today = a rest day; he may still train). */
+  | { kind: 'next'; cycle: number; week: Week; day: Day; date: YMD | null }
   | { kind: 'cycleDone'; cycle: number };
 
 /**
@@ -133,6 +134,8 @@ export function workoutCardState(
   program: ({ currentCycle: number; trainingDays?: readonly IsoWeekday[]; weekDays?: WeekDays } & DayOrderSource) | null,
   sessions: readonly WorkoutSession[],
   today: YMD,
+  /** Story 21 (0.21.2): the cycle's time away, so the next workout's planned date matches the calendar. */
+  breaks?: readonly { start: YMD; end: YMD }[],
 ): WorkoutCardState {
   if (!program) return { kind: 'setup' };
   if (program.currentCycle < 1) return { kind: 'briefing', cycle: 1 };
@@ -147,7 +150,8 @@ export function workoutCardState(
     return { kind: 'doneToday', session: doneToday, next, nextDate: planned[0]?.date ?? null, cycleDone: next === null };
   }
   if (!next) return { kind: 'cycleDone', cycle: program.currentCycle };
-  return { kind: 'next', cycle: program.currentCycle, week: next.week, day: next.day };
+  const planned = planDates({ today, trainingDays: program.trainingDays, sessions, cycle: program.currentCycle, weekDays: program.weekDays ?? null, order: program, breaks: breaks ?? [] });
+  return { kind: 'next', cycle: program.currentCycle, week: next.week, day: next.day, date: planned[0]?.date ?? null };
 }
 
 /* ---------------- Cycle results (TM progression at the next cycle) ---------------- */

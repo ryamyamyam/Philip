@@ -105,7 +105,7 @@ const SCREENS: Screen[] = [
   { name: 'Ask Philip', open: toRoute('#/ask'), scope: main },
   {
     name: 'Workout preview',
-    open: toRoute('#/workout', async (p) => main(p).getByRole('button', { name: /Today’s workout/ }).click()),
+    open: toRoute('#/workout', async (p) => main(p).getByRole('button', { name: /(?:Today’s workout|Train today anyway)/ }).click()),
     scope: main,
   },
   {
@@ -114,7 +114,7 @@ const SCREENS: Screen[] = [
       const resume = main(p).getByRole('button', { name: /Resume:/ });
       if (await resume.count()) await resume.click();
       else {
-        await main(p).getByRole('button', { name: /Today’s workout/ }).click();
+        await main(p).getByRole('button', { name: /(?:Today’s workout|Train today anyway)/ }).click();
         await main(p).getByRole('button', { name: 'Start workout' }).click();
       }
       await expect(main(p).getByRole('button', { name: 'Finish workout' })).toBeVisible();

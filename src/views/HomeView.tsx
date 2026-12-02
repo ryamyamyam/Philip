@@ -82,8 +82,8 @@ export function HomeView() {
   const consumed = useMemo(() => sumMacros(entries ?? []), [entries]);
   const rem = target ? remainingAll(foodPhase, consumed, target) : null;
 
-  const card: WorkoutCardState | null = program === undefined || !sessions ? null : workoutCardState(program, sessions, today);
   const cycle = cycles?.find((c) => c.index === program?.currentCycle) ?? null;
+  const card: WorkoutCardState | null = program === undefined || !sessions ? null : workoutCardState(program, sessions, today, cycle?.breaks);
 
   const goToMeals = () => {
     setDate(today);
@@ -267,6 +267,15 @@ function WorkoutCardBody({
       );
     case 'next': {
       const lift = DAY_LIFT[state.day];
+      // Story 21 (0.21.2): not planned today = a rest day; say so and when the next one is.
+      if (state.date && state.date !== todayYmd()) {
+        return (
+          <>
+            <span className="pm-cart-big">{t('home.workout.restDay')}</span>
+            <span className="pm-cart-sub num">{t('home.workout.nextOn', { day: state.day, lift: t(LIFT_KEY[lift]), date: fmtDate(state.date, 'weekday') })}</span>
+          </>
+        );
+      }
       const tms = tmsForCycle(tmHistory, state.cycle);
       const known = tms.squat !== null && tms.bench !== null && tms.rdl !== null && tms.ohp !== null;
       const plan = known

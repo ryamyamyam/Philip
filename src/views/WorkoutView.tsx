@@ -70,8 +70,8 @@ export default function WorkoutView({ plan = false }: { plan?: boolean }) {
         </DialogBar>
       ) : null;
   } else if (loaded) {
-    const state = workoutCardState(program, sessions, todayYmd());
     const cycle = cycles.find((c) => c.index === program?.currentCycle) ?? null;
+    const state = workoutCardState(program, sessions, todayYmd(), cycle?.breaks);
     const choiceMap = Object.fromEntries(choices.map((c) => [c.slotKey, c.exerciseId])) as Record<string, ExerciseId>;
     if (!program || state.kind === 'setup') body = <SetupView />;
     else if (state.kind === 'briefing' || state.kind === 'cycleDone' || !cycle || (briefingOpen && state.kind === 'doneToday' && state.cycleDone)) {

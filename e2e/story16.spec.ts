@@ -157,7 +157,7 @@ test('AC 6, 8, 11, 12: corrected lunge, last week / this week, notes acted on, l
   const before = await markerLabel(page);
   expect(before).toContain('Strength date');
   await openWorkout(page);
-  await main(page).getByRole('button', { name: /Today’s workout: Day 1/ }).click();
+  await main(page).getByRole('button', { name: /(?:Today’s workout|Train today anyway): Day 1/ }).click();
   // Pre-workout check: last week / this week under each exercise.
   await expect(main(page).getByTestId('strength-strip').first()).toContainText('Last week:');
   await main(page).getByRole('button', { name: 'Start workout' }).click();
@@ -232,7 +232,7 @@ test('AC 6, 8, 11, 12: corrected lunge, last week / this week, notes acted on, l
 test('Story 16: a "too heavy" note on a plausible load proposes the +2 RIR weight; Yes applies it to the next order', async ({ page }) => {
   await seedStrength(page);
   await openWorkout(page);
-  await main(page).getByRole('button', { name: /Today’s workout: Day 1/ }).click();
+  await main(page).getByRole('button', { name: /(?:Today’s workout|Train today anyway): Day 1/ }).click();
   await main(page).getByRole('button', { name: 'Start workout' }).click();
   const lunge = main(page).getByRole('region', { name: 'Walking lunge', exact: true });
   // Keep the corrected weight; the note says it was still too heavy.

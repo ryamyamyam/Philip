@@ -12,9 +12,10 @@ import { CHECKIN_FLAGS, loadDirection, type CheckinFlag, type CheckinOption } fr
 import { fmtBoth, fmtIn, fmtRest, fromDisplay, inputValue } from './units';
 import { Icon } from '../../components/Icon';
 import { startRule } from '../../lib/training/startLoad';
-import { useLongPress } from './ReorderList';
+import { useLongPress } from './longPress';
 import { t17 } from '../../i18n/s17';
 import { SwapMore } from './SwapMore';
+import { t22 } from '../../i18n/s22';
 import { t19 } from '../../i18n/s19';
 import { PB_BODYWEIGHT } from '../../lib/playbook/rules';
 
@@ -62,6 +63,10 @@ export interface ExerciseCardProps {
   bar: BarSetup;
   onChange: (next: SessionExercise) => void;
   onRest: (sec: number) => void;
+  /** Story 22 (OBS-E46BD9): his note named another machine; open the swap list with Philip's line. */
+  swapNudge?: boolean;
+  /** Story 22 (PB-5.4): a line above the main lift's sets (it comes after other work today). */
+  notice?: string | null;
   /** Swap to an approved exercise; `keep` makes it this slot's pick for future workouts (Story 6 §7). */
   onSwap: (to: ExerciseId, keep: boolean) => void;
   /** Philip's first-set weight for a swap option (estimate or last progression), for the swap list. */
@@ -90,18 +95,23 @@ export interface ExerciseCardProps {
  * One exercise: PHILIP'S ORDERS (read-only, frozen on the session) above YOUR LIFT (the owner's own
  * numbers, empty until he types or taps "As ordered"). The two never overwrite each other.
  */
-export function ExerciseCard({ ex, at, day, block, unit, bar, onChange, onRest, onSwap, swapPreviewKg, onCheckin, onMissed, proposal, proposalOrder, thinking, onAccept, onDecline, onReorder, strength, onAddLoad }: ExerciseCardProps) {
+export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, onRest, onSwap, swapPreviewKg, swapNudge, notice, onCheckin, onMissed, proposal, proposalOrder, thinking, onAccept, onDecline, onReorder, strength, onAddLoad }: ExerciseCardProps) {
   const longPress = useLongPress(onReorder);
-  const info = infoFor(ex.exerciseId);
+  const info = infoFor(stored.exerciseId);
+  // Story 22 (OBS-70CF9A): a no-load move shows no added load, whatever an older order or log says.
+  const ex = info.noLoad ? { ...stored, prescription: stored.prescription.map((p) => (p.kg === null ? p : { ...p, kg: null })) } : stored;
   const pair = !!info.pair;
   const [noteOpen, setNoteOpen] = useState(ex.note !== '');
   const [swapOpen, setSwapOpen] = useState(false);
+  useEffect(() => {
+    if (swapNudge) setSwapOpen(true);
+  }, [swapNudge]);
   const [keep, setKeep] = useState(false);
   const stopped = ex.actual.some((a) => a.pain);
   const anyDone = ex.actual.some((a) => a.done);
   const slot = ex.slot === 'main' ? null : (ex.slot as Slot);
   const menu = slot ? menuSlot(day, slot, block, at) : null;
-  const titleId = `ex-${ex.slot}`;
+  const titleId = `ex-${ex.slot}-${ex.exerciseId}${ex.continues ? '-c' : ''}`;
   const cue = useCue(ex.exerciseId);
   // Story 19 (OBS-87398C): a done set clearly above the order (10%+) gets one question, never a block.
   const heavier = ex.actual.some((a) => {
@@ -111,7 +121,7 @@ export function ExerciseCard({ ex, at, day, block, unit, bar, onChange, onRest, 
 
   const setActual = (order: number, next: ActualSet, restAfter?: number) => {
     const was = ex.actual.find((a) => a.order === order);
-    const updated = { ...ex, actual: ex.actual.map((a) => (a.order === order ? next : a)) };
+    const updated = { ...stored, actual: stored.actual.map((a) => (a.order === order ? (info.noLoad ? { ...next, kg: null } : next) : a)) };
     onChange(updated);
     if (restAfter) onRest(restAfter);
     if (next.done && !was?.done) onMissed?.(order, updated);
@@ -152,7 +162,17 @@ export function ExerciseCard({ ex, at, day, block, unit, bar, onChange, onRest, 
           )}
         </h2>
       </header>
-      {ex.swappedFrom && <p className="small muted">{t('cal.swappedFrom', { name: exName(ex.swappedFrom) })}</p>}
+      {ex.swappedFrom && <p className="small muted">{ex.continues ? t22('swap.continues', { name: exName(ex.swappedFrom) }) : t('cal.swappedFrom', { name: exName(ex.swappedFrom) })}</p>}
+      {ex.endedEarly && (
+        <p className="small muted" data-testid="ended-early">
+          {t22('ended', { n: ex.actual.filter((a) => a.done).length, total: (ex.originalPrescription ?? ex.prescription).filter((p) => p.kind !== 'warmup').length })}
+        </p>
+      )}
+      {notice && (
+        <p className="small ex-bw" role="note" data-testid="after-work">
+          {notice}
+        </p>
+      )}
 
       <div className="ex-orders" aria-label={t('session.orders')}>
         <p className="ex-label">{t('session.orders')}</p>
@@ -219,6 +239,7 @@ export function ExerciseCard({ ex, at, day, block, unit, bar, onChange, onRest, 
                 bar={bar}
                 barbell={!!info.barbell}
                 bodyweight={!!info.bodyweight || loadKindOf(ex.exerciseId) === 'band' || loadKindOf(ex.exerciseId) === 'timed'}
+                noLoad={!!info.noLoad}
                 loadKind={loadKindOf(ex.exerciseId)}
                 pair={pair}
                 locked={stopped && !a.done && !a.pain}
@@ -248,11 +269,9 @@ export function ExerciseCard({ ex, at, day, block, unit, bar, onChange, onRest, 
 
       {swapOpen && menu && (
         <div className="ex-swap" role="group" aria-label={t('session.swapTitle')}>
-          {anyDone ? (
-            <p className="small">{t('session.swapLogged')}</p>
-          ) : (
-            <>
-              <p className="small">{t('session.swapHint')}</p>
+          <>
+              {swapNudge && <p className="small">{t22('swap.nudge')}</p>}
+              <p className="small">{anyDone ? t22('swap.split', { name: exName(ex.exerciseId) }) : t('session.swapHint')}</p>
               {[menu.pick, ...menu.swaps].map((id) => {
                 const kg = id === ex.exerciseId ? (ex.prescription[0]?.kg ?? null) : (swapPreviewKg?.(id) ?? null);
                 return (
@@ -293,13 +312,12 @@ export function ExerciseCard({ ex, at, day, block, unit, bar, onChange, onRest, 
                 <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
                 <span>{t('session.swapKeep')}</span>
               </label>
-            </>
-          )}
+          </>
         </div>
       )}
 
       <div className="ex-actions">
-        {menu && !ex.skipped && (
+        {menu && !ex.skipped && (ex.actual.some((a) => !a.done) || !anyDone) && (
           <button type="button" className="btn btn-sm btn-secondary" aria-expanded={swapOpen} onClick={() => setSwapOpen((v) => !v)}>
             {t('session.swap')}
           </button>
@@ -429,6 +447,7 @@ function SetRow({
   bar,
   barbell,
   bodyweight,
+  noLoad,
   loadKind,
   pair,
   locked,
@@ -436,6 +455,7 @@ function SetRow({
   onCheckin,
   after,
 }: {
+  noLoad?: boolean;
   after?: ReactNode;
   loadKind: LoadKind;
   pair: boolean;
@@ -497,6 +517,11 @@ function SetRow({
             2 ×
           </span>
         )}
+        {noLoad ? (
+          <span className="set-pair" data-testid="bw-only">
+            {t22('bw.field')}
+          </span>
+        ) : (
         <label className="set-field">
           <span className="visually-hidden">{t(pair ? 'session.yourKgHand' : 'session.yourKg', { n, unit })}</span>
           <input
@@ -509,6 +534,7 @@ function SetRow({
           />
           <span aria-hidden="true" className="set-unit">{unit}</span>
         </label>
+        )}
         <span aria-hidden="true">×</span>
         <label className="set-field">
           <span className="visually-hidden">{t('session.yourReps', { n })}</span>
@@ -550,7 +576,7 @@ function SetRow({
       </div>
       {p.kind !== 'warmup' && !locked && (
         <button type="button" className="set-talk small" aria-expanded={talk} onClick={() => setTalk((v) => !v)}>
-          {a.flag ? t(FLAG_KEY[a.flag]) : t('checkin.open')}
+          {a.flag ? flagLabel(a.flag) : t('checkin.open')}
           {a.note ? ` · “${a.note.slice(0, 40)}${a.note.length > 40 ? '…' : ''}”` : ''}
         </button>
       )}
@@ -570,12 +596,14 @@ function SetRow({
   );
 }
 
-const FLAG_KEY: Record<CheckinFlag, StringKey> = {
+const FLAG_KEY: Record<Exclude<CheckinFlag, 'stop'>, StringKey> = {
   breath: 'checkin.flag.breath',
   heavy: 'checkin.flag.heavy',
   easy: 'checkin.flag.easy',
   pain: 'checkin.flag.pain',
 };
+/** Story 22: "Done for this one" lives in the Story 22 pack (keeps the first screen's strings as they were). */
+export const flagLabel = (f: CheckinFlag): string => (f === 'stop' ? t22('flag.stop') : t(FLAG_KEY[f]));
 
 /**
  * Tell Philip how this set went. OBS-097D6D: one tap on a flag answers at once with Philip's options
@@ -609,7 +637,7 @@ function CheckinPanel({
               onSend(f, note.trim(), false);
             }}
           >
-            {t(FLAG_KEY[f])}
+            {flagLabel(f)}
           </button>
         ))}
       </div>
@@ -640,8 +668,10 @@ function optionText(o: CheckinOption & { previewKg?: number }, unit: PlateUnit, 
     if (dir !== 0) parts.push(o.previewKg !== undefined ? t(dir < 0 ? 'checkin.opt.drop' : 'checkin.opt.up', { w: w(o.previewKg) }) : tp(dir < 0 ? 'checkin.change.rirLighter' : 'checkin.change.rirHeavier', { n: Math.abs(c.rirDelta ?? 0) || 1 }));
     if (c.restExtraSec > 0) parts.push(t('checkin.change.rest', { s: c.restExtraSec }));
     if (c.dropSets > 0) parts.push(t('checkin.change.drop', { n: c.dropSets }));
+    if (c.endAll) return t22('opt.endHere');
     return t('checkin.opt.ai', { what: parts.join(', ') });
   }
+  if (c.endAll) return t22('opt.endHere');
   if (o.scope === 'session') return t('checkin.opt.later', { s: c.restExtraSec });
   const dir = loadDirection(c);
   if (dir !== 0) {
@@ -736,6 +766,7 @@ function BodyweightNote({ ex, unit, onAddLoad }: { ex: SessionExercise; unit: Pl
   if (first.bw === 'reps') return <p className="small ex-bw">{t17('bw.now.reps', { reps })}</p>;
   if (first.bw === 'set') return <p className="small ex-bw">{t17('bw.now.set')}</p>;
   if (first.bw === 'assisted') return <p className="small ex-bw">{t17('bw.assisted', { reps: first.repMin })}</p>;
+  if (first.bw === 'top') return <p className="small ex-bw">{t22('bw.top')}</p>;
   // offerLoad
   if (answer === 'kept') return null;
   if (answer === 'added') return <p className="small ex-bw" role="status">{t17('bw.added', { kg: step, reps: first.repMin })}</p>;

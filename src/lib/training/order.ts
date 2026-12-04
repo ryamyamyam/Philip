@@ -1,31 +1,33 @@
 /**
  * The owner's exercise order for a day (Story 7, OBS-F52773). Pure.
  *
- * "Sometimes I want to do A2 before A1 because the machines are on the same floor." The main lift
- * always stays first (it's the heavy compound and needs a fresh lifter); the accessories can go in
- * any order. The order is remembered per program day and can be changed in every session.
+ * "Sometimes I want to do A2 before A1 because the machines are on the same floor." The order is
+ * remembered per program day and can be changed in every session. Story 22 (PB-5.4, owner 2026-12-04):
+ * the main lift can move too (incline before bench when upper chest is the priority). By default it
+ * stays first; a main lift done after other work is read as fatigued (`mainAfterWork`).
  */
 import type { SessionSlot } from './session';
 import { isExtraSlot } from './exercises';
 
 export const DEFAULT_ORDER: readonly SessionSlot[] = ['main', 'A1', 'A2', 'B'];
 const ACCESSORY: readonly SessionSlot[] = ['A1', 'A2', 'B'];
+const known = (s: string): s is SessionSlot => s === 'main' || (ACCESSORY as readonly string[]).includes(s) || isExtraSlot(s);
 
 /**
- * A valid order: main first, then each accessory slot once (unknown or missing slots fall back to default).
- * Story 21: extra Focus slots (C1, …) keep their place when the order lists them.
+ * A valid order: each slot once (unknown slots dropped). Missing accessories go to the end; a missing
+ * main lift goes first. Story 21: extra Focus slots (C1, …) keep their place when the order lists them.
  */
 export function normalizeOrder(order: readonly string[] | null | undefined): SessionSlot[] {
   const seen = new Set<SessionSlot>();
-  const acc: SessionSlot[] = [];
+  const out: SessionSlot[] = [];
   for (const s of order ?? []) {
-    if (((ACCESSORY as readonly string[]).includes(s) || isExtraSlot(s)) && !seen.has(s as SessionSlot)) {
-      seen.add(s as SessionSlot);
-      acc.push(s as SessionSlot);
+    if (known(s) && !seen.has(s)) {
+      seen.add(s);
+      out.push(s);
     }
   }
-  for (const s of ACCESSORY) if (!seen.has(s)) acc.push(s);
-  return ['main', ...acc];
+  for (const s of ACCESSORY) if (!seen.has(s)) out.push(s);
+  return seen.has('main') ? out : ['main', ...out];
 }
 
 /** Sorts a day's exercises into the given order. Slots not in the order keep their place at the end. */
@@ -41,14 +43,12 @@ export function applyOrder<T extends { slot: SessionSlot }>(exercises: readonly 
 /** The slots in the order the exercises are listed. */
 export const orderOf = (exercises: readonly { slot: SessionSlot }[]): SessionSlot[] => normalizeOrder(exercises.map((e) => e.slot));
 
-/** Can the exercise at `index` move one place up (-1) or down (+1)? The main lift never moves, and nothing passes it. */
+/** Can the exercise at `index` move one place up (-1) or down (+1)? Story 22: every exercise can move. */
 export function canMove(exercises: readonly { slot: SessionSlot }[], index: number, dir: -1 | 1): boolean {
-  const ex = exercises[index];
-  const to = exercises[index + dir];
-  return !!ex && !!to && ex.slot !== 'main' && to.slot !== 'main';
+  return !!exercises[index] && !!exercises[index + dir];
 }
 
-/** Moves one accessory a place up or down; returns the same array when the move isn't allowed. */
+/** Moves one exercise a place up or down; returns the same array when the move isn't allowed. */
 export function moveExercise<T extends { slot: SessionSlot }>(exercises: readonly T[], index: number, dir: -1 | 1): T[] {
   if (!canMove(exercises, index, dir)) return [...exercises];
   const next = [...exercises];
@@ -59,20 +59,19 @@ export function moveExercise<T extends { slot: SessionSlot }>(exercises: readonl
 }
 
 /**
- * Story 10 (OBS-DD5F16): drag-to-reorder. Moves the item at `from` to `to` in one step (the main
- * lift stays first: it can't be dragged, and nothing can be dropped above it). Out-of-range or
- * disallowed moves return a copy unchanged.
+ * Story 10 (OBS-DD5F16): drag-to-reorder. Moves the item at `from` to `to` in one step. Story 22: the
+ * main lift moves like the rest. Out-of-range moves return a copy unchanged.
  */
 export function moveTo<T extends { slot: SessionSlot }>(exercises: readonly T[], from: number, to: number): T[] {
   const next = [...exercises];
   const item = next[from];
-  if (!item || item.slot === 'main' || to < 0 || to >= next.length) return next;
-  const floor = next[0]?.slot === 'main' ? 1 : 0;
-  const target = Math.max(floor, to);
+  if (!item || to < 0 || to >= next.length) return next;
   next.splice(from, 1);
-  next.splice(target, 0, item);
+  next.splice(to, 0, item);
   return next;
 }
+
+export { mainAfterWork } from './mainOrder';
 
 /** Where a dragged row lands: the number of other rows whose vertical midpoint is above the finger. */
 export function dropIndex(midpoints: readonly number[], y: number, from: number): number {

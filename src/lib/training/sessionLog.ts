@@ -7,7 +7,7 @@ import type { ActualSet, SessionExercise, WorkoutSession } from '../../db/types'
 import { exerciseInfo, MAIN_EXERCISE, type ExerciseId, type ExerciseInfo } from './exercises';
 import { epley, EPLEY_MAX_REPS, isKeySet, LIFTS, type LiftId, type LoggedAccessorySet } from './program';
 import type { PlannedExercise, PlannedSession, Prescribed } from './session';
-import { applyOrder } from './order';
+import { applyOrder, mainAfterWork } from './order';
 import { plannedCardio } from './cardio';
 
 export const emptyActual = (p: Prescribed): ActualSet => ({
@@ -161,7 +161,8 @@ export function summarize(session: WorkoutSession, earlier: readonly WorkoutSess
     minutes: Math.max(1, Math.round(((session.finishedAt ?? now) - session.startedAt) / 60000)),
     e1rmKg: e1rm,
     pr: e1rm !== null && prev > 0 && e1rm > prev,
-    missed,
+    // Story 22 (PB-5.4): short after other work is expected, not a miss.
+    missed: missed && !mainAfterWork(session),
     pain: session.exercises.some((e) => e.actual.some((a) => a.pain)),
   };
 }
@@ -174,20 +175,43 @@ export function infoFor(id: string): ExerciseInfo {
 export const isBodyweight = (id: string): boolean => !!infoFor(id).bodyweight;
 
 /**
- * Swaps one accessory in a live session for a freshly planned one (Story 6 §7). Allowed until the
- * exercise's first set is ticked; returns null otherwise (or for the main lift). The new exercise
- * brings its own orders (estimate or progression); `swappedFrom` keeps the original, and the note stays.
+ * Swaps one accessory in a live session for a freshly planned one (Story 6 §7). The new exercise brings its
+ * own orders (estimate or progression); `swappedFrom` keeps the original, and the note stays. Returns null
+ * for the main lift or a slot mismatch.
+ *
+ * Story 22 (OBS-E46BD9): also after sets are done. The done sets stay where they are, under the exercise
+ * they were lifted on (its open sets leave, Philip's orders kept in `originalPrescription`), and a new
+ * entry right after it carries the sets left on the new exercise (`continues`).
  */
 export function swapInSession(session: WorkoutSession, index: number, fresh: PlannedExercise): WorkoutSession | null {
   const ex = session.exercises[index];
   if (!ex || ex.slot === 'main' || fresh.slot !== ex.slot) return null;
-  if (ex.actual.some((a) => a.done)) return null;
   if (fresh.exerciseId === ex.exerciseId) return session;
-  const original = ex.swappedFrom ?? ex.exerciseId;
-  return {
-    ...session,
-    exercises: session.exercises.map((e, i) =>
-      i === index ? { ...toSessionExercise(fresh), swappedFrom: fresh.exerciseId === original ? null : original, note: e.note } : e,
-    ),
+  const doneOrders = new Set(ex.actual.filter((a) => a.done).map((a) => a.order));
+  if (doneOrders.size === 0) {
+    const original = ex.swappedFrom ?? ex.exerciseId;
+    return {
+      ...session,
+      exercises: session.exercises.map((e, i) =>
+        i === index
+          ? { ...toSessionExercise(fresh), swappedFrom: fresh.exerciseId === original ? null : original, note: e.note, ...(e.continues ? { continues: true } : {}) }
+          : e,
+      ),
+    };
+  }
+  const left = ex.prescription.filter((p) => p.kind !== 'warmup' && !doneOrders.has(p.order)).length;
+  if (left === 0) return null;
+  const work = fresh.prescription.filter((p) => p.kind !== 'warmup');
+  if (work.length === 0) return null;
+  const rest = Array.from({ length: left }, (_, i) => ({ ...(work[Math.min(i, work.length - 1)] as Prescribed), order: i }));
+  const before: SessionExercise = {
+    ...ex,
+    prescription: ex.prescription.filter((p) => doneOrders.has(p.order)),
+    actual: ex.actual.filter((a) => doneOrders.has(a.order)),
+    originalPrescription: ex.originalPrescription ?? ex.prescription,
   };
+  const after: SessionExercise = { ...toSessionExercise({ ...fresh, prescription: rest }), swappedFrom: ex.exerciseId, continues: true };
+  const exercises = [...session.exercises];
+  exercises.splice(index, 1, before, after);
+  return { ...session, exercises };
 }

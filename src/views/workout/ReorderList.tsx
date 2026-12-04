@@ -20,8 +20,8 @@ interface Drag {
 
 /**
  * Story 10 (OBS-DD5F16): reorder mode. Every exercise folds to its title bar and floats; drag one
- * (or use its Up/Down buttons) to where it should go, then Save. The main lift stays first. Nothing
- * is saved until Save; Cancel keeps the old order.
+ * (or use its Up/Down buttons) to where it should go, then Save. Story 22 (PB-5.4): the main lift
+ * moves too (incline before bench). Nothing is saved until Save; Cancel keeps the old order.
  */
 export function ReorderList({ exercises, onSave, onCancel }: { exercises: readonly SessionExercise[]; onSave: (next: SessionExercise[]) => void; onCancel: () => void }) {
   const [draft, setDraft] = useState<SessionExercise[]>(() => [...exercises]);
@@ -43,7 +43,6 @@ export function ReorderList({ exercises, onSave, onCancel }: { exercises: readon
   }, [drag, draft]);
 
   const start = (e: React.PointerEvent<HTMLLIElement>, index: number) => {
-    if (draft[index]?.slot === 'main') return;
     if ((e.target as HTMLElement).closest('button')) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     setDrag({ index, pointerId: e.pointerId, downY: e.clientY, y: e.clientY, downTop: e.currentTarget.offsetTop });
@@ -68,7 +67,6 @@ export function ReorderList({ exercises, onSave, onCancel }: { exercises: readon
     if (drag && e.pointerId === drag.pointerId) setDrag(null);
   };
   const step = (index: number, dir: -1 | 1) => setDraft((d) => moveTo(d, index, index + dir));
-  const floor = draft[0]?.slot === 'main' ? 1 : 0;
 
   return (
     <section ref={boxRef} className="card stack-sm reorder" aria-labelledby="reorder-h">
@@ -77,34 +75,30 @@ export function ReorderList({ exercises, onSave, onCancel }: { exercises: readon
       <ol ref={listRef} className="reorder-list">
         {draft.map((ex, i) => {
           const name = t(`exercise.${ex.exerciseId}` as StringKey);
-          const fixed = ex.slot === 'main';
+          const main = ex.slot === 'main';
           return (
             <li
-              key={ex.slot}
+              key={`${ex.slot}-${i}`}
               ref={(el) => {
                 rows.current[i] = el;
               }}
-              className={`reorder-row${fixed ? ' is-fixed' : drag?.index === i ? ' is-lifted' : ' is-floating'}`}
+              className={`reorder-row${drag?.index === i ? ' is-lifted' : ' is-floating'}`}
               onPointerDown={(e) => start(e, i)}
               onPointerMove={move}
               onPointerUp={end}
               onPointerCancel={end}
-              aria-label={fixed ? t('reorder.fixed', { name }) : name}
+              aria-label={main ? t('reorder.fixed', { name }) : name}
             >
               <span className="pm-pill ex-slot">{t(SLOT_KEY[ex.slot] ?? 'session.slot.extra')}</span>
               <span className="reorder-name">{name}</span>
-              {fixed ? (
-                <span className="small muted">{t('reorder.first')}</span>
-              ) : (
-                <span className="reorder-steps">
-                  <button type="button" className="btn btn-sm btn-ghost" disabled={i <= floor} aria-label={t('session.moveUpN', { name })} onClick={() => step(i, -1)}>
-                    {t('session.moveUp')}
-                  </button>
-                  <button type="button" className="btn btn-sm btn-ghost" disabled={i >= draft.length - 1} aria-label={t('session.moveDownN', { name })} onClick={() => step(i, 1)}>
-                    {t('session.moveDown')}
-                  </button>
-                </span>
-              )}
+              <span className="reorder-steps">
+                <button type="button" className="btn btn-sm btn-ghost" disabled={i <= 0} aria-label={t('session.moveUpN', { name })} onClick={() => step(i, -1)}>
+                  {t('session.moveUp')}
+                </button>
+                <button type="button" className="btn btn-sm btn-ghost" disabled={i >= draft.length - 1} aria-label={t('session.moveDownN', { name })} onClick={() => step(i, 1)}>
+                  {t('session.moveDown')}
+                </button>
+              </span>
             </li>
           );
         })}
@@ -121,48 +115,6 @@ export function ReorderList({ exercises, onSave, onCancel }: { exercises: readon
   );
 }
 
-/**
- * Long press (OBS-DD5F16): calls `fn` after `ms` of holding still. Moving more than 10 px or lifting
- * the finger cancels it. Returns pointer handlers and `fired()`, so a click that ends a long press
- * can be ignored.
- */
-export function useLongPress(fn: (() => void) | undefined, ms = 450) {
-  const timer = useRef<number | undefined>(undefined);
-  const origin = useRef<{ x: number; y: number } | null>(null);
-  const firedRef = useRef(false);
-  const clear = () => {
-    window.clearTimeout(timer.current);
-    timer.current = undefined;
-    origin.current = null;
-  };
-  return {
-    handlers: fn
-      ? {
-          onPointerDown: (e: React.PointerEvent) => {
-            firedRef.current = false;
-            origin.current = { x: e.clientX, y: e.clientY };
-            window.clearTimeout(timer.current);
-            timer.current = window.setTimeout(() => {
-              firedRef.current = true;
-              origin.current = null;
-              fn();
-            }, ms);
-          },
-          onPointerMove: (e: React.PointerEvent) => {
-            const o = origin.current;
-            if (o && Math.hypot(e.clientX - o.x, e.clientY - o.y) > 10) clear();
-          },
-          onPointerUp: clear,
-          onPointerCancel: clear,
-          onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
-          onClickCapture: (e: React.MouseEvent) => {
-            if (firedRef.current) {
-              e.preventDefault();
-              e.stopPropagation();
-              firedRef.current = false;
-            }
-          },
-        }
-      : {},
-  };
-}
+export { useLongPress } from './longPress';
+
+export default ReorderList;

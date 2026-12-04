@@ -271,7 +271,20 @@ export interface BodyweightNext {
    * 'first' no log · 'reps' chase reps · 'set' one more set · 'offerLoad' top of the range on every set at the
    * most sets: Philip offers added load (yes/no, never automatic) · 'assisted' far under the range.
    */
-  change: 'first' | 'reps' | 'set' | 'offerLoad' | 'assisted';
+  change: 'first' | 'reps' | 'set' | 'offerLoad' | 'assisted' | 'top';
+}
+
+const LB_KG = 0.45359237;
+
+/**
+ * PB-4.8 / Story 22 (OBS-70CF9A): was this logged "added load" really his body weight? Within the read
+ * band of body weight, also when the number was typed in the other unit (his body weight in kg typed
+ * into the lb field, "75" lb = 34 kg, or in lb typed into the kg field). Pure.
+ */
+export function isBodyWeightTyped(kg: number | null, bodyWeightKg: number | null, band: number): boolean {
+  if (kg === null || kg <= 0 || bodyWeightKg === null || bodyWeightKg <= 0) return false;
+  const near = (x: number) => Math.abs(x - bodyWeightKg) <= bodyWeightKg * band;
+  return near(kg) || near(kg / LB_KG) || near(kg * LB_KG);
 }
 
 /**
@@ -288,11 +301,7 @@ export function nextBodyweight(
   rules: { maxSets: number; bwReadBand: number; assistedShortBy: number },
 ): BodyweightNext {
   const logged = (last ?? []).filter((s) => s.done && s.reps !== null && (s.reps ?? 0) > 0);
-  const addedOf = (kg: number | null): number => {
-    if (kg === null || kg <= 0) return 0;
-    if (bodyWeightKg !== null && bodyWeightKg > 0 && Math.abs(kg - bodyWeightKg) <= bodyWeightKg * rules.bwReadBand) return 0;
-    return kg;
-  };
+  const addedOf = (kg: number | null): number => (isBodyWeightTyped(kg, bodyWeightKg, rules.bwReadBand) || kg === null || kg <= 0 ? 0 : kg);
   const maxSets = Math.max(baseSets, rules.maxSets);
   if (logged.length === 0) return { addedKg: 0, sets: baseSets, targetReps: Math.floor((repMin + repMax) / 2), change: 'first' };
   const addedKg = Math.max(...logged.map((s) => addedOf(s.kg)));

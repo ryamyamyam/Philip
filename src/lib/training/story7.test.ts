@@ -14,8 +14,10 @@ import { DEFAULT_BAR_SETUP } from './plates';
 const TMS = { squat: 135, bench: 90, rdl: 103.5, ohp: 45 };
 
 describe('exercise order (OBS-F52773)', () => {
-  it('keeps the main lift first and every accessory once', () => {
-    expect(normalizeOrder(['A2', 'main', 'A1', 'A2', 'x'])).toEqual(['main', 'A2', 'A1', 'B']);
+  it('keeps every slot once; main first unless the order places it (Story 22, PB-5.4)', () => {
+    expect(normalizeOrder(['main', 'A2', 'A1', 'A2', 'x'])).toEqual(['main', 'A2', 'A1', 'B']);
+    expect(normalizeOrder(['A2', 'main', 'A1', 'A2', 'x'])).toEqual(['A2', 'main', 'A1', 'B']);
+    expect(normalizeOrder(['A2', 'A1'])).toEqual(['main', 'A2', 'A1', 'B']);
     expect(normalizeOrder(null)).toEqual(['main', 'A1', 'A2', 'B']);
   });
 
@@ -29,15 +31,16 @@ describe('exercise order (OBS-F52773)', () => {
     expect(estimateMinutes(applyOrder(plan.exercises, ['main', 'B', 'A2', 'A1']))).toBe(plan.estMinutes);
   });
 
-  it('moves accessories but never the main lift or past it', () => {
+  it('moves any exercise, the main lift included (Story 22, PB-5.4)', () => {
     const ex = [{ slot: 'main' as const }, { slot: 'A1' as const }, { slot: 'A2' as const }, { slot: 'B' as const }];
-    expect(canMove(ex, 0, 1)).toBe(false);
-    expect(canMove(ex, 1, -1)).toBe(false);
+    expect(canMove(ex, 0, 1)).toBe(true);
+    expect(canMove(ex, 1, -1)).toBe(true);
+    expect(canMove(ex, 0, -1)).toBe(false);
     expect(canMove(ex, 3, 1)).toBe(false);
     const moved = moveExercise(ex, 2, -1);
     expect(orderOf(moved)).toEqual(['main', 'A2', 'A1', 'B']);
     expect(orderOf(moveExercise(moved, 1, 1))).toEqual(['main', 'A1', 'A2', 'B']);
-    expect(moveExercise(ex, 0, 1)).toEqual(ex);
+    expect(orderOf(moveExercise(ex, 0, 1))).toEqual(['A1', 'main', 'A2', 'B']);
   });
 });
 

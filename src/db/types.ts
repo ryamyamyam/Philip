@@ -307,6 +307,13 @@ export interface SessionExercise {
   otherMachine?: boolean;
   /** Story 19 (OBS-87398C): he confirmed a load heavier than ordered is real; the load check trusts it. */
   heavyOk?: boolean;
+  /** Story 22 (OBS-C76DE3): he ended this exercise early ("Done for this one"); `originalPrescription` has the sets left. */
+  endedEarly?: boolean;
+  /**
+   * Story 22 (OBS-E46BD9): this entry carries the rest of a slot's sets after a swap mid-exercise. The sets
+   * done before the swap stay on the entry before it (same slot), under the exercise they were done on.
+   */
+  continues?: boolean;
 }
 
 export type SessionStatus = 'in_progress' | 'done' | 'skipped';

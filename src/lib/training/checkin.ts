@@ -13,11 +13,13 @@ import { isKeySet, type Day, type LiftId } from './program';
 import type { Slot } from './exercises';
 import type { Prescribed } from './session';
 import { liftOf } from './sessionLog';
+import { mainAfterWork } from './order';
 import { rirShift, shortSetLoad } from '../playbook/effort';
 import { PB_LOADS } from '../playbook/rules';
 
-export type CheckinFlag = 'breath' | 'heavy' | 'easy' | 'pain';
-export const CHECKIN_FLAGS: readonly CheckinFlag[] = ['breath', 'heavy', 'easy', 'pain'];
+/** Story 22 (OBS-C76DE3): 'stop' = "Done for this one": he has no more sets in him for this exercise. */
+export type CheckinFlag = 'breath' | 'heavy' | 'easy' | 'stop' | 'pain';
+export const CHECKIN_FLAGS: readonly CheckinFlag[] = ['breath', 'heavy', 'easy', 'stop', 'pain'];
 
 /** A change to the rest of today's orders for one exercise. */
 export interface TodayChange {
@@ -36,6 +38,11 @@ export interface TodayChange {
   dropSets: number;
   /** OBS-097D6D: new rep target for the sets not yet done (kept inside the range). Absent = unchanged. */
   targetReps?: number;
+  /**
+   * Story 22 (OBS-C76DE3): end the exercise here. A set with reps typed in counts as done; every other
+   * open set is dropped (all of them, unlike `dropSets`).
+   */
+  endAll?: boolean;
 }
 
 /** Which way a change moves the load: −1 lighter, 1 heavier, 0 unchanged. */
@@ -48,7 +55,7 @@ export function loadDirection(c: TodayChange): -1 | 0 | 1 {
 export const NO_CHANGE: TodayChange = { loadFactor: 1, restExtraSec: 0, dropSets: 0 };
 
 export const isNoChange = (c: TodayChange): boolean =>
-  c.loadFactor === 1 && !c.rirDelta && !c.fromSet && c.restExtraSec === 0 && c.dropSets === 0 && c.targetReps === undefined;
+  c.loadFactor === 1 && !c.rirDelta && !c.fromSet && c.restExtraSec === 0 && c.dropSets === 0 && c.targetReps === undefined && !c.endAll;
 
 /** Philip's rule for a flag (used without a Gemini key, or when Gemini fails). */
 export function ruleChange(flag: CheckinFlag, ex: SessionExercise): TodayChange {
@@ -62,6 +69,8 @@ export function ruleChange(flag: CheckinFlag, ex: SessionExercise): TodayChange 
     case 'easy':
       // Main lifts already have the + set for "easy"; accessories: the load for −2 RIR (PB-8.4).
       return ex.slot === 'main' ? NO_CHANGE : { loadFactor: 1, rirDelta: -PB_LOADS.pushbackRir, restExtraSec: 0, dropSets: 0 };
+    case 'stop':
+      return { ...NO_CHANGE, endAll: true };
     case 'pain':
       return NO_CHANGE;
   }
@@ -77,6 +86,7 @@ export function remainingWork(ex: SessionExercise): Prescribed[] {
  * the owner's dumbbell step; orders with no weight yet stay without one. Done sets never change.
  */
 export function applyTodayChange(ex: SessionExercise, change: TodayChange, bar: BarSetup, unit: PlateUnit): SessionExercise {
+  if (change.endAll) return endExercise(ex);
   const open = new Set(remainingWork(ex).map((p) => p.order));
   const barbell = !!exerciseInfo(ex.exerciseId as ExerciseId)?.barbell;
   const drop = Math.min(change.dropSets, Math.max(0, open.size - 1));
@@ -107,6 +117,27 @@ export function applyTodayChange(ex: SessionExercise, change: TodayChange, bar: 
     prescription,
     actual: ex.actual.filter((a) => !dropped.has(a.order)),
     originalPrescription: ex.originalPrescription ?? ex.prescription,
+  };
+}
+
+/**
+ * Story 22 (OBS-C76DE3): "Done for this one". Sets with reps typed in are counted as done (what he lifted
+ * stays logged); every other open set leaves today's orders. Philip's original orders are kept, so the day
+ * report and next week see the sets he left. Warm-ups not done go too.
+ */
+export function endExercise(ex: SessionExercise): SessionExercise {
+  const typed = (o: number) => {
+    const a = ex.actual.find((x) => x.order === o);
+    return !!a && (a.done || (a.reps !== null && a.reps > 0));
+  };
+  const keep = new Set(ex.prescription.filter((p) => typed(p.order)).map((p) => p.order));
+  if (keep.size === ex.prescription.length && ex.actual.every((a) => a.done)) return ex;
+  return {
+    ...ex,
+    prescription: ex.prescription.filter((p) => keep.has(p.order)),
+    actual: ex.actual.filter((a) => keep.has(a.order)).map((a) => (a.done ? a : { ...a, done: true })),
+    originalPrescription: ex.originalPrescription ?? ex.prescription,
+    endedEarly: true,
   };
 }
 
@@ -158,7 +189,10 @@ export function checkinOptions(flag: CheckinFlag, ex: SessionExercise, order: nu
   const open = remainingWork(ex);
   const first = open[0];
   const out: CheckinOption[] = [];
-  const hasLoad = !!first && first.kg !== null && first.kg > 0 && !first.assist;
+  // Story 22 (OBS-70CF9A): a no-load move (hanging knee raise) never gets a load option.
+  const noLoad = !!exerciseInfo(ex.exerciseId as ExerciseId)?.noLoad;
+  const hasLoad = !!first && first.kg !== null && first.kg > 0 && !first.assist && !noLoad;
+  const endHere: CheckinOption = { id: 'endHere', group: 'sets', scope: 'exercise', change: only({ endAll: true }) };
   const ranged = !!first && first.repMin < first.repMax;
   const target = first ? (first.targetReps ?? first.repMin) : 0;
   const short = repsShort(ex, order);
@@ -178,8 +212,14 @@ export function checkinOptions(flag: CheckinFlag, ex: SessionExercise, order: nu
         }
       }
       if (ranged && short <= 1 && target > first!.repMin) out.push({ id: 'repsDown', group: 'reps', scope: 'exercise', change: only({ targetReps: Math.max(first!.repMin, target - 1) }) });
+      // Story 22: no load to take off (bodyweight only): aim for what he just did, within the range.
+      if (!hasLoad && ranged && short >= 2) {
+        const did = ex.actual.find((a) => a.order === order)?.reps ?? first!.repMin;
+        out.push({ id: 'repsDown', group: 'reps', scope: 'exercise', change: only({ targetReps: Math.max(first!.repMin, Math.min(target - 1, did)) }) });
+      }
       if (open.length > 0) out.push({ id: 'rest60', group: 'rest', scope: 'exercise', change: only({ restExtraSec: 60 }) });
       if (later) out.push({ id: 'later30', group: 'later', scope: 'session', change: only({ restExtraSec: 30 }) });
+      if (open.length > 0) out.push(endHere);
       break;
     }
     case 'breath': {
@@ -189,6 +229,14 @@ export function checkinOptions(flag: CheckinFlag, ex: SessionExercise, order: nu
       }
       if (open.length >= 2) out.push({ id: 'oneLess', group: 'sets', scope: 'exercise', change: only({ dropSets: 1 }) });
       if (later) out.push({ id: 'later30', group: 'later', scope: 'session', change: only({ restExtraSec: 30 }) });
+      if (open.length > 0) out.push(endHere);
+      break;
+    }
+    case 'stop': {
+      // Story 22 (OBS-C76DE3): he said he's done. Ending is Philip's pick; one set fewer is the softer choice.
+      if (open.length > 0) out.push(endHere);
+      if (open.length >= 2) out.push({ id: 'oneLess', group: 'sets', scope: 'exercise', change: only({ dropSets: 1 }) });
+      if (open.length > 0) out.push({ id: 'rest90', group: 'rest', scope: 'exercise', change: only({ restExtraSec: 90 }) });
       break;
     }
     case 'easy': {
@@ -228,6 +276,7 @@ export function mergeOptions(picked: readonly CheckinOption[]): { exercise: Toda
       ...(fromSet ? { fromSet } : {}),
       restExtraSec: exercise.restExtraSec + o.change.restExtraSec,
       dropSets: exercise.dropSets + o.change.dropSets,
+      ...(o.change.endAll || exercise.endAll ? { endAll: true } : {}),
       ...(o.change.targetReps !== undefined ? { targetReps: o.change.targetReps } : exercise.targetReps !== undefined ? { targetReps: exercise.targetReps } : {}),
     };
   }
@@ -263,7 +312,9 @@ export function checkinPrompt(c: CoachContext): string {
     'Decide a small, safe change to the REST OF TODAY for this exercise only. Prefer the smallest change that solves it.',
     'Think in reps in reserve (RIR), never a flat percent (PB-8.4). If a set fell 2 or more reps short of the order, make the sets left lighter (rirChange 2 to 4) instead of only accepting fewer reps. The app turns RIR into the exact weight and checks it.',
     'Never diagnose. If they mention pain, sharp pain, dizziness or chest pain, set stop to true.',
-    'Reply ONLY with JSON: {"rirChange": number (-2 to 4: how many more reps in reserve the sets left should have; positive = lighter, negative = heavier, 0 = same weight), "restExtraSec": number (0 to 120), "dropSets": number (0 to 2), "stop": boolean, "message": string (max 160 chars, plain words, no emoji)}.',
+    'If they say they are done, fatigued or want to skip the sets left, respect it: set endExercise to true and do not ask them to lift more or lighter.',
+    'If the exercise is bodyweight only, never change the load (rirChange 0).',
+    'Reply ONLY with JSON: {"rirChange": number (-2 to 4: how many more reps in reserve the sets left should have; positive = lighter, negative = heavier, 0 = same weight), "restExtraSec": number (0 to 120), "dropSets": number (0 to 2), "endExercise": boolean, "stop": boolean, "message": string (max 160 chars, plain words, no emoji)}.',
     `Exercise: ${c.exercise} (${c.slot}). Set ${c.setNumber}. Ordered: ${c.ordered}. Logged: ${c.logged}.`,
     `Flag: ${c.flag ?? 'none'}. Their words: "${c.note.slice(0, 400)}".`,
     `Sets still to do: ${c.remaining}. Phase: ${c.phase}.`,
@@ -275,6 +326,18 @@ export interface CoachReply {
   change: TodayChange;
   stop: boolean;
   message: string;
+}
+
+/**
+ * Story 22: what a typed note asks for, read without Gemini so it works offline. 'stop' = no more sets
+ * (OBS-C76DE3: "Skip remaining sets. Feeling fatigue."); 'machine' = he is on (or wants) a different
+ * machine or exercise (OBS-E46BD9: "I'm using the fly machine"). Pain words are left to the Pain flag.
+ */
+export function noteIntent(note: string): 'stop' | 'machine' | null {
+  const n = note.toLowerCase().replace(/[’']/g, '');
+  if (/\b(skip|stop|quit|end|finish|done)\b.*\b(sets?|rest|it|here|this|exercise|for today)\b|\bno more\b|\bcant (do|go|finish|lift)\b|\bcannot (do|go|finish)\b|\b(fatigued?|exhausted|gassed|wiped|spent|cooked|toast)\b|\bnothing left\b|\bim done\b/.test(n)) return 'stop';
+  if (/\bmachine\b|\b(switch|swap|change)\b|\binstead\b|\busing (the|a|an)\b|\b(taken|occupied|busy|broken)\b/.test(n)) return 'machine';
+  return null;
 }
 
 const EMOJI = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu;
@@ -289,6 +352,7 @@ export function parseCoachReply(raw: unknown): CoachReply | null {
   const drop = num(o.dropSets, 0, 2);
   if (rir === null || rest === null || drop === null) return null;
   const message = typeof o.message === 'string' ? o.message.replace(EMOJI, '').trim().slice(0, 200) : '';
+  if (o.endExercise === true) return { change: { ...NO_CHANGE, endAll: true }, stop: o.stop === true, message };
   return {
     change: { loadFactor: 1, ...(Math.round(rir) !== 0 ? { rirDelta: Math.round(rir) } : {}), restExtraSec: Math.round(rest / 15) * 15, dropSets: Math.round(drop) },
     stop: o.stop === true,
@@ -328,7 +392,8 @@ export function reviewSession(session: WorkoutSession): ReviewItem[] {
   const main = session.exercises.find((e) => e.slot === 'main');
   const lift = main ? liftOf(main.exerciseId) : null;
   const flags = (e: SessionExercise | undefined) => (e ? e.actual.map((a) => a.flag).filter(Boolean) : []);
-  if (main && lift) {
+  // Story 22 (PB-5.4): a main lift done after other work is expected to come up short; no TM cut from it.
+  if (main && lift && !mainAfterWork(session)) {
     const f = flags(main);
     const missed = main.actual.some((a) => {
       const p = main.prescription.find((x) => x.order === a.order);

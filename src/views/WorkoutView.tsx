@@ -20,7 +20,6 @@ import { todayYmd } from '../lib/date';
 import { useUI } from '../ui';
 import { SessionView } from './workout/SessionView';
 import { SetupView } from './workout/SetupView';
-import { StartCycleView } from './workout/StartCycleView';
 import { WorkoutCalendar } from './workout/WorkoutCalendar';
 import { PlanView } from './workout/PlanView';
 import { gapToAsk, pastGaps } from '../lib/training/breaks';
@@ -33,6 +32,8 @@ const AwayPrompt = lazy(() => import('./workout/TimeAway').then((m) => ({ defaul
 const TimeAwayPanel = lazy(() => import('./workout/TimeAway').then((m) => ({ default: m.TimeAwayPanel })));
 // Story 20 (PB-9.2): the deload question and its Undo load only when they show.
 const DeloadAsk = lazy(() => import('./workout/DeloadAsk'));
+// Story 22: lazy, so the workout chunk has room (D-030 budgets).
+const StartCycleView = lazy(() => import('./workout/StartCycleView').then((m) => ({ default: m.StartCycleView })));
 const DeloadUndo = lazy(() => import('./workout/DeloadAsk').then((m) => ({ default: m.DeloadUndo })));
 
 /**
@@ -84,7 +85,9 @@ export default function WorkoutView({ plan = false }: { plan?: boolean }) {
               <DeloadUndo cycle={program.currentCycle} />
             </Suspense>
           )}
-          <StartCycleView profile={profile} weights={weights} cycles={cycles} sessions={sessions} tmHistory={tmHistory} {...(program.trainingDays ? { trainingDays: program.trainingDays.length, days: program.trainingDays } : {})} carbOn={program.carbDays !== false} />
+          <Suspense fallback={null}>
+            <StartCycleView profile={profile} weights={weights} cycles={cycles} sessions={sessions} tmHistory={tmHistory} {...(program.trainingDays ? { trainingDays: program.trainingDays.length, days: program.trainingDays } : {})} carbOn={program.carbDays !== false} />
+          </Suspense>
         </>
       );
     } else if (!inSession && !(editRequested && state.kind === 'resume')) {

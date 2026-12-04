@@ -81,7 +81,8 @@ describe('OBS-097D6D: options the moment a flag is tapped', () => {
   });
   it('out of breath: rest options, one set fewer, and more rest on the later exercises', () => {
     const ex = log(accessory(fresh()), [9]);
-    expect(checkinOptions('breath', ex, 0, 1, 2.5).map((o) => o.id)).toEqual(['rest60', 'rest90', 'oneLess', 'later30']);
+    // Story 22 (OBS-C76DE3): ending the exercise is always on the list, last.
+    expect(checkinOptions('breath', ex, 0, 1, 2.5).map((o) => o.id)).toEqual(['rest60', 'rest90', 'oneLess', 'later30', 'endHere']);
   });
   it('too easy: heavier, more reps or shorter rest', () => {
     const ex = log(accessory(fresh()), [12]);
@@ -111,10 +112,11 @@ describe('OBS-097D6D: options the moment a flag is tapped', () => {
 
 describe('OBS-DD5F16: drag to reorder', () => {
   const rows = (...slots: ('main' | 'A1' | 'A2' | 'B')[]) => slots.map((slot) => ({ slot }));
-  it('moves an accessory several places in one drop; the main lift stays first', () => {
+  it('moves an exercise several places in one drop; Story 22: the main lift can move too', () => {
     expect(moveTo(rows('main', 'A1', 'A2', 'B'), 3, 1).map((r) => r.slot)).toEqual(['main', 'B', 'A1', 'A2']);
-    expect(moveTo(rows('main', 'A1', 'A2', 'B'), 1, 0).map((r) => r.slot)).toEqual(['main', 'A1', 'A2', 'B']);
-    expect(moveTo(rows('main', 'A1', 'A2', 'B'), 0, 3).map((r) => r.slot)).toEqual(['main', 'A1', 'A2', 'B']);
+    expect(moveTo(rows('main', 'A1', 'A2', 'B'), 1, 0).map((r) => r.slot)).toEqual(['A1', 'main', 'A2', 'B']);
+    expect(moveTo(rows('main', 'A1', 'A2', 'B'), 0, 3).map((r) => r.slot)).toEqual(['A1', 'A2', 'B', 'main']);
+    expect(moveTo(rows('main', 'A1'), 0, 5).map((r) => r.slot)).toEqual(['main', 'A1']);
   });
   it('the drop index counts the other rows above the finger', () => {
     // rows at 25, 75, 125, 175; dragging row 1 down to y = 150 → lands after rows 0 and 2

@@ -9,6 +9,7 @@ import { dayOrderFor, planDates, type DayOrderSource } from './schedule';
 import {
   cycleOutcome,
   DAY_LIFT,
+  isKeySet,
   LIFTS,
   type CycleOutcome,
   type Day,
@@ -17,6 +18,7 @@ import {
   type Week,
   TM_SHARE,
 } from './program';
+import { mainAfterWork } from './mainOrder';
 
 /** TM per lift for a cycle: the latest record (by createdAt) with effectiveCycle ≤ cycle. Missing lift → null. */
 export function tmsForCycle(records: readonly TmRecord[], cycle: number): Record<LiftId, number | null> {
@@ -161,12 +163,15 @@ export function cycleOutcomes(sessions: readonly WorkoutSession[], cycle: number
   const sets: Record<LiftId, LoggedMainSet[]> = { squat: [], bench: [], rdl: [], ohp: [] };
   for (const s of sessions) {
     if (s.cycle !== cycle || s.status !== 'done') continue;
+    // Story 22 (PB-5.4): a main lift done after other work doesn't count a short key set as a miss.
+    const fatigued = mainAfterWork(s);
     for (const ex of s.exercises) {
       if (ex.slot !== 'main') continue;
       const lift = DAY_LIFT[s.day];
       for (const a of ex.actual) {
         const p = ex.prescription.find((x) => x.order === a.order);
         if (!p || p.kind === 'accessory') continue;
+        if (fatigued && isKeySet(p.kind) && a.done && a.reps !== null && a.reps < p.repMin) continue;
         sets[lift].push({ kind: p.kind, targetReps: p.repMin, actualReps: a.reps, done: a.done, pain: a.pain });
       }
     }

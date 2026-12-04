@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { DialogBar } from '../../components/DialogBar';
 import { GymCharacter } from '../../components/GymCharacter';
@@ -27,7 +27,8 @@ import { buildSession, liftOutlook, SESSION_BUDGET_MIN, type PlannedSession } fr
 import { createSession, infoFor, lastSessionIdFor, lastSetsFor, summarize, swapInSession, type SessionSummary } from '../../lib/training/sessionLog';
 import { fmtDate } from '../../lib/format';
 import { applyOrder, orderOf } from '../../lib/training/order';
-import { ReorderList } from './ReorderList';
+// Story 22: lazy, so the workout chunk has room (D-030 budgets).
+const ReorderList = lazy(() => import('./ReorderList'));
 import { CARDIO_MINUTES, plannedCardio } from '../../lib/training/cardio';
 import { CardioCard, cardioValue } from './CardioCard';
 import { CoachReport } from './CoachReportLazy';
@@ -50,6 +51,7 @@ import {
   isNoChange,
   mergeOptions,
   repsShort,
+  noteIntent,
   type CheckinOption,
   type CheckinFlag,
   type ReviewItem,
@@ -57,6 +59,7 @@ import {
 import { UnitSwitch } from './SetupView';
 import { fmtBoth, fmtIn, fromDisplay, fmtRest } from './units';
 import { useCloudPaired } from '../../hooks/useCoach';
+import { t22 } from '../../i18n/s22';
 
 const LIFT_KEY: Record<LiftId, StringKey> = { squat: 'exercise.squat', bench: 'exercise.bench', rdl: 'exercise.rdl', ohp: 'exercise.ohp' };
 
@@ -432,6 +435,8 @@ function LiveSession({
   const bodyWeightKg = useBodyWeightKg();
   const [pending, setPending] = useState<{ index: number; order: number; proposal: CheckinProposal } | null>(null);
   const [thinking, setThinking] = useState<number | null>(null);
+  /** Story 22 (OBS-E46BD9): the exercise whose note named another machine (its swap list opens). */
+  const [swapNudge, setSwapNudge] = useState<number | null>(null);
   const [restEnds, setRestEnds] = useState<number | null>(null);
   // Story 8: the header only shows whole minutes, so the session itself ticks once a minute.
   const now = useNow(60_000);
@@ -501,6 +506,8 @@ function LiveSession({
     if (!fresh) return;
     const next = swapInSession(session, index, fresh);
     if (!next) return;
+    setSwapNudge(null);
+    setPending(null);
     if (keep) void setSlotChoice(slotKey(session.day, slot, session.block), to);
     save(next);
   };
@@ -539,7 +546,19 @@ function LiveSession({
       setPending(null);
       return; // Hurts: the exercise stops with plain text, no proposal.
     }
-    if (flag) offer(index, order, updated, flag, t(`checkin.rule.${flag}${updated.slot === 'main' ? 'Main' : ''}` as StringKey));
+    if (flag) offer(index, order, updated, flag, flag === 'stop' ? t22(updated.slot === 'main' ? 'rule.stopMain' : 'rule.stop') : t(`checkin.rule.${flag}${updated.slot === 'main' ? 'Main' : ''}` as StringKey));
+    // Story 22: a typed note is read on the phone first. "No more sets" ends the exercise as Philip's pick
+    // (OBS-C76DE3); "I'm on another machine" opens the swap list (OBS-E46BD9). Neither waits for Gemini.
+    const intent = !flag && note ? noteIntent(note) : null;
+    if (intent === 'stop') {
+      offer(index, order, updated, 'stop', t22(updated.slot === 'main' ? 'rule.stopMain' : 'rule.stop'));
+      return;
+    }
+    if (intent === 'machine' && updated.slot !== 'main') {
+      setPending(null);
+      setSwapNudge(index);
+      return;
+    }
     if (!(ask && note && (profile?.geminiKey || cloud))) return;
     setThinking(index);
     try {
@@ -569,6 +588,8 @@ function LiveSession({
       if (reply?.stop) {
         save({ ...session, exercises: session.exercises.map((e, i) => (i === index ? { ...updated, actual: logged.map((x) => (x.order === order ? { ...x, pain: true } : x)) } : e)) });
         setPending(null);
+      } else if (reply?.change.endAll) {
+        offer(index, order, updated, 'stop', reply.message || t22(updated.slot === 'main' ? 'rule.stopMain' : 'rule.stop'));
       } else if (reply) {
         const rules = flag ? checkinOptions(flag, updated, order, laterCount(index), unitStep) : [];
         const ai: CheckinOption = { id: 'ai', group: 'ai', scope: 'exercise', change: reply.change };
@@ -585,7 +606,16 @@ function LiveSession({
   const missed = (index: number, order: number, ex: SessionExercise) => {
     const short = repsShort(ex, order);
     if (short < 2 || remainingWork(ex).length === 0) return;
-    offer(index, order, ex, 'heavy', t('checkin.miss', { n: short }));
+    // Story 22 (OBS-C76DE3): he already said he's done on this set: end it, don't ask for lighter sets.
+    const a = ex.actual.find((x) => x.order === order);
+    if (a?.flag === 'stop' || (!a?.flag && a?.note && noteIntent(a.note) === 'stop')) {
+      offer(index, order, ex, 'stop', t22(ex.slot === 'main' ? 'rule.stopMain' : 'rule.stop'));
+      return;
+    }
+    // A move with no weight to take off (OBS-70CF9A) says so; Philip chases reps instead.
+    const p = ex.prescription.find((x) => x.order === order);
+    const noLoad = !!infoFor(ex.exerciseId).noLoad || ((p?.kg ?? null) === null && !!infoFor(ex.exerciseId).bodyweight);
+    offer(index, order, ex, 'heavy', noLoad ? t22('miss.bw', { n: short }) : t('checkin.miss', { n: short }));
   };
   const accept = (picked: readonly CheckinOption[]) => {
     if (!pending) return;
@@ -613,7 +643,10 @@ function LiveSession({
     save({ ...session, exercises });
     void setDayOrder(session.day, orderOf(exercises));
   };
-  const canReorder = session.exercises.filter((e) => e.slot !== 'main').length > 1;
+  // Story 22 (PB-5.4): the main lift can move too.
+  const canReorder = session.exercises.length > 1;
+  // Listed after other work today: say so up front (the reading itself is `mainAfterWork`, from done sets).
+  const mainLater = session.exercises.findIndex((e) => e.slot === 'main') > 0;
   // Older in-progress sessions have no cardio yet: show the plan, store it on first edit.
   const cardio = session.cardio ?? plannedCardio(cycle.phase, program.treadmill?.scale ?? (program.weightUnit === 'lb' ? 'mph' : 'kmh'), cycle.cardioMin);
 
@@ -665,10 +698,14 @@ function LiveSession({
           {t('reorder.tip')}
         </button>
       )}
-      {reordering && <ReorderList exercises={session.exercises} onSave={saveOrder} onCancel={() => setReordering(false)} />}
+      {reordering && (
+        <Suspense fallback={null}>
+          <ReorderList exercises={session.exercises} onSave={saveOrder} onCancel={() => setReordering(false)} />
+        </Suspense>
+      )}
       {!reordering && session.exercises.map((ex, i) => (
         <ExerciseCard
-          key={`${ex.slot}-${ex.exerciseId}`}
+          key={`${ex.slot}-${ex.exerciseId}${ex.continues ? '-c' : ''}`}
           ex={ex}
           at={{ cycle: session.cycle, week: session.week }}
           day={session.day}
@@ -678,6 +715,8 @@ function LiveSession({
           onChange={(next) => save({ ...session, exercises: session.exercises.map((e, j) => (j === i ? next : e)) })}
           onRest={startRest}
           onSwap={(to, keep) => swap(i, to, keep)}
+          swapNudge={swapNudge === i}
+          notice={ex.slot === 'main' && mainLater ? t22('order.afterWork') : null}
           swapPreviewKg={(to) => swapPreview(i, to)}
           onCheckin={(order, flag, note, ask) => void checkin(i, order, flag, note, ask)}
           onMissed={(order, next) => missed(i, order, next)}

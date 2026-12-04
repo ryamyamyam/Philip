@@ -8,6 +8,7 @@ import { setRir } from '../playbook/loadContext';
 import { e1rmEpley, PB_LOADS } from '../playbook/rules';
 import { isKeySet, type LiftId } from './program';
 import type { E1rmPoint } from './progress';
+import { mainAfterWork } from './mainOrder';
 
 /**
  * e1RM points per session (feeds the Strength charts and Progress estimation). Story 21 (PB-8.1): Epley
@@ -18,14 +19,21 @@ import type { E1rmPoint } from './progress';
  */
 export function e1rmPoints(sessions: readonly WorkoutSession[], liftOf: (exerciseId: string) => LiftId | null): E1rmPoint[] {
   const pts: E1rmPoint[] = [];
-  for (const s of sessions) {
+  const last: Partial<Record<LiftId, number>> = {};
+  // Story 22 (PB-5.4): sessions in date order, so a fatigued day compares with the point before it.
+  for (const s of [...sessions].sort((a, b) => a.date.localeCompare(b.date))) {
     if (s.status !== 'done') continue;
+    const fatigued = mainAfterWork(s);
     for (const ex of s.exercises) {
       if (ex.slot !== 'main' || ex.skipped || ex.otherMachine) continue;
       const lift = liftOf(ex.exerciseId);
       if (!lift) continue;
       const best = bestQualifyingE1rm(ex);
-      if (best !== null) pts.push({ date: s.date, lift, e1rmKg: best });
+      if (best === null) continue;
+      // A main lift done after other work only counts when it beats the last point (never pulls it down).
+      if (fatigued && last[lift] !== undefined && best < (last[lift] as number)) continue;
+      pts.push({ date: s.date, lift, e1rmKg: best });
+      last[lift] = best;
     }
   }
   return pts.sort((a, b) => a.date.localeCompare(b.date));

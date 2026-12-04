@@ -521,7 +521,7 @@ function actual(x: unknown, path: string): ActualSet {
     done: bool(o, 'done'),
     pain: bool(o, 'pain'),
     copiedFromOrder: bool(o, 'copiedFromOrder'),
-    ...(o.flag != null ? { flag: oneOf(o, 'flag', ['breath', 'heavy', 'easy', 'pain'] as const, path) } : {}),
+    ...(o.flag != null ? { flag: oneOf(o, 'flag', ['breath', 'heavy', 'easy', 'stop', 'pain'] as const, path) } : {}),
     ...(o.note != null ? { note: str(o, 'note', path, 1000) } : {}),
   };
 }
@@ -538,6 +538,8 @@ function exercise(x: unknown, path: string): SessionExercise {
     ...(o.skipped === true ? { skipped: true } : {}),
     ...(o.noteSavedAt != null ? { noteSavedAt: num(o, 'noteSavedAt', path, 0) } : {}),
     ...(o.otherMachine === true ? { otherMachine: true } : {}),
+    ...(o.endedEarly === true ? { endedEarly: true } : {}),
+    ...(o.continues === true ? { continues: true } : {}),
     ...(o.heavyOk === true ? { heavyOk: true } : {}),
     ...(o.originalPrescription != null
       ? { originalPrescription: list(o.originalPrescription, `${path}.originalPrescription`).map((s, i) => prescribed(s, `${path}.originalPrescription[${i}]`)) }

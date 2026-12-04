@@ -11,6 +11,7 @@ import { Icon } from '../../components/Icon';
 import { useToast } from '../../components/Toast';
 import { deleteWorkoutSession, LockedSessionError, OpenSessionError, reopenWorkoutSession } from '../../db/repo';
 import type { CycleRecord, Profile, TmRecord, TrainingProgram, WeightEntry, WorkoutSession, YMD } from '../../db/types';
+import { t22 } from '../../i18n/s22';
 import { t, type StringKey } from '../../i18n';
 import { tp } from '../../i18n/playbook';
 import { addDays, todayYmd } from '../../lib/date';
@@ -581,7 +582,7 @@ function SessionLog({ session, unit }: { session: WorkoutSession; unit: 'kg' | '
       {session.exercises.map((e) => {
         const done = e.actual.filter((a) => a.done);
         return (
-          <li key={e.slot} className="small num">
+          <li key={`${e.slot}-${e.exerciseId}${e.continues ? '-c' : ''}`} className="small num">
             <strong>{t(`exercise.${e.exerciseId}` as StringKey)}</strong>{' '}
             {e.swappedFrom ? <span className="cal-flag">({t('cal.swappedFrom', { name: t(`exercise.${e.swappedFrom}` as StringKey) })}) </span> : null}
             {e.skipped
@@ -596,7 +597,7 @@ function SessionLog({ session, unit }: { session: WorkoutSession; unit: 'kg' | '
               .map((a) => (
                 <span key={a.order} className="cal-flag">
                   {' '}
-                  · {t('session.setN', { n: a.order + 1 })}: {a.flag ? t(`checkin.flag.${a.flag}` as StringKey) : ''}
+                  · {t('session.setN', { n: a.order + 1 })}: {a.flag ? (a.flag === 'stop' ? t22('flag.stop') : t(`checkin.flag.${a.flag}` as StringKey)) : ''}
                   {a.note ? ` “${a.note}”` : ''}
                 </span>
               ))}

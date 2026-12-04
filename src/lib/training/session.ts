@@ -214,12 +214,15 @@ function accessory(input: SessionInput, block: Block, slot: Slot, unit: PlateUni
   // Story 17 (OBS-0E95EF, PB-4.8): bodyweight moves progress by reps, then sets, then (his yes) added load.
   if (info.bodyweight) {
     const bw = nextBodyweight(last, sets, m.repMin, m.repMax, input.bodyWeightKg ?? null, PB_BODYWEIGHT);
-    let added: number | null = bw.addedKg > 0 ? bw.addedKg : null;
+    // Story 22 (OBS-70CF9A): a no-load move never carries added load, and at the top of the range Philip
+    // slows the reps down instead of offering weight.
+    if (info.noLoad && bw.change === 'offerLoad') bw.change = 'top';
+    let added: number | null = bw.addedKg > 0 && !info.noLoad ? bw.addedKg : null;
     let reps = bw.targetReps;
     let n = input.week === DELOAD_WEEK ? rules.sets : bw.sets;
     const o = input.override?.(id) ?? null;
     if (o) {
-      if (o.kg !== null) added = o.kg > 0 ? o.kg : null;
+      if (o.kg !== null && !info.noLoad) added = o.kg > 0 ? o.kg : null;
       if (o.reps !== null) reps = o.reps;
       if (o.sets !== null) n = o.sets;
     }

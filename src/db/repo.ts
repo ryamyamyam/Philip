@@ -423,7 +423,8 @@ export async function saveWorkoutSession(session: WorkoutSession, database: Phil
     // exercise in the slot, chosen from Philip's approved list) brings that exercise's own orders.
     // Matched by slot, not position: the owner can reorder the day (Story 7).
     const exercises = session.exercises.map((e) => {
-      const old = existing.exercises.find((o) => o.slot === e.slot);
+      // Story 22: a mid-exercise swap leaves two entries in one slot; match the exercise too.
+      const old = existing.exercises.find((o) => o.slot === e.slot && o.exerciseId === e.exerciseId && !!o.continues === !!e.continues) ?? existing.exercises.find((o) => o.slot === e.slot);
       // A mid-workout change the owner OK'd (applyCheckin) is the one other way orders move.
       const keep = old && old.exerciseId === e.exerciseId && !e.originalPrescription;
       return { ...e, prescription: keep ? old.prescription : e.prescription };

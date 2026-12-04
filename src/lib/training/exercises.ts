@@ -32,10 +32,16 @@ export interface ExerciseInfo {
   barbell?: boolean;
   /** Two dumbbells, one per hand (Story 7, OBS-C94181): the weight is per hand and reads "2 × 12.5 kg". */
   pair?: boolean;
+  /**
+   * Story 22 (OBS-70CF9A): a bodyweight move that never takes added load (hanging and floor core moves,
+   * ball and slider curls). No weight field, no load options: it progresses by reps and sets only.
+   */
+  noLoad?: boolean;
 }
 
 const ps = { perSide: true } as const;
 const bw = { bodyweight: true } as const;
+const bw0 = { bodyweight: true, noLoad: true } as const;
 const bb = { barbell: true } as const;
 const timed = { timed: true } as const;
 const db2 = { pair: true } as const;
@@ -47,11 +53,11 @@ export const EXERCISES = {
   // Day 1
   'bulgarian-split-squat': { ...ps, ...db2 }, 'hack-squat': {}, 'single-leg-leg-press': ps, 'leg-press': {}, 'pendulum-squat': {},
   'ffe-reverse-lunge': { ...ps, ...db2 }, 'walking-lunge': { ...ps, ...db2 }, 'goblet-squat': {}, 'heel-raised-db-squat': {}, 'belt-squat': {},
-  'lying-leg-curl': {}, 'seated-leg-curl': {}, 'swiss-ball-leg-curl': bw, 'single-leg-seated-curl': ps,
-  'nordic-curl': bw, 'glute-ham-raise': bw, 'single-leg-leg-curl': ps, 'slider-leg-curl': bw,
-  'hanging-knee-raise': bw, 'captains-chair-raise': bw, 'reverse-crunch': bw, 'cable-crunch': {}, 'machine-crunch': {},
-  'decline-crunch': bw, 'ab-wheel': bw, 'ball-rollout': bw, 'body-saw': bw, 'pallof-press': ps,
-  'dead-bug': { ...bw, ...ps }, 'side-plank': { ...bw, ...ps, ...timed },
+  'lying-leg-curl': {}, 'seated-leg-curl': {}, 'swiss-ball-leg-curl': bw0, 'single-leg-seated-curl': ps,
+  'nordic-curl': bw, 'glute-ham-raise': bw, 'single-leg-leg-curl': ps, 'slider-leg-curl': bw0,
+  'hanging-knee-raise': bw0, 'captains-chair-raise': bw0, 'reverse-crunch': bw0, 'cable-crunch': {}, 'machine-crunch': {},
+  'decline-crunch': bw, 'ab-wheel': bw0, 'ball-rollout': bw0, 'body-saw': bw0, 'pallof-press': ps,
+  'dead-bug': { ...bw0, ...ps }, 'side-plank': { ...bw, ...ps, ...timed },
   // Day 2
   'cs-db-row': db2, 'seal-row': bb, 'cs-tbar-row': {}, 'seated-cable-row': {}, 'machine-row': {}, 'wide-cable-row': {},
   'barbell-row': bb, 'pendlay-row': bb, 'tbar-row': {}, 'single-arm-db-row': ps, 'single-arm-cable-row': ps, 'meadows-row': ps,

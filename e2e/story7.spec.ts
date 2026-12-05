@@ -57,10 +57,10 @@ test('OBS-F52773: move A2 above A1; the order is remembered for the day and can 
   await setUpAndOpenDay1(page);
   await main(page).getByRole('button', { name: 'Start workout' }).click();
   await expect(card(page, 1)).toContainText('Bulgarian split squat');
-  // Story 10 (OBS-DD5F16): reorder mode. Main lift can't move; A1 can't go above it.
+  // Story 10 (OBS-DD5F16): reorder mode. Story 22 (PB-5.4): the main lift moves too; only the top row can't go up.
   await main(page).getByRole('button', { name: 'Change the order (or long-press a title)' }).click();
-  await expect(main(page).getByRole('button', { name: 'Move Back squat up' })).toHaveCount(0);
-  await expect(main(page).getByRole('button', { name: 'Move Bulgarian split squat up' })).toBeDisabled();
+  await expect(main(page).getByRole('button', { name: 'Move Back squat up' })).toBeDisabled();
+  await expect(main(page).getByRole('button', { name: 'Move Bulgarian split squat up' })).toBeEnabled();
   await main(page).getByRole('button', { name: 'Move Lying leg curl up' }).click();
   await main(page).getByRole('button', { name: 'Save order' }).click();
   await expect(card(page, 0)).toContainText('Back squat');

@@ -68,11 +68,11 @@ test.describe('Session fixes (Story 6, T-021)', () => {
     await core.getByRole('button', { name: /Reverse crunch/ }).click();
     await expect(main(page).getByRole('region', { name: /Reverse crunch/ })).toBeVisible();
 
-    // A logged exercise offers Skip instead of a swap.
+    // Story 22 (OBS-E46BD9): a logged exercise can still swap; the done sets stay logged under it.
     const rc = main(page).getByRole('region', { name: /Reverse crunch/ });
     await rc.getByRole('button', { name: 'Set 1: as ordered' }).click();
     await rc.getByRole('button', { name: 'Swap' }).click();
-    await expect(rc).toContainText('Sets logged. Skip the rest instead.');
+    await expect(rc).toContainText('Sets done stay logged under Reverse crunch');
 
     // Sticky only for the kept one.
     const choices = await page.evaluate(

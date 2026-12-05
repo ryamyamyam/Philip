@@ -455,4 +455,5 @@ Format: **Decision · Reason · Alternatives · Consequences · Date · Decided 
 - **Reason:** owner reports and ask; Nunes et al. 2021 (order affects strength in the first exercises, not hypertrophy).
 - **Alternatives:** keep main first and add incline as an extra on bench day (owner: upper chest beats the bench PR); a separate "swap" record type instead of two entries in one slot (more migration for the same result).
 - **Consequences:** no Dexie version change; optional fields only (`SessionExercise.endedEarly`, `continues`; flag `stop`), accepted by `trainingBackup.ts`; `schemaVersion` 1. Tests: `lib/training/story22.test.ts`; Story 7 and 10 order tests updated for the movable main lift.
+- **Budgets:** first-screen JS 177.0 / 177 KB; largest lazy chunk 28.5 / 30 KB (ReorderList and StartCycleView made lazy); **Precache 1380 → 1390 KB — approved by the owner on 2026-12-04** (1384.9 KB measured with the `VITE_PUSH_*` settings set, as CI does).
 - **Date:** 2026-12-04 · **By:** Ryan (owner reports and ask) · **Status:** Implemented, 0.22.1

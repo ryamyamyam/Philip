@@ -17,7 +17,7 @@ export const BUDGET = {
   /** Largest lazy chunk (gzip). */
   lazyChunkGzKb: 30,
   /** Everything the service worker precaches (raw bytes on the phone). */
-  precacheKb: 1380, // D-044 (Story 21, 2026-12-01; approved by the owner 2026-12-01): RIR e1RM, Goals by goal, Est. 1RM view, custom export, time-driven Focus (1376 in CI). Measure with VITE_PUSH_URL / VITE_PUSH_VAPID_KEY set, as CI does: the rest-alert code adds ~6 KB; D-043 (Story 20, 2026-12-01; approved by the owner 2026-12-01): gap confession, PB-9.2, Focus (1348); D-042 (Story 19, 2026-11-30; approved by the owner 2026-12-01): more swap options, own exercises, Time away, chart scale (1318); D-039 (owner, 2026-11-15): Story 16's playbook, plausibility, notes and strength code (1260); D-040 (owner, 2026-11-17): Story 17's today's line, moves, swaps, treadmill read (1300)
+  precacheKb: 1390, // D-045 (Story 22, 2026-12-04; approved by the owner 2026-12-04): Done for this one, no-load moves, swap mid-exercise, movable main lift. D-044 (Story 21, 2026-12-01; approved by the owner 2026-12-01): RIR e1RM, Goals by goal, Est. 1RM view, custom export, time-driven Focus (1376 in CI). Measure with VITE_PUSH_URL / VITE_PUSH_VAPID_KEY set, as CI does: the rest-alert code adds ~6 KB; D-043 (Story 20, 2026-12-01; approved by the owner 2026-12-01): gap confession, PB-9.2, Focus (1348); D-042 (Story 19, 2026-11-30; approved by the owner 2026-12-01): more swap options, own exercises, Time away, chart scale (1318); D-039 (owner, 2026-11-15): Story 16's playbook, plausibility, notes and strength code (1260); D-040 (owner, 2026-11-17): Story 17's today's line, moves, swaps, treadmill read (1300)
 };
 
 const files = [];

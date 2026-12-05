@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ActualSet, SessionExercise } from '../../db/types';
 import { t, type StringKey } from '../../i18n';
 import { tp, type PlaybookKey } from '../../i18n/playbook';
@@ -103,9 +103,14 @@ export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, 
   const pair = !!info.pair;
   const [noteOpen, setNoteOpen] = useState(ex.note !== '');
   const [swapOpen, setSwapOpen] = useState(false);
+  const swapRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (swapNudge) setSwapOpen(true);
   }, [swapNudge]);
+  // Story 22: the list opens at the card's foot; bring it into view when Philip opened it from a note.
+  useEffect(() => {
+    if (swapNudge && swapOpen) swapRef.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+  }, [swapNudge, swapOpen]);
   const [keep, setKeep] = useState(false);
   const stopped = ex.actual.some((a) => a.pain);
   const anyDone = ex.actual.some((a) => a.done);
@@ -268,7 +273,7 @@ export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, 
       {noteOpen && <NoteField label={t('session.note')} value={ex.note} savedAt={ex.noteSavedAt ?? null} onSave={(note) => onChange({ ...ex, note, noteSavedAt: Date.now() })} />}
 
       {swapOpen && menu && (
-        <div className="ex-swap" role="group" aria-label={t('session.swapTitle')}>
+        <div ref={swapRef} className="ex-swap" role="group" aria-label={t('session.swapTitle')}>
           <>
               {swapNudge && <p className="small">{t22('swap.nudge')}</p>}
               <p className="small">{anyDone ? t22('swap.split', { name: exName(ex.exerciseId) }) : t('session.swapHint')}</p>
@@ -287,7 +292,7 @@ export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, 
                   >
                     {exName(id)}
                     {id === menu.pick ? ` · ${t('session.philipsPick')}` : ''}
-                    {kg !== null ? ` · ${pair ? t('session.pair', { w: fmtIn(kg, unit) }) : fmtIn(kg, unit)}` : ''}
+                    {kg !== null ? ` · ${infoFor(id).pair ? t('session.pair', { w: fmtIn(kg, unit) }) : fmtIn(kg, unit)}` : ''}
                   </button>
                 );
               })}

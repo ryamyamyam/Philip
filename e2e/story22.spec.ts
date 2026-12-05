@@ -76,6 +76,9 @@ test('OBS-E46BD9: swap after a set is done; the note "I am using the other machi
   const swap = a1.getByRole('group', { name: /swap/i });
   await expect(swap).toContainText('Different machine? Pick it here.');
   await expect(swap).toContainText('Sets done stay logged under Bulgarian split squat');
+  await expect(swap).toBeInViewport();
+  // A machine reads as one weight, not "2 ×" per hand.
+  await expect(swap.getByRole('button', { name: /^Hack squat/ })).not.toContainText('2 ×');
   if (SHOTS) await a1.screenshot({ path: `${SHOTS}/obs-e46bd9-swap.png` });
   await swap.getByRole('button', { name: /^Hack squat/ }).click();
   const hack = main(page).getByRole('region', { name: 'Hack squat', exact: true });

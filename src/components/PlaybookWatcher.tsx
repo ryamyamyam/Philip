@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { markPlaybookFresh, needsPlaybookUpdate, type UpdateKind } from '../db/playbookRepo';
 import { useUI } from '../ui';
+import { watchMeals } from './reminderHook';
 
 /**
  * Story 16 §3.2: on the first launch of 0.16.1, an install with a plan or a program gets the
@@ -11,6 +12,8 @@ export default function PlaybookWatcher({ busy }: { busy: boolean }) {
   const { openSheet } = useUI();
   const [need, setNeed] = useState<UpdateKind | null>(null);
   // Story 17: the 0.17.1 maintenance re-check (PB-2.2) comes after Story 16's, once, the same way.
+  // Story 24: meal reminders learn about logged meals (once per app run).
+  useEffect(() => watchMeals(), []);
   useEffect(() => {
     void (async () => {
       const pb = await needsPlaybookUpdate();

@@ -311,3 +311,8 @@ These are the seams that keep parallel work safe. Changing any of them is an arc
 - **Progress:** `sessionLog.ts#forProgress` (single place): used by `lastSetsFor/lastSessionIdFor/countsForProgress`, `loadContext#historyFor`, `strength/e1rm.ts#sessionE1rm/lastWeekLine`, `StrengthStrip`, `projection.ts`.
 - **Backup:** `trainingBackup.ts` validates the new fields and `machinePhotos` (JPEG/PNG data URLs only); `exportTraining` reads photos from `meta`; `restoreTraining` writes them (replace clears old ones). `backup.ts` export/restore transactions include `meta`.
 - **Strings:** `i18n/s23.ts` (`t23`, Story 23 chunk) and `i18n/s23gym.ts` (`t23g`, GymSettings chunk).
+
+## Story 24 (D-047)
+- **Worker:** `push-worker/src/reminders.js` (`checkConfig`, `zoned`, `atLocal`, `mealEvents`, `due`, `checkMeal`, `checkWorkout`, `prune`; types in `reminders.d.ts` for the app's contract test); `index.js` `remindersRoute` + `Reminders` Durable Object (binding `REMINDERS`, migration `v3`). `/timer` passes `silent`.
+- **App:** `services/reminders.ts` (settings in `meta` `reminders`, `configBody`, `saveReminders`, `resyncReminders`, `mealLogged`, `workoutPing`, `stopReminders`, `scheduleRest`), strings `i18n/s24.ts` (`t24`). `components/reminderHook.ts#watchMeals` (Dexie hook, from `PlaybookWatcher`). `SessionView` loads the service on demand for the rest push, ticked sets, finish and discard. `views/ReminderSettings.tsx` (lazy, in Training › Rest). `restPush.scheduleRestAlert(…, silent)`. `sw-template.js`: `type: 'reminder'`, `silent`, every push shown.
+- **Leave question:** `machines.ts#shouldAskLeave` also after `IDLE_ASK_MIN` (30) since the last ticked set.

@@ -1,0 +1,138 @@
+/**
+ * Story 24 (D-047): reminders through the push Worker (meals not logged, workout still open). The
+ * Worker keeps the settings and Philip's lines, which meals were logged today and the last set time;
+ * no food or lift data. Every call is fire-and-forget with a 3 s timeout: offline means no reminder
+ * change, and the next app open sends the settings again (`resyncReminders`).
+ */
+import { db } from '../db/db';
+import { todayYmd } from '../lib/date';
+import { t24, type S24Key } from '../i18n/s24';
+import { pushConfig, scheduleRestAlert, type PushConfig, type StoredSubscription } from './restPush';
+
+/** Device setting in `meta` (not in backups, like the push subscription). */
+export const REMINDERS_KEY = 'reminders';
+const SUB_KEY = 'restAlertSub'; // META.restAlertSub (repo.ts), spelled here to keep repo off this chunk's imports
+
+export const MEALS = ['breakfast', 'lunch', 'dinner'] as const;
+export type ReminderMeal = (typeof MEALS)[number];
+
+export interface ReminderSettings {
+  meals: boolean;
+  nag: boolean;
+  times: Record<ReminderMeal, string>;
+  workout: boolean;
+  /** Sound and vibration on notifications (false = silent). */
+  sound: boolean;
+}
+
+/** Owner's defaults (2026-12-06): breakfast 11:00, lunch 14:00, dinner 20:00, every day; all on. */
+export const DEFAULT_REMINDERS: ReminderSettings = {
+  meals: true,
+  nag: true,
+  times: { breakfast: '11:00', lunch: '14:00', dinner: '20:00' },
+  workout: true,
+  sound: true,
+};
+
+const getMeta = async <T>(key: string): Promise<T | null> => ((await db.meta.get(key))?.value as T | undefined) ?? null;
+
+export async function readReminders(): Promise<ReminderSettings> {
+  const s = await getMeta<Partial<ReminderSettings>>(REMINDERS_KEY);
+  return { ...DEFAULT_REMINDERS, ...(s ?? {}), times: { ...DEFAULT_REMINDERS.times, ...(s?.times ?? {}) } };
+}
+
+async function call(path: string, method: string, body: unknown): Promise<boolean> {
+  const cfg = pushConfig();
+  if (!cfg) return false;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 3000);
+  try {
+    const res = await fetch(`${cfg.url}${path}`, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctl.signal });
+    return res.ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const line = (title: S24Key, body: S24Key) => ({ title: t24(title), body: t24(body) });
+
+/** The body PUT /reminders takes (exported for tests). */
+export function configBody(sub: StoredSubscription, s: ReminderSettings, tz: string) {
+  return {
+    subscription: sub,
+    tz,
+    silent: !s.sound,
+    meals: {
+      on: s.meals,
+      nag: s.nag,
+      times: s.times,
+      lines: Object.fromEntries(
+        MEALS.map((m) => [m, { first: line(`meal.${m}.1` as S24Key, `meal.${m}.1b` as S24Key), nag: line(`meal.${m}.2` as S24Key, `meal.${m}.2b` as S24Key) }]),
+      ),
+    },
+    workout: { on: s.workout, line: line('workout', 'workout.b') },
+  };
+}
+
+const tz = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+
+/** Saves the settings and sends them (with today's logged meals) to the Worker. False = not reached. */
+export async function saveReminders(s: ReminderSettings): Promise<boolean> {
+  await db.meta.put({ key: REMINDERS_KEY, value: s });
+  return resyncReminders();
+}
+
+/**
+ * Sends the settings and every meal already logged today. Called on each app open and after a change,
+ * so an offline log, a new time zone (travel) or new wording reaches the Worker.
+ */
+export async function resyncReminders(): Promise<boolean> {
+  const sub = await getMeta<StoredSubscription>(SUB_KEY);
+  if (!sub || !pushConfig()) return false;
+  const ok = await call('/reminders', 'PUT', configBody(sub, await readReminders(), tz()));
+  if (!ok) return false;
+  const today = todayYmd();
+  const logged = new Set((await db.foodEntries.where('date').equals(today).toArray()).map((e) => e.meal));
+  for (const m of MEALS) if (logged.has(m)) await mealLogged(today, m);
+  return true;
+}
+
+/** A meal was logged (any entry for that meal on that date). Snacks don't count. */
+export async function mealLogged(date: string, meal: string): Promise<void> {
+  if (!(MEALS as readonly string[]).includes(meal)) return;
+  const sub = await getMeta<StoredSubscription>(SUB_KEY);
+  if (sub) await call('/reminders/meal', 'POST', { endpoint: sub.endpoint, date, meal });
+}
+
+/** The last ticked set (null = workout finished or discarded). */
+export async function workoutPing(lastSetAt: number | null): Promise<void> {
+  const sub = await getMeta<StoredSubscription>(SUB_KEY);
+  if (sub) await call('/reminders/workout', 'PUT', { endpoint: sub.endpoint, lastSetAt });
+}
+
+/** Rest alerts turned off (or the subscription dropped): forget the reminders too. */
+export async function stopReminders(sub: StoredSubscription): Promise<void> {
+  await call('/reminders', 'DELETE', { endpoint: sub.endpoint });
+}
+
+/** In-app haptic at the end of a rest, when the device supports it and sound is on. */
+export function buzz(): void {
+  try {
+    navigator.vibrate?.([80, 60, 80]);
+  } catch {
+    /* not supported */
+  }
+}
+
+/**
+ * Story 24: the rest alert comes 10 s before the end ("10 seconds. Up next: …"). A rest too short for
+ * that gets the old alert at the end. Silent when Sound and vibration is off.
+ */
+export async function scheduleRest(cfg: PushConfig, sub: StoredSubscription, ends: number, next: { name: string; n: number } | null, endTitle: string, endBody: string): Promise<boolean> {
+  const silent = !(await readReminders()).sound;
+  const soon = ends - 10_000;
+  if (soon - Date.now() >= 5_000) return scheduleRestAlert(cfg, sub, soon, t24('rest.soon'), next ? t24('rest.soonBody', { name: next.name, n: next.n }) : '', silent);
+  return scheduleRestAlert(cfg, sub, ends, endTitle, endBody, silent);
+}

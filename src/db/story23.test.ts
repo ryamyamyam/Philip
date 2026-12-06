@@ -206,6 +206,14 @@ describe('end time', () => {
     expect(shouldAskLeave({ ...s, status: 'done' }, at(20, 0))).toBe(false);
   });
 
+  it('Story 24: also asks 30 min after the last ticked set (the push says the same)', () => {
+    const s = withSets([at(9, 20)]);
+    expect(shouldAskLeave(s, at(9, 49))).toBe(false);
+    expect(shouldAskLeave(s, at(9, 50))).toBe(true);
+    expect(shouldAskLeave({ ...s, stayAck: at(9, 50) }, at(10, 10))).toBe(false);
+    expect(shouldAskLeave({ ...s, stayAck: at(9, 50) }, at(10, 20))).toBe(true);
+  });
+
   it('reads a clock time on the start day; earlier than the start means after midnight', () => {
     const start = at(22, 30);
     expect(endFromClock('23:45', start)).toBe(at(23, 45));

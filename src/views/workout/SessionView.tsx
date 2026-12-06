@@ -12,7 +12,7 @@ import { exerciseHistory } from '../../lib/coach/brief';
 import { useCycles, useMeta, useProfile, useWeightEntries, useWorkoutSessions } from '../../hooks/useData';
 import { historyFor, loadProfileFrom, roundingFor, sessionLoadCheck, traitsOf } from '../../lib/playbook/loadContext';
 import { pushback } from '../../lib/playbook/loads';
-import { beep, cancelRestAlert, pushConfig, scheduleRestAlert, type StoredSubscription } from '../../services/restPush';
+import { beep, cancelRestAlert, pushConfig, type StoredSubscription } from '../../services/restPush';
 import { newId } from '../../db/db';
 import type { CycleRecord, SessionExercise, TmRecord, TrainingProgram, WorkoutSession } from '../../db/types';
 import { incrementKg } from '../../lib/training/plates';
@@ -30,6 +30,8 @@ import { fmtDate } from '../../lib/format';
 import { applyOrder, orderOf } from '../../lib/training/order';
 // Story 22: lazy, so the workout chunk has room (D-030 budgets).
 const ReorderList = lazy(() => import('./ReorderList'));
+// Story 24 (D-047): reminders service (meals, workout still open, the 10 s rest alert).
+const reminders = () => import('../../services/reminders');
 // Story 23 (D-046): gym chip, "When did you leave?", end time, machine picker and calibration line.
 const S23 = () => import('./Story23');
 const GymChip = lazy(() => S23().then((m) => ({ default: m.GymChip })));
@@ -464,6 +466,9 @@ function LiveSession({
   const withEx = (i: number, ex: SessionExercise) => ({ ...session, exercises: session.exercises.map((e, j) => (j === i ? ex : e)) });
   const editExercise = (i: number, next: SessionExercise) => {
     save(withEx(i, next));
+    // Story 24: a newly ticked set pushes "workout still open" back to 30 min from now.
+    const was = session.exercises[i];
+    if (!session.editing && next.actual.some((a) => a.done && !was?.actual.find((x) => x.order === a.order)?.done)) void reminders().then((m) => m.workoutPing(Date.now()));
     // PB-8.6: the first done set on an uncalibrated machine is the feeler set; it sets the rest and is remembered.
     const mid = next.machineId;
     if (!mid || next.machineRatio !== undefined || !next.actual.some((a) => a.done)) return;
@@ -504,7 +509,11 @@ function LiveSession({
     const shownAt = Date.now();
     setTimesUp({ endedAt: restEnds, shownAt });
     alertPending.current = false; // the Worker already sent (or will send) it
-    if (!soundOff && document.visibilityState === 'visible' && shownAt - restEnds < 3000) beep();
+    if (!soundOff && document.visibilityState === 'visible' && shownAt - restEnds < 3000) {
+      beep();
+      // Story 24: a buzz too, where the phone allows it.
+      navigator.vibrate?.([80, 60, 80]);
+    }
     setRestEnds(null);
   });
   useAt(timesUp ? timesUp.shownAt + 8000 : null, () => setTimesUp(null));
@@ -522,7 +531,8 @@ function LiveSession({
     if (push && alertSub) {
       const body = next ? t('session.timesUpNextBody', { name: next.name, n: next.n }) : '';
       alertPending.current = true;
-      void scheduleRestAlert(push, alertSub, ends, t('session.timesUp'), body);
+      // Story 24: the push comes 10 s before the end (reminders chunk, loaded on demand).
+      void reminders().then((m) => m.scheduleRest(push, alertSub, ends, next, t('session.timesUp'), body));
     }
   };
   const stopRest = () => {
@@ -700,6 +710,7 @@ function LiveSession({
   const [endBad, setEndBad] = useState(false);
   const finish = () => {
     cancelAlert();
+    void reminders().then((m) => m.workoutPing(null));
     // Story 10 (OBS-7BAD75): a reopened log keeps its original finish time unless he changed it (Story 23).
     const finishedAt = endAt ?? leftAt ?? (session.editing && session.finishedAt ? session.finishedAt : Date.now());
     const done: WorkoutSession = { ...session, status: 'done', finishedAt };
@@ -852,6 +863,7 @@ function LiveSession({
           destructive
           onConfirm={() => {
             setDiscarding(false);
+            void reminders().then((m) => m.workoutPing(null));
             void deleteWorkoutSession(session.id).then(onDiscarded);
           }}
           onCancel={() => setDiscarding(false)}

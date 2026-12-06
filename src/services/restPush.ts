@@ -82,8 +82,8 @@ async function call(cfg: PushConfig, method: 'PUT' | 'DELETE', body: unknown): P
 }
 
 /** Replaces this device's pending rest alert. Resolves false when offline or the Worker refused. */
-export const scheduleRestAlert = (cfg: PushConfig, sub: StoredSubscription, fireAt: number, title: string, body: string) =>
-  call(cfg, 'PUT', { subscription: sub, fireAt, title, body });
+export const scheduleRestAlert = (cfg: PushConfig, sub: StoredSubscription, fireAt: number, title: string, body: string, silent = false) =>
+  call(cfg, 'PUT', { subscription: sub, fireAt, title, body, silent });
 
 export const cancelRestAlert = (cfg: PushConfig, sub: StoredSubscription) => call(cfg, 'DELETE', { endpoint: sub.endpoint });
 

@@ -27,8 +27,18 @@ export function barAt(bar: BarSetup, gym: Pick<Gym, 'plateUnit'> | null | undefi
   return { ...bar, plateUnit: gym.plateUnit, plates: gym.plateUnit === 'kg' ? KG_PLATES : LB_PLATES };
 }
 
-/** Ask "When did you leave?" when a live session has run this long since the start (or since "Still here"). */
-export function shouldAskLeave(session: Pick<WorkoutSession, 'startedAt' | 'stayAck' | 'editing' | 'status'>, now: number): boolean {
+/** Story 24: no set ticked for this long = the "workout still open" push, and the same question in the app. */
+export const IDLE_ASK_MIN = 30;
+
+/**
+ * Ask "When did you leave?" when a live session has run 2.5 h since the start, or (Story 24) no set was
+ * ticked for 30 min. "Still here" puts both off from that moment.
+ */
+export function shouldAskLeave(session: Pick<WorkoutSession, 'startedAt' | 'stayAck' | 'editing' | 'status' | 'exercises'>, now: number): boolean {
   if (session.editing || session.status !== 'in_progress') return false;
-  return now - (session.stayAck ?? session.startedAt) >= LEAVE_ASK_MIN * 60_000;
+  const since = session.stayAck ?? session.startedAt;
+  if (now - since >= LEAVE_ASK_MIN * 60_000) return true;
+  let last = 0;
+  for (const e of session.exercises) for (const a of e.actual) if (a.done && a.doneAt && a.doneAt > last) last = a.doneAt;
+  return last > 0 && now - Math.max(last, since) >= IDLE_ASK_MIN * 60_000;
 }

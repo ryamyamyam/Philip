@@ -7,8 +7,13 @@
 // is retried by alarm, with a push when it's ready. GET /coach/job?id= hands the answer over once.
 // GET /coach/ping checks the token. Prompts and replies are never logged; a queued one is deleted
 // when fetched, after 48 h at most.
+// Story 24 (D-047): PUT /reminders {subscription, tz, silent, meals, workout} keeps this device's reminder
+// settings; POST /reminders/meal {endpoint, date, meal} marks a meal logged; PUT /reminders/workout
+// {endpoint, lastSetAt} arms "workout still open" 30 min after the last set (null clears); DELETE
+// /reminders {endpoint} forgets everything. One Reminders object per device, like the rest timer.
 import { BadRequest, checkSubscription, checkTimer, cors, deviceName, rateLimit } from './timer.js';
 import { sendPush } from './webpush.js';
+import { checkConfig, checkMeal, checkWorkout, due, prune } from './reminders.js';
 import { checkCoach, COACH_RATE_PER_HOUR, generate, GIVE_UP_MS, JOB_TTL_MS, MAX_BODY, newJobId, nextRetryDelay, tokenOk } from './coach.js';
 
 const json = (status, data, headers) =>
@@ -23,6 +28,7 @@ export default {
     if (origin !== env.ALLOWED_ORIGIN) return json(403, { error: 'origin not allowed' }, headers);
     const url = new URL(request.url);
     if (url.pathname.startsWith('/coach')) return coachRoute(request, env, url, headers);
+    if (url.pathname.startsWith('/reminders')) return remindersRoute(request, env, url, headers);
     if (url.pathname !== '/timer' || (request.method !== 'PUT' && request.method !== 'DELETE')) return json(404, { error: 'not found' }, headers);
     if (Number(request.headers.get('Content-Length') ?? 0) > 4096) return json(413, { error: 'too large' }, headers);
     let body;
@@ -81,7 +87,7 @@ export class RestTimer {
     await this.storage.delete('timer');
     const status = await sendPush(
       timer.subscription,
-      { type: 'rest', title: timer.title, body: timer.body },
+      { type: 'rest', title: timer.title, body: timer.body, silent: !!timer.silent },
       { publicKey: this.env.VAPID_PUBLIC_KEY, privateKey: this.env.VAPID_PRIVATE_KEY, subject: this.env.VAPID_SUBJECT },
     );
     // Gone subscriptions (404/410): nothing else to clean up; the app re-subscribes when turned on again.
@@ -194,5 +200,110 @@ export class CoachQueue {
     } catch {
       /* the app polls on open anyway */
     }
+  }
+}
+
+/** Story 24: the /reminders routes. The device is named by its endpoint hash, as for /timer. */
+async function remindersRoute(request, env, url, headers) {
+  const routes = { '/reminders': ['PUT', 'DELETE'], '/reminders/meal': ['POST'], '/reminders/workout': ['PUT'] };
+  if (!routes[url.pathname]?.includes(request.method)) return json(404, { error: 'not found' }, headers);
+  if (Number(request.headers.get('Content-Length') ?? 0) > 8192) return json(413, { error: 'too large' }, headers);
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return json(400, { error: 'bad json' }, headers);
+  }
+  try {
+    const endpoint = checkSubscription(body?.subscription ?? { endpoint: body?.endpoint, keys: { p256dh: '', auth: '' } }).endpoint;
+    const stub = env.REMINDERS.get(env.REMINDERS.idFromName(await deviceName(endpoint)));
+    const res = await stub.fetch(`https://do${url.pathname}`, { method: request.method, body: JSON.stringify(body) });
+    return new Response(res.body, { status: res.status, headers: { 'Content-Type': 'application/json', ...headers } });
+  } catch (e) {
+    if (e instanceof BadRequest) return json(400, { error: e.message }, headers);
+    throw e;
+  }
+}
+
+/** Story 24: one device's reminders (settings, meals logged, the open workout) and its one alarm. */
+export class Reminders {
+  /** @param {any} state @param {any} env */
+  constructor(state, env) {
+    this.storage = state.storage;
+    this.env = env;
+    this.push = sendPush;
+  }
+
+  /** @param {Request} request */
+  async fetch(request) {
+    const now = Date.now();
+    const path = new URL(request.url).pathname;
+    const body = await request.json();
+    try {
+      const rl = rateLimit((await this.storage.get('stamps')) ?? [], now);
+      await this.storage.put('stamps', rl.stamps);
+      if (!rl.ok) return json(429, { error: 'slow down' });
+      if (request.method === 'DELETE') {
+        await this.storage.delete('config');
+        await this.storage.delete('state');
+        await this.storage.deleteAlarm();
+        return json(200, { ok: true });
+      }
+      const state = (await this.storage.get('state')) ?? { logged: {}, sent: [], workoutAt: null };
+      if (path === '/reminders') {
+        await this.storage.put('config', checkConfig(body));
+      } else if (path === '/reminders/meal') {
+        const m = checkMeal(body);
+        state.logged = { ...state.logged, [m.date]: [...new Set([...(state.logged[m.date] ?? []), m.meal])] };
+      } else {
+        state.workoutAt = checkWorkout(body, now);
+        state.sent = (state.sent ?? []).filter((k) => k !== 'workout');
+      }
+      await this.storage.put('state', state);
+      return json(200, { ok: true, next: await this.reschedule(now) });
+    } catch (e) {
+      if (e instanceof BadRequest) return json(400, { error: e.message });
+      throw e;
+    }
+  }
+
+  /** Sets the alarm for the next due reminder (or clears it). Returns that time. */
+  async reschedule(now) {
+    const config = await this.storage.get('config');
+    if (!config) {
+      await this.storage.deleteAlarm();
+      return null;
+    }
+    const { send, next: later } = due(config, (await this.storage.get('state')) ?? {}, now);
+    // Something already due (e.g. settings sent a few minutes after 11:00): wake now.
+    const next = send.length ? now : later;
+    if (next === null) await this.storage.deleteAlarm();
+    else await this.storage.setAlarm(next);
+    return next;
+  }
+
+  async alarm() {
+    const now = Date.now();
+    const config = await this.storage.get('config');
+    if (!config) return;
+    let state = (await this.storage.get('state')) ?? { logged: {}, sent: [], workoutAt: null };
+    const { send } = due(config, state, now);
+    const keys = { publicKey: this.env.VAPID_PUBLIC_KEY, privateKey: this.env.VAPID_PRIVATE_KEY, subject: this.env.VAPID_SUBJECT };
+    let gone = false;
+    for (const r of send) {
+      const status = await this.push(config.subscription, { type: 'reminder', title: r.title, body: r.body, tag: r.tag, url: r.url, silent: config.silent }, keys);
+      if (status === 404 || status === 410) gone = true;
+      state.sent = [...(state.sent ?? []), r.key];
+      if (r.key === 'workout') state.workoutAt = null;
+    }
+    if (gone) {
+      // The subscription is gone (app removed or alerts off): stop until the app sends settings again.
+      await this.storage.delete('config');
+      await this.storage.delete('state');
+      return;
+    }
+    state = prune(state, now, config.tz);
+    await this.storage.put('state', state);
+    await this.reschedule(now + 1);
   }
 }

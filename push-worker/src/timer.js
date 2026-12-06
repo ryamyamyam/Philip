@@ -39,7 +39,8 @@ export function checkTimer(body, now) {
   if (typeof b.fireAt !== 'number' || !Number.isFinite(b.fireAt)) throw new BadRequest('fireAt missing');
   if (b.fireAt < now - 5000 || b.fireAt > now + MAX_AHEAD_MS) throw new BadRequest('fireAt must be within 15 minutes');
   const text = (v, fallback) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, MAX_TEXT) : fallback);
-  return { subscription, fireAt: Math.max(now, b.fireAt), title: text(b.title, 'Time’s up.'), body: text(b.body, '') };
+  // Story 24: `silent` = no sound or vibration on the notification (his Settings choice).
+  return { subscription, fireAt: Math.max(now, b.fireAt), title: text(b.title, 'Time’s up.'), body: text(b.body, ''), silent: b.silent === true };
 }
 
 /** SHA-256 of the endpoint, hex: the Durable Object name for one device. */

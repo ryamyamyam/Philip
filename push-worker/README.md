@@ -93,3 +93,28 @@ The tests use Node's built-in test runner and nothing else:
 - the guards hold.
 
 `npx wrangler@4 deploy --dry-run` checks the config and bundle.
+
+## Reminders (Story 24, D-047)
+
+One `Reminders` Durable Object per device (named by the endpoint hash, like the rest timer). It keeps the app's reminder settings and Philip's lines, which of breakfast, lunch and dinner were logged on each of the last few days, and when the "workout still open" reminder is due. No food or lift data. One alarm: the next due reminder.
+
+| Method | Path | Body | Effect |
+|---|---|---|---|
+| `PUT` | `/reminders` | `{ subscription, tz, silent, meals: { on, nag, times, lines }, workout: { on, line } }` | Saves the settings (the app sends them on every open, so a new time zone or wording arrives). |
+| `POST` | `/reminders/meal` | `{ endpoint, date, meal }` | Breakfast, lunch or dinner was logged that day: its reminders don't fire. |
+| `PUT` | `/reminders/workout` | `{ endpoint, lastSetAt }` | "Still lifting?" 30 min after the last ticked set; `null` clears it. |
+| `DELETE` | `/reminders` | `{ endpoint }` | Forgets everything (rest alerts turned off). |
+
+- **Meals:** at each meal's time (default 11:00, 14:00, 20:00 in the phone's time zone) if it isn't logged, and again an hour later if it still isn't (when the follow-up is on). A reminder found more than 20 minutes late is skipped, not sent late.
+- **Silent:** `silent: true` asks for no sound or vibration; iOS may still follow its own Settings › Notifications.
+- **Gone subscription** (404/410 from the push service): the object forgets the settings until the app sends them again.
+- **Cost:** about 6 alarms a day plus a few requests per logged meal and workout set, well inside the free plan.
+
+### Deploy after Story 24
+
+The Worker needs a redeploy for the new Durable Object (migration `v3`); no new secrets:
+
+```sh
+cd push-worker
+npx wrangler@4 deploy
+```

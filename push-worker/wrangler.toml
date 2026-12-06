@@ -31,3 +31,12 @@ class_name = "CoachQueue"
 [[migrations]]
 tag = "v2"
 new_sqlite_classes = ["CoachQueue"]
+
+# Story 24 (D-047): reminders (meals, workout still open), one object per device.
+[[durable_objects.bindings]]
+name = "REMINDERS"
+class_name = "Reminders"
+
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["Reminders"]

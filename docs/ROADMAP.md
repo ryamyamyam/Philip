@@ -36,6 +36,7 @@ Several later stages changed earlier UI (calorie ring, macro bars, History tab, 
 | Story 21 (0.21.1, D-044): Home fit, Strength chart (RIR e1RM, anchored line, PR label), Goals by goal, Est. 1RM view + n/a, custom export, time-driven Focus | 🟡 Merged (`36625e0`), push pending | WebKit on the Mac; precache 1380 KB approved 2026-12-01 (CI build 1376 KB). Arch: ARCHITECTURE.md §Story 21 |
 | Story 22 (0.22.1, D-045): Done for this one + stop notes, no-load core moves, swap mid-exercise, main lift can move (PB-5.4) | ✅ Shipped (owner, 2026-12-06) | OBS-C76DE3, OBS-70CF9A, OBS-E46BD9; WebKit on the Mac; precache 1390 KB approved 2026-12-04 (1384.9 with push settings). Arch: ARCHITECTURE.md §Story 22 |
 | Story 23 (0.23.1, D-046): workout end time (ask after 2.5 h, fix later), gyms, machines with photos and calibration (PB-8.6) | 🟡 Built, unit + Chromium e2e | Precache 1410 KB (owner approved ~1405; 1407.9 measured). Arch: ARCHITECTURE.md §Story 23 |
+| Story 24 (0.24.1, D-047): reminders: rest 10 s early, workout still open (30 min idle), meals not logged by 11/14/20 + teasing follow-up, sound toggle | 🟡 Built, unit + Worker tests | Worker redeploy needed (migration v3). Precache 1420 KB approved 2026-12-06. Arch: ARCHITECTURE.md §Story 24 |
 
 ## Stage 8 — QA & polish (🟡 In progress)
 

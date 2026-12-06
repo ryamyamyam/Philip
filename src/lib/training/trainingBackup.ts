@@ -32,6 +32,11 @@ import type {
 } from '../../db/types';
 import { isValidYmd } from '../date';
 import type { Prescribed } from './session';
+import type { Gym, Machine } from '../../db/types';
+import { PB_LOADS } from '../playbook/rules';
+
+/** Story 23: where a machine's photo lives in `meta` (same key as `lib/training/machines.ts`). */
+const photoKey = (id: string) => `machinePhoto:${id}`;
 
 export interface TrainingBackup {
   program: TrainingProgram | null;
@@ -44,13 +49,21 @@ export interface TrainingBackup {
   coachMessages?: CoachChatMessage[];
   /** Story 11: goal events and the plans applied for them (history only; Undo doesn't survive a restore). */
   planChanges?: PlanChange[];
+  /** Story 23: machine photos (JPEG data URLs), stored in `meta` on the device. Absent in older backups. */
+  machinePhotos?: { id: string; dataUrl: string }[];
 }
 
 export const emptyTraining = (): TrainingBackup => ({ program: null, tmHistory: [], cycles: [], sessions: [], slotChoices: [] });
 
 export async function exportTraining(database: PhilipDB): Promise<TrainingBackup> {
+  const program = (await database.trainingProgram.get('me')) ?? null;
+  const machinePhotos: { id: string; dataUrl: string }[] = [];
+  for (const m of program?.machines ?? []) {
+    const row = m.photo ? await database.meta.get(photoKey(m.id)) : undefined;
+    if (typeof row?.value === 'string') machinePhotos.push({ id: m.id, dataUrl: row.value });
+  }
   return {
-    program: (await database.trainingProgram.get('me')) ?? null,
+    program,
     tmHistory: await database.tmHistory.toArray(),
     cycles: await database.cycles.orderBy('index').toArray(),
     sessions: await database.workoutSessions.orderBy('date').toArray(),
@@ -58,6 +71,7 @@ export async function exportTraining(database: PhilipDB): Promise<TrainingBackup
     coachNotes: await database.coachNotes.orderBy('createdAt').toArray(),
     coachMessages: await database.coachMessages.orderBy('at').toArray(),
     planChanges: await database.planChanges.orderBy('at').toArray(),
+    ...(machinePhotos.length ? { machinePhotos } : {}),
   };
 }
 
@@ -150,7 +164,45 @@ function program(x: unknown): TrainingProgram | null {
     ...(o.weekSwap != null ? { weekSwap: weekSwap(o.weekSwap, `${p}.weekSwap`) } : {}),
     ...(o.customExercises != null ? { customExercises: list(o.customExercises, `${p}.customExercises`).map((v, i) => customExercise(v, `${p}.customExercises[${i}]`)) } : {}),
     ...(o.focus != null ? { focus: focus(o.focus, `${p}.focus`) } : {}),
+    // Story 23 (optional; schemaVersion stays 1).
+    ...(o.gyms != null ? { gyms: list(o.gyms, `${p}.gyms`).map((v, i) => gym(v, `${p}.gyms[${i}]`)) } : {}),
+    ...(typeof o.gymId === 'string' ? { gymId: str(o, 'gymId', p, 100) } : {}),
+    ...(o.machines != null ? { machines: list(o.machines, `${p}.machines`).map((v, i) => machine(v, `${p}.machines[${i}]`)) } : {}),
+    ...(o.machineLast != null ? { machineLast: machineLast(o.machineLast, `${p}.machineLast`) } : {}),
   };
+}
+
+/** Story 23: a gym. */
+function gym(x: unknown, path: string): Gym {
+  const o = obj(x, path);
+  return { id: str(o, 'id', path, 100), name: str(o, 'name', path, 60), ...(o.plateUnit != null ? { plateUnit: oneOf(o, 'plateUnit', ['kg', 'lb'] as const, path) } : {}) };
+}
+
+const ids = (x: unknown, path: string): string[] => list(x, path).map((v) => (typeof v === 'string' && v.length <= 100 ? v : fail(path, 'bad id')));
+
+/** Story 23: a machine and its calibration ratios (PB-8.6). */
+function machine(x: unknown, path: string): Machine {
+  const o = obj(x, path);
+  const r = obj(o.ratios ?? {}, `${path}.ratios`);
+  const ratios: Record<string, number> = {};
+  for (const [k, v] of Object.entries(r)) {
+    if (typeof v !== 'number' || !(v >= PB_LOADS.machineRatio[0]) || !(v <= PB_LOADS.machineRatio[1])) fail(`${path}.ratios`, 'bad ratio');
+    ratios[k.slice(0, 60)] = v;
+  }
+  return {
+    id: str(o, 'id', path, 100),
+    name: str(o, 'name', path, 60),
+    gymIds: ids(o.gymIds ?? [], `${path}.gymIds`),
+    exerciseIds: ids(o.exerciseIds ?? [], `${path}.exerciseIds`),
+    ratios,
+    ...(o.photo === true ? { photo: true } : {}),
+    createdAt: num(o, 'createdAt', path),
+  };
+}
+
+function machineLast(x: unknown, path: string): Record<string, string> {
+  const o = obj(x, path);
+  return Object.fromEntries(Object.entries(o).filter((e): e is [string, string] => typeof e[1] === 'string' && e[0].length <= 200 && e[1].length <= 100));
 }
 
 /** Story 20 (PB-4.9): muscle priorities and the menu changes they made (optional; schemaVersion stays 1). */
@@ -523,6 +575,7 @@ function actual(x: unknown, path: string): ActualSet {
     copiedFromOrder: bool(o, 'copiedFromOrder'),
     ...(o.flag != null ? { flag: oneOf(o, 'flag', ['breath', 'heavy', 'easy', 'stop', 'pain'] as const, path) } : {}),
     ...(o.note != null ? { note: str(o, 'note', path, 1000) } : {}),
+    ...(o.doneAt != null ? { doneAt: num(o, 'doneAt', path, 0) } : {}),
   };
 }
 
@@ -541,6 +594,8 @@ function exercise(x: unknown, path: string): SessionExercise {
     ...(o.endedEarly === true ? { endedEarly: true } : {}),
     ...(o.continues === true ? { continues: true } : {}),
     ...(o.heavyOk === true ? { heavyOk: true } : {}),
+    ...(typeof o.machineId === 'string' ? { machineId: str(o, 'machineId', path, 100) } : {}),
+    ...(o.machineRatio != null ? { machineRatio: num(o, 'machineRatio', path, PB_LOADS.machineRatio[0], PB_LOADS.machineRatio[1]) } : {}),
     ...(o.originalPrescription != null
       ? { originalPrescription: list(o.originalPrescription, `${path}.originalPrescription`).map((s, i) => prescribed(s, `${path}.originalPrescription[${i}]`)) }
       : {}),
@@ -572,6 +627,8 @@ function session(x: unknown, i: number): WorkoutSession {
     ...(o.note != null ? { note: str(o, 'note', p, 1000) } : {}),
     ...(o.noteSavedAt != null ? { noteSavedAt: num(o, 'noteSavedAt', p, 0) } : {}),
     ...(o.skipReason === 'deload' ? { skipReason: 'deload' as const } : {}),
+    ...(typeof o.gymId === 'string' ? { gymId: str(o, 'gymId', p, 100) } : {}),
+    ...(o.stayAck != null ? { stayAck: num(o, 'stayAck', p, 0) } : {}),
   };
 }
 
@@ -596,7 +653,17 @@ export function parseTraining(raw: unknown): TrainingBackup {
     coachNotes: list(o.coachNotes, 'coachNotes').map(coachNote),
     coachMessages: list(o.coachMessages, 'coachMessages').map(coachMessage),
     planChanges: list(o.planChanges, 'planChanges').map(planChange),
+    ...(o.machinePhotos != null ? { machinePhotos: list(o.machinePhotos, 'machinePhotos').map(machinePhotoRow) } : {}),
   };
+}
+
+/** Story 23: one machine photo. Only JPEG/PNG data URLs, at most ~2 MB each. */
+function machinePhotoRow(x: unknown, i: number): { id: string; dataUrl: string } {
+  const p = `machinePhotos[${i}]`;
+  const o = obj(x, p);
+  const dataUrl = str(o, 'dataUrl', p, 2_800_000);
+  if (!/^data:image\/(jpeg|png);base64,/.test(dataUrl)) fail(p, 'not an image');
+  return { id: str(o, 'id', p, 100), dataUrl };
 }
 
 /**
@@ -673,6 +740,7 @@ export async function restoreTraining(database: PhilipDB, t: TrainingBackup, mod
     await database.workoutSessions.bulkPut(t.sessions);
     await database.slotChoices.bulkPut(t.slotChoices);
     await restoreMemory(database, t, mode);
+    await restorePhotos(database, t, true);
     return t.sessions.length;
   }
   let added = 0;
@@ -687,7 +755,17 @@ export async function restoreTraining(database: PhilipDB, t: TrainingBackup, mod
   await database.workoutSessions.bulkPut(writes);
   for (const c of t.slotChoices) if (!(await database.slotChoices.get(c.slotKey))) await database.slotChoices.put(c);
   await restoreMemory(database, t, 'merge');
+  await restorePhotos(database, t, false);
   return added;
+}
+
+/** Story 23: machine photos. Replace clears the old ones first; merge only adds photos this device lacks. */
+async function restorePhotos(database: PhilipDB, t: TrainingBackup, replace: boolean): Promise<void> {
+  if (replace) await database.meta.where('key').startsWith('machinePhoto:').delete();
+  for (const ph of t.machinePhotos ?? []) {
+    if (!replace && (await database.meta.get(photoKey(ph.id)))) continue;
+    await database.meta.put({ key: photoKey(ph.id), value: ph.dataUrl });
+  }
 }
 
 /** Story 9: notes and the Ask chat. Replace clears them; merge adds notes and lines this device doesn't have. */

@@ -988,3 +988,25 @@
   text-align: left;
   height: auto;
 }
+/* Story 23: machine picker cards (photo + name) */
+.machine-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  text-align: left;
+}
+.machine-photo {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  flex: none;
+  image-rendering: auto;
+}
+.machine-photo.is-empty {
+  display: none;
+}
+.gym-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}

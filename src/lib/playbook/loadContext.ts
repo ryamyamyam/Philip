@@ -8,6 +8,7 @@ import type { Prescribed } from '../training/session';
 import type { WorkoutSession } from '../../db/types';
 import { checkLoad, fixTextLoads, type ExerciseTraits, type HistorySet, type LoadProfile, type LoadReason, type LoadVerdict } from './loads';
 import { ACCESSORY_RATIOS, PB_LOADS } from './rules';
+import { forProgress } from '../training/sessionLog';
 
 /** Big-4 1RMs from the TMs (TM ÷ 0.9); a missing TM stays null (the check falls back to body weight). */
 export function loadProfileFrom(tms: Readonly<Partial<Record<LiftId, number | null>>>, bodyWeightKg: number | null): LoadProfile {
@@ -39,7 +40,8 @@ export function historyFor(sessions: readonly WorkoutSession[], id: string, max 
   let n = 0;
   for (const s of done) {
     // Story 19 (OBS-87398C): another machine's numbers never anchor the check; confirmed heavy sets do.
-    const ex = s.exercises.find((e) => e.exerciseId === id && !e.otherMachine);
+    // Story 23 (PB-8.6): a calibrated machine anchors in his usual numbers.
+    const ex = s.exercises.map(forProgress).find((e) => e && e.exerciseId === id);
     if (!ex || !ex.actual.some((a) => a.done)) continue;
     for (const a of ex.actual) {
       const p = ex.prescription.find((x) => x.order === a.order);

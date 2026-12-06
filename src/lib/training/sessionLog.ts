@@ -85,15 +85,34 @@ export function liftOf(exerciseId: string): LiftId | null {
 }
 
 /** The most recent logged sets for an exercise in earlier finished sessions (drives double progression). */
-/** Story 19 (OBS-87398C): a log counts toward progression unless it was done on a different machine. */
-export const countsForProgress = (ex: Pick<SessionExercise, 'otherMachine'>): boolean => !ex.otherMachine;
+/*
+ * Story 23 (PB-8.6): progress reads every log in his usual numbers. A calibrated machine's sets are
+ * divided by its ratio; an uncalibrated machine stays out, as Story 19 did for every other machine.
+ */
+export function forProgress(ex: SessionExercise): SessionExercise | null {
+  if (!ex.otherMachine) return ex;
+  const r = ex.machineRatio;
+  if (!r || !(r > 0)) return null;
+  const back = (kg: number | null) => (kg === null ? null : kg / r);
+  const usual: SessionExercise = {
+    ...ex,
+    actual: ex.actual.map((a) => ({ ...a, kg: back(a.kg) })),
+    prescription: ex.prescription.map((p) => ({ ...p, kg: back(p.kg) })),
+  };
+  delete usual.otherMachine;
+  return usual;
+}
+
+
+/** Story 19 (OBS-87398C): a log counts toward progression unless it was done on a different machine (Story 23: an uncalibrated one). */
+export const countsForProgress = (ex: SessionExercise): boolean => forProgress(ex) !== null;
 
 export function lastSetsFor(sessions: readonly WorkoutSession[], id: ExerciseId): LoggedAccessorySet[] | null {
   const done = sessions
     .filter((s) => s.status === 'done')
     .sort((a, b) => (b.finishedAt ?? b.startedAt) - (a.finishedAt ?? a.startedAt));
   for (const s of done) {
-    const ex = s.exercises.find((e) => e.exerciseId === id && countsForProgress(e));
+    const ex = s.exercises.map(forProgress).find((e) => e && e.exerciseId === id);
     if (ex && ex.actual.some((a) => a.done)) return ex.actual.map((a) => ({ kg: a.kg, reps: a.reps, done: a.done }));
   }
   return null;

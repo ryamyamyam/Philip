@@ -197,8 +197,39 @@ export interface TrainingProgram {
   customExercises?: CustomExercise[];
   /** Story 20 (PB-4.9): muscle priorities and the menu changes they made (optional; backups stay schemaVersion 1). */
   focus?: FocusSetting;
+  /** Story 23: the gyms he trains at (local only, in backups). Absent = one unnamed gym. */
+  gyms?: Gym[];
+  /** Story 23: the gym of his last workout (the gym chip's default). */
+  gymId?: string;
+  /** Story 23: machines he picked with "Different machine" (photos live in `meta`, `machinePhoto:<id>`). */
+  machines?: Machine[];
+  /** Story 23: the machine he last used for an exercise at a gym, keyed `<gymId>|<exerciseId>`. */
+  machineLast?: Record<string, string>;
   createdAt: number;
   updatedAt: number;
+}
+
+/** Story 23: a gym. `plateUnit` overrides the program's plate unit there (absent = the program's). */
+export interface Gym {
+  id: string;
+  name: string;
+  plateUnit?: PlateUnit;
+}
+
+/**
+ * Story 23: a machine (or any piece of kit) other than his usual one. `ratios[exerciseId]` = this machine's
+ * load ÷ his usual load for the same effort, set by the calibration set (PB-8.6). A machine can stand in
+ * several gyms (same model): `gymIds`.
+ */
+export interface Machine {
+  id: string;
+  name: string;
+  gymIds: string[];
+  exerciseIds: string[];
+  ratios: Record<string, number>;
+  /** A photo is stored for it. */
+  photo?: boolean;
+  createdAt: number;
 }
 
 /** Story 17: this calendar week's training weekdays (Monday-start `weekStart`). */
@@ -283,6 +314,8 @@ export interface ActualSet {
   flag?: CheckinFlag;
   /** What the owner told Philip about this set. */
   note?: string;
+  /** Story 23: when he ticked it done (ms). Drives "When did you leave?". */
+  doneAt?: number;
 }
 
 export interface SessionExercise {
@@ -314,6 +347,13 @@ export interface SessionExercise {
    * done before the swap stay on the entry before it (same slot), under the exercise they were done on.
    */
   continues?: boolean;
+  /** Story 23: the machine he picked with "Different machine" (`otherMachine` is set with it). */
+  machineId?: string;
+  /**
+   * Story 23 (PB-8.6): this machine's load ÷ his usual load, once calibrated. Orders and logs on this entry
+   * are in the machine's numbers; progress reads them back in usual numbers (÷ ratio).
+   */
+  machineRatio?: number;
 }
 
 export type SessionStatus = 'in_progress' | 'done' | 'skipped';
@@ -348,6 +388,10 @@ export interface WorkoutSession {
   noteSavedAt?: number;
   /** Story 20 (PB-9.2): closed because he skipped the deload after a break (not a missed day). */
   skipReason?: 'deload';
+  /** Story 23: the gym (absent = his usual one). */
+  gymId?: string;
+  /** Story 23: he answered "Still here" to "When did you leave?" at this time (ms). */
+  stayAck?: number;
 }
 
 /** Cardio after the lifts (Story 7). Planned minutes come from the phase; the rest is the owner's log. */

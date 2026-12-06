@@ -6,6 +6,7 @@ import { bodyweightRatio, lastWeekLine, setRatio, statusOf, thisWeekLine, type S
 import { infoFor } from '../../lib/training/sessionLog';
 import type { Prescribed } from '../../lib/training/session';
 import { fmtIn } from './units';
+import { forProgress } from '../../lib/training/sessionLog';
 
 const STATUS_KEY: Record<StrengthStatus, 'strip.ahead' | 'strip.onTrack' | 'strip.behind'> = { ahead: 'strip.ahead', onTrack: 'strip.onTrack', behind: 'strip.behind' };
 
@@ -52,7 +53,7 @@ export function StrengthStrip({
     let planned: number | null = null;
     const latest = [...past].filter((x) => x.status === 'done').sort((a, b) => b.date.localeCompare(a.date) || (b.finishedAt ?? 0) - (a.finishedAt ?? 0));
     for (const x of latest) {
-      const e = x.exercises.find((y) => y.exerciseId === exerciseId && !y.skipped && !y.otherMachine);
+      const e = x.exercises.map(forProgress).find((y) => y && y.exerciseId === exerciseId && !y.skipped);
       const r = e ? (bw ? bodyweightRatio(e, bodyWeightKg) : setRatio(e)) : null;
       if (r) {
         e1 = r.actual;

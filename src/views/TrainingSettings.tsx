@@ -30,6 +30,8 @@ import { fmtIn, fromDisplay } from './workout/units';
 
 // Story 20 (PB-4.9): the Focus editor and planner load only when opened.
 const FocusSettings = lazy(() => import('./workout/FocusSettings'));
+// Story 23 (D-046): gyms and their machines.
+const GymSettings = lazy(() => import('./workout/GymSettings'));
 
 const LIFT_KEY: Record<LiftId, StringKey> = { squat: 'exercise.squat', bench: 'exercise.bench', rdl: 'exercise.rdl', ohp: 'exercise.ohp' };
 const exName = (id: string) => t(`exercise.${id}` as StringKey);
@@ -58,6 +60,9 @@ export function TrainingSettings() {
           <RestSettings />
           <Retest program={program} />
           <BarSettings program={program} />
+          <Suspense fallback={null}>
+            <GymSettings program={program} />
+          </Suspense>
           <TreadmillSettings program={program} />
           <Menu program={program} choices={Object.fromEntries(choices.map((c) => [c.slotKey, c.exerciseId])) as Record<string, ExerciseId>} />
           <Danger program={program} sessions={sessions} />

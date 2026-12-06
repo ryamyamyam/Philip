@@ -16,6 +16,7 @@ import { beep, cancelRestAlert, pushConfig, scheduleRestAlert, type StoredSubscr
 import { newId } from '../../db/db';
 import type { CycleRecord, SessionExercise, TmRecord, TrainingProgram, WorkoutSession } from '../../db/types';
 import { incrementKg } from '../../lib/training/plates';
+import { barAt, defaultGymId, LEAVE_ASK_MIN, memoryKey, shouldAskLeave } from '../../lib/training/machines';
 import { t, type StringKey } from '../../i18n';
 import { tp, type PlaybookKey } from '../../i18n/playbook';
 import { todayYmd } from '../../lib/date';
@@ -29,6 +30,13 @@ import { fmtDate } from '../../lib/format';
 import { applyOrder, orderOf } from '../../lib/training/order';
 // Story 22: lazy, so the workout chunk has room (D-030 budgets).
 const ReorderList = lazy(() => import('./ReorderList'));
+// Story 23 (D-046): gym chip, "When did you leave?", end time, machine picker and calibration line.
+const S23 = () => import('./Story23');
+const GymChip = lazy(() => S23().then((m) => ({ default: m.GymChip })));
+const LeaveAsk = lazy(() => S23().then((m) => ({ default: m.LeaveAsk })));
+const FinishTime = lazy(() => S23().then((m) => ({ default: m.FinishTime })));
+const MachinePicker = lazy(() => S23().then((m) => ({ default: m.MachinePicker })));
+const MachineLine = lazy(() => S23().then((m) => ({ default: m.MachineLine })));
 import { CARDIO_MINUTES, plannedCardio } from '../../lib/training/cardio';
 import { CardioCard, cardioValue } from './CardioCard';
 import { CoachReport } from './CoachReportLazy';
@@ -147,7 +155,9 @@ function StartScreen({ program, cycle, sessions, tmHistory, choices }: Omit<Prop
   // Story 12: his cardio minutes are a ceiling for the planned walk.
   const cardioPlan = program.availability ? Math.min(cycle.cardioMin ?? CARDIO_MINUTES[cycle.phase], program.availability.cardioMin) : (cycle.cardioMin ?? null);
   const opts = { cardioMin: cardioPlan, order: program.dayOrder?.[String(plan.day)] ?? null, speedUnit: program.treadmill?.scale ?? (program.weightUnit === 'lb' ? ('mph' as const) : ('kmh' as const)) };
-  const start = () => void saveWorkoutSession(createSession(plan, newId(), todayYmd(), Date.now(), opts));
+  // Story 23: a new workout starts at his last gym (the chip can change it).
+  const gymAt = defaultGymId(program);
+  const start = () => void saveWorkoutSession({ ...createSession(plan, newId(), todayYmd(), Date.now(), opts), ...(gymAt ? { gymId: gymAt } : {}) });
   const skipDay = () => {
     const s = createSession(plan, newId(), todayYmd(), Date.now(), opts);
     void saveWorkoutSession({ ...s, status: 'skipped', finishedAt: Date.now() });
@@ -444,6 +454,40 @@ function LiveSession({
   const [restDur, setRestDur] = useState(0);
   const lift = DAY_LIFT[session.day];
   const over = !session.editing && elapsedMin >= (program.availability?.strengthMin ?? SESSION_BUDGET_MIN);
+  // Story 23: today's gym sets the plates (its own unit) and which machines show first.
+  const gymId = session.gymId ?? null;
+  const bar = barAt(program.bar, program.gyms?.find((g) => g.id === gymId));
+  const [machineOpen, setMachineOpen] = useState<number | null>(null);
+  const [calibrated, setCalibrated] = useState<number | null>(null);
+  /** Story 23 (PB-8.6): his numbers on a machine are rounded like the exercise's usual load. */
+  const roundFor = (id: string) => roundingFor(id, program.weightUnit, bar).round;
+  const withEx = (i: number, ex: SessionExercise) => ({ ...session, exercises: session.exercises.map((e, j) => (j === i ? ex : e)) });
+  const editExercise = (i: number, next: SessionExercise) => {
+    save(withEx(i, next));
+    // PB-8.6: the first done set on an uncalibrated machine is the feeler set; it sets the rest and is remembered.
+    const mid = next.machineId;
+    if (!mid || next.machineRatio !== undefined || !next.actual.some((a) => a.done)) return;
+    void S23().then((m) => {
+      const r = m.feelerFrom(next);
+      if (r === null) return;
+      save(withEx(i, m.onMachine(next, mid, r, roundFor(next.exerciseId))));
+      void m.setMachineRatio(mid, next.exerciseId, r);
+      setCalibrated(i);
+    });
+  };
+  const pickMachine = (i: number, machineId: string | null, ratio: number | null) => {
+    const ex = session.exercises[i];
+    if (!ex) return;
+    setMachineOpen(null);
+    setCalibrated(null);
+    void S23().then((m) => save(withEx(i, machineId ? m.onMachine(ex, machineId, ratio, roundFor(ex.exerciseId)) : m.offMachine(ex))));
+  };
+  const lastMachine = (ex: SessionExercise) => {
+    if (!gymId || ex.machineId || ex.slot === 'main' || ex.actual.some((a) => a.done)) return null;
+    const id = program.machineLast?.[memoryKey(gymId, ex.exerciseId)];
+    return id ? (program.machines?.find((m) => m.id === id) ?? null) : null;
+  };
+  const [leftAt, setLeftAt] = useState<number | null>(null);
 
   // Story 6 §8: rest end → "Time's up" banner (8 s), a beep, and a push alert scheduled at rest start.
   const soundOff = useMeta<boolean>(META.restSound) === false;
@@ -521,7 +565,7 @@ function LiveSession({
   };
   const withPreview = (o: CheckinOption, ex: SessionExercise): CheckinOption & { previewKg?: number } => {
     if (loadDirection(o.change) === 0) return o;
-    const after = applyTodayChange(ex, o.change, program.bar, program.weightUnit);
+    const after = applyTodayChange(ex, o.change, bar, program.weightUnit);
     const kg = remainingWork(after)[0]?.kg;
     return kg !== null && kg !== undefined ? { ...o, previewKg: kg } : o;
   };
@@ -622,12 +666,12 @@ function LiveSession({
     const ex = session.exercises[pending.index];
     if (!ex) return;
     const { exercise, laterRestSec } = mergeOptions(picked);
-    const next = isNoChange(exercise) ? ex : applyTodayChange(ex, exercise, program.bar, program.weightUnit);
+    const next = isNoChange(exercise) ? ex : applyTodayChange(ex, exercise, bar, program.weightUnit);
     const exercises = addLaterRest(
       session.exercises.map((e, i) => (i === pending.index ? next : e)),
       pending.index,
       laterRestSec,
-      program.bar,
+      bar,
       program.weightUnit,
     );
     void applyCheckin({ ...session, exercises });
@@ -650,10 +694,14 @@ function LiveSession({
   // Older in-progress sessions have no cardio yet: show the plan, store it on first edit.
   const cardio = session.cardio ?? plannedCardio(cycle.phase, program.treadmill?.scale ?? (program.weightUnit === 'lb' ? 'mph' : 'kmh'), cycle.cardioMin);
 
+  // Story 23: after a long session (or when fixing a log) the finish check asks when he left.
+  const longRun = !session.editing && Date.now() - session.startedAt >= LEAVE_ASK_MIN * 60_000;
+  const [endAt, setEndAt] = useState<number | null>(null);
+  const [endBad, setEndBad] = useState(false);
   const finish = () => {
     cancelAlert();
-    // Story 10 (OBS-7BAD75): a reopened log keeps its original finish time.
-    const finishedAt = session.editing && session.finishedAt ? session.finishedAt : Date.now();
+    // Story 10 (OBS-7BAD75): a reopened log keeps its original finish time unless he changed it (Story 23).
+    const finishedAt = endAt ?? leftAt ?? (session.editing && session.finishedAt ? session.finishedAt : Date.now());
     const done: WorkoutSession = { ...session, status: 'done', finishedAt };
     delete done.editing;
     save(done);
@@ -667,6 +715,21 @@ function LiveSession({
         session={session}
         unit={unit}
         cardio={session.cardio ?? null}
+        endField={
+          session.editing || longRun || leftAt !== null ? (
+            <Suspense fallback={null}>
+              <FinishTime
+                session={session}
+                initial={leftAt ?? (session.editing ? session.finishedAt : null)}
+                onChange={(ms) => {
+                  setEndBad(ms === null);
+                  if (ms !== null) setEndAt(ms);
+                }}
+              />
+            </Suspense>
+          ) : null
+        }
+        yesDisabled={endBad}
         onYes={finish}
         onNo={() => {
           setChecking(false);
@@ -693,6 +756,24 @@ function LiveSession({
           {t('session.overTime')}
         </DialogBar>
       )}
+      {(program.gyms?.length ?? 0) > 0 && !session.editing && (
+        <Suspense fallback={null}>
+          <GymChip program={program} session={session} onChange={(g) => save({ ...session, gymId: g })} />
+        </Suspense>
+      )}
+      {shouldAskLeave(session, now) && (
+        <Suspense fallback={null}>
+          <LeaveAsk
+            session={session}
+            onLeft={(ms) => {
+              setLeftAt(ms);
+              setEndAt(ms);
+              setChecking(true);
+            }}
+            onStay={() => save({ ...session, stayAck: Date.now() })}
+          />
+        </Suspense>
+      )}
       {canReorder && !reordering && (
         <button type="button" className="btn btn-sm btn-ghost reorder-open" onClick={() => setReordering(true)}>
           {t('reorder.tip')}
@@ -711,8 +792,29 @@ function LiveSession({
           day={session.day}
           block={session.block}
           unit={unit}
-          bar={program.bar}
-          onChange={(next) => save({ ...session, exercises: session.exercises.map((e, j) => (j === i ? next : e)) })}
+          bar={bar}
+          onChange={(next) => editExercise(i, next)}
+          onMachine={ex.slot === 'main' ? undefined : () => setMachineOpen(machineOpen === i ? null : i)}
+          machinePanel={
+            machineOpen === i || ex.machineId || lastMachine(ex) ? (
+              <Suspense fallback={null}>
+                {machineOpen === i ? (
+                  <MachinePicker program={program} ex={ex} gymId={gymId} onPicked={(m, r) => pickMachine(i, m?.id ?? null, r)} onClose={() => setMachineOpen(null)} />
+                ) : (
+                  <MachineLine
+                    ex={ex}
+                    program={program}
+                    justCalibrated={calibrated === i}
+                    lastHere={lastMachine(ex)}
+                    onUseLast={() => {
+                      const m = lastMachine(ex);
+                      if (m) pickMachine(i, m.id, m.ratios[ex.exerciseId] ?? null);
+                    }}
+                  />
+                )}
+              </Suspense>
+            ) : null
+          }
           onRest={startRest}
           onSwap={(to, keep) => swap(i, to, keep)}
           swapNudge={swapNudge === i}
@@ -782,12 +884,16 @@ function FinishCheck({
   session,
   unit,
   cardio,
+  endField,
+  yesDisabled,
   onYes,
   onNo,
 }: {
   session: WorkoutSession;
   unit: 'kg' | 'lb';
   cardio: WorkoutSession['cardio'] | null;
+  endField?: ReactNode;
+  yesDisabled?: boolean;
   onYes: () => void;
   onNo: () => void;
 }) {
@@ -820,7 +926,8 @@ function FinishCheck({
           )}
         </ul>
       </section>
-      <button type="button" className="btn btn-primary btn-block" onClick={onYes}>
+      {endField}
+      <button type="button" className="btn btn-primary btn-block" disabled={yesDisabled} onClick={onYes}>
         {t('finishCheck.yes')}
       </button>
       <button type="button" className="btn btn-secondary btn-block" onClick={onNo}>

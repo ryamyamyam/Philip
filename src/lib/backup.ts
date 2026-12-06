@@ -82,7 +82,7 @@ export class BackupError extends Error {
 /* ---------------- Export ---------------- */
 
 export async function createBackup(database: PhilipDB, opts: { includeApiKey?: boolean; now?: Date } = {}): Promise<BackupFile> {
-  return database.transaction('r', [database.profile, database.targetPlans, database.foodEntries, database.savedFoods, database.weightEntries, database.savedMeals, database.trainingProgram, database.tmHistory, database.cycles, database.workoutSessions, database.slotChoices, database.coachNotes, database.coachMessages, database.planChanges], async () => {
+  return database.transaction('r', [database.profile, database.targetPlans, database.foodEntries, database.savedFoods, database.weightEntries, database.savedMeals, database.meta, database.trainingProgram, database.tmHistory, database.cycles, database.workoutSessions, database.slotChoices, database.coachNotes, database.coachMessages, database.planChanges], async () => {
     const profile = (await database.profile.get('me')) ?? null;
     return {
       format: BACKUP_FORMAT,
@@ -399,7 +399,7 @@ const planKey = (p: TargetPlan) =>
  */
 export async function restoreBackup(database: PhilipDB, backup: BackupFile, mode: RestoreMode): Promise<RestoreSummary> {
   const { data } = backup;
-  return database.transaction('rw', [database.profile, database.targetPlans, database.foodEntries, database.savedFoods, database.weightEntries, database.savedMeals, database.trainingProgram, database.tmHistory, database.cycles, database.workoutSessions, database.slotChoices, database.coachNotes, database.coachMessages, database.planChanges], async () => {
+  return database.transaction('rw', [database.profile, database.targetPlans, database.foodEntries, database.savedFoods, database.weightEntries, database.savedMeals, database.meta, database.trainingProgram, database.tmHistory, database.cycles, database.workoutSessions, database.slotChoices, database.coachNotes, database.coachMessages, database.planChanges], async () => {
     if (mode === 'replace') {
       const localKey = (await database.profile.get('me'))?.geminiKey ?? null;
       await Promise.all([

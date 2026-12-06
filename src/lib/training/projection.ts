@@ -22,6 +22,7 @@ import { buildSession, type PlannedExercise, type Prescribed, type SessionInput,
 import { lastSessionIdFor, lastSetsFor } from './sessionLog';
 import { dayOrderFor, isTrainingDate, planDates } from './schedule';
 import { activeReentry, applyReentry } from './breaks';
+import { forProgress } from './sessionLog';
 
 export type SetKind = MainKind | 'accessory';
 
@@ -223,12 +224,16 @@ export function projectSessions(input: ProjectionInput): ProjectedSession[] {
       needsTm: false,
       exercises: s.exercises
         .filter((e) => !e.skipped)
-        .map((e) => ({
-          slot: e.slot,
-          exerciseId: e.exerciseId,
-          groups: s.status === 'done' ? groupsFromLog(e) : groupsFromPrescription(e.prescription),
-          e1rm: e.otherMachine ? null : s.status === 'done' ? bestQualifyingE1rm(e) : orderedE1rm(e.prescription),
-        }))
+        .map((e) => {
+          // Story 23 (PB-8.6): a calibrated machine reads in his usual numbers; an uncalibrated one has no e1RM.
+          const u = forProgress(e);
+          return {
+            slot: e.slot,
+            exerciseId: e.exerciseId,
+            groups: s.status === 'done' ? groupsFromLog(u ?? e) : groupsFromPrescription((u ?? e).prescription),
+            e1rm: !u ? null : s.status === 'done' ? bestQualifyingE1rm(u) : orderedE1rm(u.prescription),
+          };
+        })
         .filter((e) => e.groups.length > 0 || s.status !== 'done'),
     });
   }

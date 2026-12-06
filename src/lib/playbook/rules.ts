@@ -256,6 +256,9 @@ export const PB_FOCUS = {
 
 /** PB-8: loads, e1RM and plausibility. */
 export const PB_LOADS = {
+  /** PB-8.6 (Story 23): another machine starts at this share of the usual load; its ratio stays inside `machineRatio`. */
+  machineStart: 0.8,
+  machineRatio: [0.25, 4],
   /** PB-8.1: sets count for e1RM only when reps + RIR is at most this. */
   e1rmMaxRepsPlusRir: 12,
   /** Story 21 (PB-8.1): besides + and top sets, work sets ordered at this RIR or closer to failure count on the charts. */

@@ -78,6 +78,8 @@ test('AC 10 (Story 18): today’s line on Home is the Strength card only, window
 
   // The window toggle is remembered.
   await line.getByRole('radio', { name: '4 wk' }).click();
+  // Story 23: wait for the saved choice to show before reloading (the reload raced the IndexedDB write).
+  await expect(line.getByRole('radio', { name: '4 wk' })).toHaveAttribute('aria-checked', 'true');
   await page.reload();
   await expect(page.getByTestId('today-line').getByRole('radio', { name: '4 wk' })).toHaveAttribute('aria-checked', 'true');
 

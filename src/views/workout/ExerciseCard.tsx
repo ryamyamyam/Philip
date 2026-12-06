@@ -89,13 +89,16 @@ export interface ExerciseCardProps {
   strength?: ReactNode;
   /** Story 17 (PB-4.8): his yes to added load on a bodyweight move (kg added next time). */
   onAddLoad?: (kg: number, reps: number) => Promise<void>;
+  /** Story 23: "Different machine" opens the machine picker (the session renders it in `machinePanel`). */
+  onMachine?: () => void;
+  machinePanel?: ReactNode;
 }
 
 /**
  * One exercise: PHILIP'S ORDERS (read-only, frozen on the session) above YOUR LIFT (the owner's own
  * numbers, empty until he types or taps "As ordered"). The two never overwrite each other.
  */
-export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, onRest, onSwap, swapPreviewKg, swapNudge, notice, onCheckin, onMissed, proposal, proposalOrder, thinking, onAccept, onDecline, onReorder, strength, onAddLoad }: ExerciseCardProps) {
+export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, onRest, onSwap, swapPreviewKg, swapNudge, notice, onCheckin, onMissed, proposal, proposalOrder, thinking, onAccept, onDecline, onReorder, strength, onAddLoad, onMachine, machinePanel }: ExerciseCardProps) {
   const longPress = useLongPress(onReorder);
   const info = infoFor(stored.exerciseId);
   // Story 22 (OBS-70CF9A): a no-load move shows no added load, whatever an older order or log says.
@@ -126,7 +129,9 @@ export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, 
 
   const setActual = (order: number, next: ActualSet, restAfter?: number) => {
     const was = ex.actual.find((a) => a.order === order);
-    const updated = { ...stored, actual: stored.actual.map((a) => (a.order === order ? (info.noLoad ? { ...next, kg: null } : next) : a)) };
+    // Story 23: a set ticked done remembers when (for "When did you leave?"); unticked forgets it.
+    const at: ActualSet = next.done ? (was?.done && was.doneAt ? { ...next, doneAt: was.doneAt } : { ...next, doneAt: Date.now() }) : { ...next, doneAt: undefined };
+    const updated = { ...stored, actual: stored.actual.map((a) => (a.order === order ? (info.noLoad ? { ...at, kg: null } : at) : a)) };
     onChange(updated);
     if (restAfter) onRest(restAfter);
     if (next.done && !was?.done) onMissed?.(order, updated);
@@ -206,7 +211,7 @@ export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, 
         {strength}
       </div>
 
-      {slot && !ex.skipped && (ex.otherMachine || ex.heavyOk || heavier) && (
+      {slot && !ex.skipped && !ex.machineId && (ex.otherMachine || ex.heavyOk || heavier) && (
         <div className="ex-corrected" role="note" data-testid="heavier-load">
           {ex.otherMachine ? (
             <p className="small">{t19('machine.on')}</p>
@@ -216,7 +221,7 @@ export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, 
             <>
               <p className="small">{t19('heavy.ask')}</p>
               <div className="row-wrap">
-                <button type="button" className="btn btn-sm btn-secondary" onClick={() => onChange({ ...ex, otherMachine: true, heavyOk: undefined })}>
+                <button type="button" className="btn btn-sm btn-secondary" onClick={() => (onMachine ? onMachine() : onChange({ ...ex, otherMachine: true, heavyOk: undefined }))}>
                   {t19('heavy.machine')}
                 </button>
                 <button type="button" className="btn btn-sm btn-secondary" onClick={() => onChange({ ...ex, heavyOk: true, otherMachine: undefined })}>
@@ -227,6 +232,8 @@ export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, 
           )}
         </div>
       )}
+
+      {machinePanel}
 
       {ex.skipped ? (
         <p className="small muted">{t('session.skipped')}</p>
@@ -328,7 +335,7 @@ export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, 
           </button>
         )}
         {slot && !ex.skipped && (
-          <button type="button" className="btn btn-sm btn-ghost" aria-pressed={!!ex.otherMachine} onClick={() => onChange({ ...ex, otherMachine: ex.otherMachine ? undefined : true, heavyOk: undefined })}>
+          <button type="button" className="btn btn-sm btn-ghost" aria-pressed={!!ex.otherMachine} onClick={() => (onMachine ? onMachine() : onChange({ ...ex, otherMachine: ex.otherMachine ? undefined : true, heavyOk: undefined }))}>
             {t19('machine.btn')}
           </button>
         )}

@@ -30,7 +30,7 @@ import { fmtDate } from '../../lib/format';
 import { applyOrder, orderOf } from '../../lib/training/order';
 // Story 22: lazy, so the workout chunk has room (D-030 budgets).
 const ReorderList = lazy(() => import('./ReorderList'));
-// Story 24 (D-047): reminders service (meals, workout still open, the 10 s rest alert).
+// Story 23 (D-046 addendum): reminders service (meals, workout still open, the 10 s rest alert).
 const reminders = () => import('../../services/reminders');
 // Story 23 (D-046): gym chip, "When did you leave?", end time, machine picker and calibration line.
 const S23 = () => import('./Story23');
@@ -466,7 +466,7 @@ function LiveSession({
   const withEx = (i: number, ex: SessionExercise) => ({ ...session, exercises: session.exercises.map((e, j) => (j === i ? ex : e)) });
   const editExercise = (i: number, next: SessionExercise) => {
     save(withEx(i, next));
-    // Story 24: a newly ticked set pushes "workout still open" back to 30 min from now.
+    // Story 23: a newly ticked set pushes "workout still open" back to 30 min from now.
     const was = session.exercises[i];
     if (!session.editing && next.actual.some((a) => a.done && !was?.actual.find((x) => x.order === a.order)?.done)) void reminders().then((m) => m.workoutPing(Date.now()));
     // PB-8.6: the first done set on an uncalibrated machine is the feeler set; it sets the rest and is remembered.
@@ -511,7 +511,7 @@ function LiveSession({
     alertPending.current = false; // the Worker already sent (or will send) it
     if (!soundOff && document.visibilityState === 'visible' && shownAt - restEnds < 3000) {
       beep();
-      // Story 24: a buzz too, where the phone allows it.
+      // Story 23: a buzz too, where the phone allows it.
       navigator.vibrate?.([80, 60, 80]);
     }
     setRestEnds(null);
@@ -531,7 +531,7 @@ function LiveSession({
     if (push && alertSub) {
       const body = next ? t('session.timesUpNextBody', { name: next.name, n: next.n }) : '';
       alertPending.current = true;
-      // Story 24: the push comes 10 s before the end (reminders chunk, loaded on demand).
+      // Story 23: the push comes 10 s before the end (reminders chunk, loaded on demand).
       void reminders().then((m) => m.scheduleRest(push, alertSub, ends, next, t('session.timesUp'), body));
     }
   };

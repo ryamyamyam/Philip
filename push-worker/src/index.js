@@ -7,7 +7,7 @@
 // is retried by alarm, with a push when it's ready. GET /coach/job?id= hands the answer over once.
 // GET /coach/ping checks the token. Prompts and replies are never logged; a queued one is deleted
 // when fetched, after 48 h at most.
-// Story 24 (D-047): PUT /reminders {subscription, tz, silent, meals, workout} keeps this device's reminder
+// Story 23 (D-046 addendum): PUT /reminders {subscription, tz, silent, meals, workout} keeps this device's reminder
 // settings; POST /reminders/meal {endpoint, date, meal} marks a meal logged; PUT /reminders/workout
 // {endpoint, lastSetAt} arms "workout still open" 30 min after the last set (null clears); DELETE
 // /reminders {endpoint} forgets everything. One Reminders object per device, like the rest timer.
@@ -203,7 +203,7 @@ export class CoachQueue {
   }
 }
 
-/** Story 24: the /reminders routes. The device is named by its endpoint hash, as for /timer. */
+/** Story 23: the /reminders routes. The device is named by its endpoint hash, as for /timer. */
 async function remindersRoute(request, env, url, headers) {
   const routes = { '/reminders': ['PUT', 'DELETE'], '/reminders/meal': ['POST'], '/reminders/workout': ['PUT'] };
   if (!routes[url.pathname]?.includes(request.method)) return json(404, { error: 'not found' }, headers);
@@ -225,7 +225,7 @@ async function remindersRoute(request, env, url, headers) {
   }
 }
 
-/** Story 24: one device's reminders (settings, meals logged, the open workout) and its one alarm. */
+/** Story 23: one device's reminders (settings, meals logged, the open workout) and its one alarm. */
 export class Reminders {
   /** @param {any} state @param {any} env */
   constructor(state, env) {

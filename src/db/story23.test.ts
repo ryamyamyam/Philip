@@ -206,7 +206,7 @@ describe('end time', () => {
     expect(shouldAskLeave({ ...s, status: 'done' }, at(20, 0))).toBe(false);
   });
 
-  it('Story 24: also asks 30 min after the last ticked set (the push says the same)', () => {
+  it('Story 23: also asks 30 min after the last ticked set (the push says the same)', () => {
     const s = withSets([at(9, 20)]);
     expect(shouldAskLeave(s, at(9, 49))).toBe(false);
     expect(shouldAskLeave(s, at(9, 50))).toBe(true);

@@ -1,4 +1,4 @@
-// Story 24 (D-047): reminders. Pure, tested. The app sends its settings and Philip's lines; the
+// Story 23 (D-046 addendum): reminders. Pure, tested. The app sends its settings and Philip's lines; the
 // Reminders Durable Object (index.js) keeps them with which meals were logged and when the last set
 // was ticked, and sends one push per due reminder. Stores no food or lift data: only "breakfast was
 // logged on 2026-12-06" and a time.

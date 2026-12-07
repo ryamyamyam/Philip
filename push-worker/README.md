@@ -94,7 +94,7 @@ The tests use Node's built-in test runner and nothing else:
 
 `npx wrangler@4 deploy --dry-run` checks the config and bundle.
 
-## Reminders (Story 24, D-047)
+## Reminders (Story 23, D-046 addendum)
 
 One `Reminders` Durable Object per device (named by the endpoint hash, like the rest timer). It keeps the app's reminder settings and Philip's lines, which of breakfast, lunch and dinner were logged on each of the last few days, and when the "workout still open" reminder is due. No food or lift data. One alarm: the next due reminder.
 
@@ -110,7 +110,7 @@ One `Reminders` Durable Object per device (named by the endpoint hash, like the 
 - **Gone subscription** (404/410 from the push service): the object forgets the settings until the app sends them again.
 - **Cost:** about 6 alarms a day plus a few requests per logged meal and workout set, well inside the free plan.
 
-### Deploy after Story 24
+### Deploy after Story 23
 
 The Worker needs a redeploy for the new Durable Object (migration `v3`); no new secrets:
 

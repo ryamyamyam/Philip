@@ -1,10 +1,10 @@
 /**
- * Story 24 (D-047): Settings › Training › Reminders. Lazy chunk. Every change saves on this device and
+ * Story 23 (D-046 addendum): Settings › Training › Reminders. Lazy chunk. Every change saves on this device and
  * is sent to the push Worker; offline, the next app open sends it.
  */
 import { useEffect, useState } from 'react';
 import { useToast } from '../components/Toast';
-import { t24, type S24Key } from '../i18n/s24';
+import { t23r, type S23RKey } from '../i18n/s23reminders';
 import { MEALS, readReminders, saveReminders, type ReminderSettings as Settings } from '../services/reminders';
 
 export default function ReminderSettings({ alertsOn }: { alertsOn: boolean }) {
@@ -20,26 +20,26 @@ export default function ReminderSettings({ alertsOn }: { alertsOn: boolean }) {
   if (!s) return null;
   const change = (next: Settings) => {
     setS(next);
-    void saveReminders(next).then((ok) => toast(t24(ok ? 'set.saved' : 'set.offline')));
+    void saveReminders(next).then((ok) => toast(t23r(ok ? 'set.saved' : 'set.offline')));
   };
-  const box = (key: S24Key, checked: boolean, on: (v: boolean) => void, disabled = false) => (
+  const box = (key: S23RKey, checked: boolean, on: (v: boolean) => void, disabled = false) => (
     <label className="review-item">
       <input type="checkbox" checked={checked} disabled={disabled || !alertsOn} onChange={(e) => on(e.target.checked)} />
-      <span>{t24(key)}</span>
+      <span>{t23r(key)}</span>
     </label>
   );
   return (
     <div className="stack-sm" role="group" aria-labelledby="reminders-h" data-testid="reminder-settings">
-      <h3 id="reminders-h">{t24('set.title')}</h3>
-      {!alertsOn && <p className="small muted">{t24('set.needAlerts')}</p>}
-      <p className="small muted">{t24('set.rest')}</p>
+      <h3 id="reminders-h">{t23r('set.title')}</h3>
+      {!alertsOn && <p className="small muted">{t23r('set.needAlerts')}</p>}
+      <p className="small muted">{t23r('set.rest')}</p>
       {box('set.workout', s.workout, (v) => change({ ...s, workout: v }))}
       {box('set.meals', s.meals, (v) => change({ ...s, meals: v }))}
       {s.meals && (
         <div className="stack-xs">
           {MEALS.map((m) => (
             <label key={m} className="field">
-              <span className="field-label">{t24(`set.${m}` as S24Key)}</span>
+              <span className="field-label">{t23r(`set.${m}` as S23RKey)}</span>
               <input
                 className="input num"
                 type="time"
@@ -54,7 +54,7 @@ export default function ReminderSettings({ alertsOn }: { alertsOn: boolean }) {
         </div>
       )}
       {box('set.sound', s.sound, (v) => change({ ...s, sound: v }))}
-      <p className="small muted">{t24('set.soundHint')}</p>
+      <p className="small muted">{t23r('set.soundHint')}</p>
     </div>
   );
 }

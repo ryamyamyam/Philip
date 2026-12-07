@@ -1,5 +1,5 @@
 /**
- * Story 24 (D-047): reminders, app side. The settings the app sends must pass the Worker's own check
+ * Story 23 (D-046 addendum): reminders, app side. The settings the app sends must pass the Worker's own check
  * (contract test against push-worker/src/reminders.js); logged meals and ticked sets reach the Worker;
  * the rest push comes 10 s early.
  */
@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../db/db';
 import { addFoodEntry } from '../db/repo';
 import { todayYmd } from '../lib/date';
-import { s24Strings } from '../i18n/s24';
+import { s23reminderStrings } from '../i18n/s23reminders';
 import { configBody, DEFAULT_REMINDERS, mealLogged, readReminders, REMINDERS_KEY, resyncReminders, saveReminders, scheduleRest, workoutPing } from './reminders';
 import { watchMeals } from '../components/reminderHook';
 // The Worker's validator (plain JS, no deps).
@@ -34,7 +34,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('Story 24 reminders (app)', () => {
+describe('Story 23 reminders (app)', () => {
   it('defaults are the owner’s times, every day, all on', async () => {
     expect(await readReminders()).toEqual(DEFAULT_REMINDERS);
     expect(DEFAULT_REMINDERS.times).toEqual({ breakfast: '11:00', lunch: '14:00', dinner: '20:00' });
@@ -43,11 +43,11 @@ describe('Story 24 reminders (app)', () => {
   it('what the app sends passes the Worker’s check, with Philip’s lines', () => {
     const c = checkConfig(configBody(sub, { ...DEFAULT_REMINDERS, sound: false }, 'America/Chicago'));
     expect(c.silent).toBe(true);
-    expect(c.meals.lines.lunch?.nag.title).toBe(s24Strings['meal.lunch.2']);
-    expect(c.workout.line.body).toBe(s24Strings['workout.b']);
+    expect(c.meals.lines.lunch?.nag.title).toBe(s23reminderStrings['meal.lunch.2']);
+    expect(c.workout.line.body).toBe(s23reminderStrings['workout.b']);
     // 11:00 Chicago, nothing logged: the breakfast reminder is due.
     const at11 = Date.UTC(2026, 11, 6, 17, 0);
-    expect(due(c, { logged: {}, sent: [] }, at11).send.map((s) => s.title)).toEqual([s24Strings['meal.breakfast.1']]);
+    expect(due(c, { logged: {}, sent: [] }, at11).send.map((s) => s.title)).toEqual([s23reminderStrings['meal.breakfast.1']]);
   });
 
   it('saving sends the settings and the meals already logged today; snacks never count', async () => {

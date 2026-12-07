@@ -1,11 +1,11 @@
 /**
- * Story 24 strings (D-047): reminders. Philip's push lines are sent to the Worker with the settings.
+ * Story 23 reminder strings (D-046 addendum): reminders. Philip's push lines are sent to the Worker with the settings.
  * The second meal reminder teases about the missing log, never about body, weight or appearance.
  * Words only (no emoji); plain words for settings and errors.
  */
 import type { Vars } from './index';
 
-export const s24Strings = {
+export const s23reminderStrings = {
   // Rest: 10 s left (push)
   'rest.soon': '10 seconds.',
   'rest.soonBody': 'Up next: {name}, set {n}. Chalk up.',
@@ -42,9 +42,9 @@ export const s24Strings = {
   'set.soundHint': 'Off = silent notifications. On an iPhone, sound and vibration for web apps also follow Settings › Notifications › Philip, and iOS may ignore this choice.',
 } as const;
 
-export type S24Key = keyof typeof s24Strings;
+export type S23RKey = keyof typeof s23reminderStrings;
 
-export function t24(key: S24Key, vars?: Vars): string {
-  const s: string = s24Strings[key];
+export function t23r(key: S23RKey, vars?: Vars): string {
+  const s: string = s23reminderStrings[key];
   return vars ? s.replace(/\{(\w+)\}/g, (m, n: string) => (n in vars ? String(vars[n]) : m)) : s;
 }

@@ -32,7 +32,7 @@ import { fmtIn, fromDisplay } from './workout/units';
 const FocusSettings = lazy(() => import('./workout/FocusSettings'));
 // Story 23 (D-046): gyms and their machines.
 const GymSettings = lazy(() => import('./workout/GymSettings'));
-// Story 24 (D-047): reminders (meals, workout still open, sound).
+// Story 23 (D-046 addendum): reminders (meals, workout still open, sound).
 const ReminderSettings = lazy(() => import('./ReminderSettings'));
 
 const LIFT_KEY: Record<LiftId, StringKey> = { squat: 'exercise.squat', bench: 'exercise.bench', rdl: 'exercise.rdl', ohp: 'exercise.ohp' };
@@ -157,7 +157,7 @@ function RestSettings() {
     if (r.ok) {
       await setMeta(META.restAlertSub, r.sub);
       toast(t('training.restAlertsOn'));
-      // Story 24: reminders ride on the same subscription.
+      // Story 23: reminders ride on the same subscription.
       void import('../services/reminders').then((m) => m.resyncReminders());
     } else toast(t(r.reason === 'denied' ? 'training.restAlertsDenied' : 'training.restAlertsError'));
   };

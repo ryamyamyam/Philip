@@ -12,7 +12,7 @@ export default function PlaybookWatcher({ busy }: { busy: boolean }) {
   const { openSheet } = useUI();
   const [need, setNeed] = useState<UpdateKind | null>(null);
   // Story 17: the 0.17.1 maintenance re-check (PB-2.2) comes after Story 16's, once, the same way.
-  // Story 24: meal reminders learn about logged meals (once per app run).
+  // Story 23: meal reminders learn about logged meals (once per app run).
   useEffect(() => watchMeals(), []);
   useEffect(() => {
     void (async () => {

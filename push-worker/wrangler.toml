@@ -32,7 +32,7 @@ class_name = "CoachQueue"
 tag = "v2"
 new_sqlite_classes = ["CoachQueue"]
 
-# Story 24 (D-047): reminders (meals, workout still open), one object per device.
+# Story 23 (D-046 addendum): reminders (meals, workout still open), one object per device.
 [[durable_objects.bindings]]
 name = "REMINDERS"
 class_name = "Reminders"

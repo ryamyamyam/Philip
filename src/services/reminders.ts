@@ -1,12 +1,12 @@
 /**
- * Story 24 (D-047): reminders through the push Worker (meals not logged, workout still open). The
+ * Story 23 (D-046 addendum): reminders through the push Worker (meals not logged, workout still open). The
  * Worker keeps the settings and Philip's lines, which meals were logged today and the last set time;
  * no food or lift data. Every call is fire-and-forget with a 3 s timeout: offline means no reminder
  * change, and the next app open sends the settings again (`resyncReminders`).
  */
 import { db } from '../db/db';
 import { todayYmd } from '../lib/date';
-import { t24, type S24Key } from '../i18n/s24';
+import { t23r, type S23RKey } from '../i18n/s23reminders';
 import { pushConfig, scheduleRestAlert, type PushConfig, type StoredSubscription } from './restPush';
 
 /** Device setting in `meta` (not in backups, like the push subscription). */
@@ -56,7 +56,7 @@ async function call(path: string, method: string, body: unknown): Promise<boolea
   }
 }
 
-const line = (title: S24Key, body: S24Key) => ({ title: t24(title), body: t24(body) });
+const line = (title: S23RKey, body: S23RKey) => ({ title: t23r(title), body: t23r(body) });
 
 /** The body PUT /reminders takes (exported for tests). */
 export function configBody(sub: StoredSubscription, s: ReminderSettings, tz: string) {
@@ -69,7 +69,7 @@ export function configBody(sub: StoredSubscription, s: ReminderSettings, tz: str
       nag: s.nag,
       times: s.times,
       lines: Object.fromEntries(
-        MEALS.map((m) => [m, { first: line(`meal.${m}.1` as S24Key, `meal.${m}.1b` as S24Key), nag: line(`meal.${m}.2` as S24Key, `meal.${m}.2b` as S24Key) }]),
+        MEALS.map((m) => [m, { first: line(`meal.${m}.1` as S23RKey, `meal.${m}.1b` as S23RKey), nag: line(`meal.${m}.2` as S23RKey, `meal.${m}.2b` as S23RKey) }]),
       ),
     },
     workout: { on: s.workout, line: line('workout', 'workout.b') },
@@ -127,12 +127,12 @@ export function buzz(): void {
 }
 
 /**
- * Story 24: the rest alert comes 10 s before the end ("10 seconds. Up next: …"). A rest too short for
+ * Story 23: the rest alert comes 10 s before the end ("10 seconds. Up next: …"). A rest too short for
  * that gets the old alert at the end. Silent when Sound and vibration is off.
  */
 export async function scheduleRest(cfg: PushConfig, sub: StoredSubscription, ends: number, next: { name: string; n: number } | null, endTitle: string, endBody: string): Promise<boolean> {
   const silent = !(await readReminders()).sound;
   const soon = ends - 10_000;
-  if (soon - Date.now() >= 5_000) return scheduleRestAlert(cfg, sub, soon, t24('rest.soon'), next ? t24('rest.soonBody', { name: next.name, n: next.n }) : '', silent);
+  if (soon - Date.now() >= 5_000) return scheduleRestAlert(cfg, sub, soon, t23r('rest.soon'), next ? t23r('rest.soonBody', { name: next.name, n: next.n }) : '', silent);
   return scheduleRestAlert(cfg, sub, ends, endTitle, endBody, silent);
 }

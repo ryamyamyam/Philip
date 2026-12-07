@@ -1,4 +1,4 @@
-// Story 24 (D-047): reminder scheduling (pure) and the Reminders object, with fake storage and push.
+// Story 23 (D-046 addendum): reminder scheduling (pure) and the Reminders object, with fake storage and push.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import worker, { Reminders } from '../src/index.js';

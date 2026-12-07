@@ -75,7 +75,7 @@ self.addEventListener('push', (event) => {
     );
     return;
   }
-  // Story 24: reminders (a meal not logged, a workout still open). Always shown: Safari revokes push
+  // Story 23: reminders (a meal not logged, a workout still open). Always shown: Safari revokes push
   // permission when a push shows nothing. `silent` follows Settings › Reminders › Sound and vibration.
   if (data.type === 'reminder') {
     event.waitUntil(
@@ -92,7 +92,7 @@ self.addEventListener('push', (event) => {
     return;
   }
   if (data.type !== 'rest') return;
-  // Story 24: always shown, even with Philip open (Safari revokes push for a push that shows nothing).
+  // Story 23: always shown, even with Philip open (Safari revokes push for a push that shows nothing).
   // The push is now the 10-second warning; the app's own "Time's up" banner comes at the end.
   event.waitUntil(
     self.registration.showNotification(data.title || 'Time’s up.', {

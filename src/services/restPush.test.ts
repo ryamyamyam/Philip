@@ -29,7 +29,7 @@ describe('rest alerts client (Story 6 §8.2)', () => {
     expect(await cancelRestAlert(cfg, sub)).toBe(true);
     expect(calls[0]?.url).toBe('https://philip-push.example.workers.dev/timer');
     expect(calls[0]?.init.method).toBe('PUT');
-    // Story 24: plus `silent` (Settings › Reminders › Sound and vibration).
+    // Story 23: plus `silent` (Settings › Reminders › Sound and vibration).
     expect(JSON.parse(String(calls[0]?.init.body))).toEqual({ subscription: sub, fireAt: 123, title: 'Time’s up.', body: 'Next: Bench press, set 3.', silent: false });
     expect(calls[1]?.init.method).toBe('DELETE');
     expect(JSON.parse(String(calls[1]?.init.body))).toEqual({ endpoint: sub.endpoint });

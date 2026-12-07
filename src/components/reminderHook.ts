@@ -1,5 +1,5 @@
 /**
- * Story 24 (D-047): tells the push Worker when breakfast, lunch or dinner is logged today, so its
+ * Story 23 (D-046 addendum): tells the push Worker when breakfast, lunch or dinner is logged today, so its
  * reminder doesn't fire. A Dexie hook on food entries, registered once from the always-mounted
  * PlaybookWatcher (lazy), so nothing is added to the first screen (D-030). The reminder service itself
  * loads on demand.

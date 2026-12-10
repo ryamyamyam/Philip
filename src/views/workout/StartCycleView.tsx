@@ -31,6 +31,7 @@ import { blockForCycle, type Phase } from '../../lib/training/program';
 import { nextCycleIndex } from '../../lib/training/progress';
 import { progressionFor } from '../../lib/training/nextCycle';
 import { fmtIn, fromDisplay } from './units';
+import '../../i18n/lazyEn';
 
 const PHASES: Phase[] = ['lose', 'maintain', 'gain'];
 const PHASE_KEY: Record<Phase, StringKey> = { lose: 'home.phase.cut', maintain: 'home.phase.maintain', gain: 'home.phase.bulk' };

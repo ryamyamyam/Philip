@@ -19,6 +19,7 @@ import type { PhilipDB } from '../db/db';
 import { defaultProfile } from '../db/db';
 import {
   MEALS,
+  MEASURE_CM,
   type ActivityLevel,
   type FoodEntry,
   type FoodEstimate,
@@ -233,6 +234,9 @@ function validateWeight(raw: unknown, i: number): WeightEntry {
     weightKg: v.num(raw, 'weightKg', 20, 400),
     createdAt: v.num(raw, 'createdAt', 0, 1e14),
     updatedAt: v.num(raw, 'updatedAt', 0, 1e14),
+    // Story 24 (optional): tape measurements (cm).
+    ...(raw.waistCm != null ? { waistCm: v.num(raw, 'waistCm', MEASURE_CM.min, MEASURE_CM.max) } : {}),
+    ...(raw.shoulderCm != null ? { shoulderCm: v.num(raw, 'shoulderCm', MEASURE_CM.min, MEASURE_CM.max) } : {}),
   };
 }
 

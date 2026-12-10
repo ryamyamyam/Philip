@@ -6,6 +6,7 @@ import { t } from '../../i18n';
 import { AnalysisError, claudeHandoffPrompt, parseAnalysisText } from '../../services/foodAnalysis';
 import { useUI } from '../../ui';
 import { fromAnalysis } from './reviewModel';
+import '../../i18n/lazyEn';
 
 /**
  * Manual Claude handoff. Philip cannot call the Claude app: the user copies the prompt,

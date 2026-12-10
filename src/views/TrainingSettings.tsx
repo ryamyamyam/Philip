@@ -12,6 +12,7 @@ import { defaultDaysFor, squatRdlTooClose, trainingDaysOrDefault } from '../lib/
 import { YourTime } from './goal/YourTime';
 import { useCycles, useMeta, useProfile, useSlotChoices, useTrainingProgram, useWorkoutSessions } from '../hooks/useData';
 import { t20 } from '../i18n/s20';
+import { t24 } from '../i18n/s24';
 import { extraSlotsFor, focusSlotFor } from '../lib/training/focusSlots';
 import { focusSummary, muscleName } from './workout/focusCopy';
 import { isStandalone } from '../lib/pwa';
@@ -94,6 +95,7 @@ function Focus({ program, sessions, choices }: { program: TrainingProgram; sessi
       ) : (
         <>
           <p className="small">{summary ?? t20('focus.summaryAll')}</p>
+          {program.focus?.replan && <p className="small">{t24('focus.replan')}</p>}
           {summary && program.focus && <p className="small muted num">{t20('focus.summaryFrom', { w: program.focus.from.week, c: program.focus.from.cycle })}</p>}
           <button type="button" className="btn btn-secondary btn-block" onClick={() => setOpen(true)} data-testid="focus-open">
             {t20('focus.open')}

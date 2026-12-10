@@ -19,7 +19,7 @@ import { tmsForCycle } from './progress';
 import { bestQualifyingE1rm } from './e1rmPoints';
 import { e1rmEpley, PB_LOADS } from '../playbook/rules';
 import { buildSession, type PlannedExercise, type Prescribed, type SessionInput, type SessionSlot } from './session';
-import { lastSessionIdFor, lastSetsFor } from './sessionLog';
+import { dropOffsFor, lastSessionIdFor, lastSetsFor } from './sessionLog';
 import { dayOrderFor, isTrainingDate, planDates } from './schedule';
 import { activeReentry, applyReentry } from './breaks';
 import { forProgress } from './sessionLog';
@@ -288,6 +288,7 @@ export function projectSessions(input: ProjectionInput): ProjectedSession[] {
       tms: { squat: tms.squat ?? 0, bench: tms.bench ?? 0, rdl: tms.rdl ?? 0, ohp: tms.ohp ?? 0 },
       ...(input.choices ? { choices: input.choices } : {}),
       lastSets: (id) => sim.get(id) ?? lastSetsFor(sessions, id),
+      dropOffs: (id) => (sim.has(id) ? 0 : dropOffsFor(sessions, id)),
       bar: program.bar,
       weightUnit: program.weightUnit,
       restBonusSec: r.cycle === cycle.index ? (cycle.restBonusSec ?? 0) : 0,

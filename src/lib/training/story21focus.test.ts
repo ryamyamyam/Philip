@@ -13,7 +13,7 @@ import { DAY_LIFT, type Day } from './program';
 
 const TMS = { squat: 135, bench: 90, rdl: 103.5, ohp: 45 };
 /** His Focus on 1 Dec 2026 (screenshots). */
-const RYAN: FocusLevels = { upperChest: 'more', chest: 'maintain', back: 'grow', shoulders: 'more', rearDelts: 'grow', arms: 'more', core: 'more', quads: 'maintain', hamsGlutes: 'maintain', calves: 'maintain' };
+const RYAN: FocusLevels = { upperChest: 'more', chest: 'maintain', lats: 'grow', midBack: 'grow', shoulders: 'more', rearDelts: 'grow', arms: 'more', core: 'more', quads: 'maintain', hamsGlutes: 'maintain', calves: 'maintain' };
 const MORE = MUSCLES.filter((m) => RYAN[m] === 'more');
 const wk = (n: number, f: number) => n * f;
 

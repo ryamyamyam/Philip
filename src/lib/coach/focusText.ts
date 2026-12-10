@@ -7,7 +7,8 @@ import { MUSCLES, type FocusSetting, type Muscle } from '../training/focusSlots'
 export const MUSCLE_TEXT: Record<Muscle, string> = {
   upperChest: 'upper chest',
   chest: 'chest',
-  back: 'back',
+  lats: 'lats (vertical pulls)',
+  midBack: 'mid back (rows)',
   shoulders: 'shoulders/side delts',
   rearDelts: 'rear delts',
   arms: 'arms',

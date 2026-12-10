@@ -95,7 +95,8 @@ test.describe('Session fixes (Story 6, T-021)', () => {
     const a1 = main(page).getByRole('region', { name: /Bulgarian split squat/ });
     await a1.getByRole('button', { name: 'Set 1: as ordered' }).click();
     await expect(main(page).getByRole('timer', { name: 'Rest timer' })).toBeVisible();
-    await page.clock.runFor(95_000);
+    // Story 24 (PB-5.6): a compound accessory rests 120 s.
+    await page.clock.runFor(125_000);
     const up = main(page).getByRole('alert').filter({ hasText: 'Time’s up' });
     await expect(up).toContainText(/Time’s up\. Next: Back squat, set 1\./);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/t021-times-up.png` });

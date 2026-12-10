@@ -219,3 +219,13 @@ If the lifter logs less than the plan, the day's final report states the effect 
 | ID | Rule | Label |
 |---|---|---|
 | PB-8.6 | **Another machine.** Loads on a machine are only comparable on that machine. First time on a machine, Philip orders 80 % of the usual load (marked as an estimate) and asks for one feeler set stopped about the ordered reps in reserve. Its e1RM ÷ the e1RM the order asked for is the machine's ratio (kept between 0.25 and 4); the rest of the session is ordered at usual × ratio and the ratio is remembered for that machine and exercise. A known machine converts at once. Calibrated sets count toward progress in his usual numbers (÷ ratio); uncalibrated ones never move his next orders, the load check or e1RM. Free weights carry over between gyms unchanged. | practice (e1RM math per PB-8.1) |
+
+## Story 24 additions (2026-12-10, D-047)
+
+| ID | Rule | Label |
+|---|---|---|
+| PB-5.6 | **Rest by exercise type.** Compound accessories (presses, rows, pulldowns, lunges, hinges) 120 s; isolation (raises, flys, curls, triceps, leg curls) 90 s; calves and core 60 s. Main lifts keep the wave's rest; the deload 60 s. Short rest lowers the volume he can lift for the same effort. | research (> 60 s: Singer et al. 2024, Bayesian meta-analysis, Front Sports Act Living 6:1429789) / practice (the split) |
+| PB-5.7 | **Supersets.** Neighbouring accessories with no shared prime movers and no grip clash run as pairs (push with pull, lats with side delts, curls with triceps, flys with leg curls, core with raises); one rest per round, the longer of the two. Never the main lifts, never knee- or hip-dominant work. If the first exercise loses more than 2 reps from round 1 to round 2, the pair splits for the rest of the cycle; he can split any pair for the day. | research (Iversen et al. 2021, "No time to lift?", Sports Med) / practice (split rule) |
+| PB-4.10 | **Hard sets.** A work set more than 3 reps under the exercise's first work set is filler, not a hard set. After a drop-off: +30 s rest on that exercise next time; two sessions in a row: also one set fewer (never under 2). Focus shows hard sets vs sets done for the last 7 days. | practice |
+| PB-4.9 (update) | **Back is two groups:** lats (vertical pulls: pulldowns, pull-ups; width) and mid back (rows; thickness). An older "back" level goes to lats; mid back keeps it, except Grow more becomes Grow. Upper chest uses the low-to-high cable fly; the chest-height fly counts as chest. | practice (pattern split) |
+| PB-2.3 (update) | A goal pace outside the band is named with its number and the band; with his own date Philip offers his in-band date. The running goal is checked once in Progress › Goals. | owner |

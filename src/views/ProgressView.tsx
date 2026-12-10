@@ -29,11 +29,15 @@ import { StrengthGoal } from './StrengthGoal';
 import { useGoalState } from '../hooks/useGoal';
 import { tg } from '../i18n/goal';
 import { t18 } from '../i18n/s18';
+import { t24 } from '../i18n/s24';
+import { MEASURE_CM } from '../db/types';
 import { CollapsibleGroup } from '../components/CollapsibleGroup';
 import { openSettingsGroups } from '../lib/settingsGroups';
+import '../i18n/lazyEn';
 
 /** Story 18: the table and its projection load only when the group is opened. */
 const ProgressEstimation = lazy(() => import('./progress/ProgressEstimation'));
+const RateCheck = lazy(() => import('./goal/RateCheck'));
 
 // Body is open the first time Progress opens in a run (like Targets on top of Settings); then he decides.
 let bodyDefaulted = false;
@@ -155,12 +159,16 @@ export default function ProgressView() {
           {justLogged && latest && (
             <WeighInTake plans={plans} profile={profile} entries={entries} today={today} unit={unit} toUnit={toUnit} latestKg={latest.weightKg} onDone={() => setJustLogged(false)} />
           )}
+          <Measurements entries={entries} />
           {entries.length > 0 && <WeightHistory entries={entries} fmtW={fmtW} unit={unit} />}
         </CollapsibleGroup>
         <CollapsibleGroup id="progress-strength" title={t('progress.strength')} lazy>
           <StrengthPanel />
         </CollapsibleGroup>
         <CollapsibleGroup id="progress-goals" title={t18('progress.goals')} lazy>
+          <Suspense fallback={null}>
+            <RateCheck />
+          </Suspense>
           <GoalHistory unit={unit === 'lb' ? 'lb' : 'kg'} />
           <StrengthGoal />
         </CollapsibleGroup>
@@ -185,6 +193,10 @@ function WeighIn({ lb, unit, onLogged }: { lb: boolean; unit: string; onLogged: 
   const [value, setValue] = useState('');
   const [date, setDate] = useState(today);
   const [error, setError] = useState<FieldError | null>(null);
+  // Story 24: optional tape measurements (cm), saved with the weigh-in.
+  const [waist, setWaist] = useState('');
+  const [shoulders, setShoulders] = useState('');
+  const [tapeError, setTapeError] = useState<FieldError | null>(null);
   const dateId = useId();
   const range = lb
     ? { min: Math.ceil(WEIGHT_LOG_RANGE.min / KG_PER_LB), max: Math.floor(WEIGHT_LOG_RANGE.max / KG_PER_LB) }
@@ -196,8 +208,16 @@ function WeighIn({ lb, unit, onLogged }: { lb: boolean; unit: string; onLogged: 
       setError(v.error ?? 'invalid');
       return;
     }
-    await logWeight(date, lb ? v.value * KG_PER_LB : v.value);
+    const w = validateNumber(waist, { ...MEASURE_CM, required: false });
+    const sh = validateNumber(shoulders, { ...MEASURE_CM, required: false });
+    if (w.error || sh.error) {
+      setTapeError(w.error ?? sh.error ?? 'invalid');
+      return;
+    }
+    await logWeight(date, lb ? v.value * KG_PER_LB : v.value, undefined, { waistCm: w.value ?? null, shoulderCm: sh.value ?? null });
     setValue('');
+    setWaist('');
+    setShoulders('');
     toast(t('progress.logged', { value: fmtNum(v.value, 1), unit }));
     onLogged();
   };
@@ -222,6 +242,8 @@ function WeighIn({ lb, unit, onLogged }: { lb: boolean; unit: string; onLogged: 
           min={range.min}
           max={range.max}
         />
+        <NumberField label={t24('body.waist')} value={waist} onChange={(x) => { setWaist(x); setTapeError(null); }} error={tapeError} min={MEASURE_CM.min} max={MEASURE_CM.max} />
+        <NumberField label={t24('body.shoulders')} value={shoulders} onChange={(x) => { setShoulders(x); setTapeError(null); }} error={null} min={MEASURE_CM.min} max={MEASURE_CM.max} />
         <div className="field">
           <label className="field-label" htmlFor={dateId}>
             {t('entry.date')}
@@ -232,6 +254,36 @@ function WeighIn({ lb, unit, onLogged }: { lb: boolean; unit: string; onLogged: 
           {t('progress.logWeight')}
         </button>
       </form>
+    </StatPanel>
+  );
+}
+
+/** Story 24: the latest tape measurements, the shoulder-to-waist ratio and the change since the first. Numbers only. */
+function Measurements({ entries }: { entries: WeightEntry[] }) {
+  const tape = entries.filter((e) => e.waistCm != null || e.shoulderCm != null);
+  const last = (k: 'waistCm' | 'shoulderCm') => [...tape].reverse().find((e) => e[k] != null) ?? null;
+  const first = (k: 'waistCm' | 'shoulderCm') => tape.find((e) => e[k] != null) ?? null;
+  const row = (k: 'waistCm' | 'shoulderCm', label: string) => {
+    const a = first(k);
+    const b = last(k);
+    if (!b) return null;
+    const d = a && a !== b ? (b[k] ?? 0) - (a[k] ?? 0) : null;
+    return <StatRow label={label} value={`${fmtNum(b[k] ?? 0, 1)} cm${d !== null ? ` (${t24('body.change', { d: signed(d), date: fmtDate(a!.date) })})` : ''} · ${fmtDate(b.date)}`} />;
+  };
+  const w = last('waistCm')?.waistCm;
+  const sh = last('shoulderCm')?.shoulderCm;
+  return (
+    <StatPanel title={t24('body.measureTitle')}>
+      {tape.length === 0 ? (
+        <p className="small muted">{t24('body.none')}</p>
+      ) : (
+        <dl className="pm-rows" data-testid="measurements">
+          {row('shoulderCm', t24('body.shouldersRow'))}
+          {row('waistCm', t24('body.waistRow'))}
+          {w && sh ? <StatRow label={t24('body.ratio')} value={fmtNum(sh / w, 2)} /> : null}
+        </dl>
+      )}
+      <p className="small muted">{t24('body.measureHint')}</p>
     </StatPanel>
   );
 }

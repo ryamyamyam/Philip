@@ -140,12 +140,17 @@ export async function updateProfile(changes: Partial<Omit<Profile, 'id'>>, datab
  * Logs body weight for a date (default today). One entry per date: logging again overwrites it.
  * When the date is the newest in the log, profile.weightKg is updated too so the calculator uses it.
  */
-export async function logWeight(date: YMD, weightKg: number, database: PhilipDB = db): Promise<WeightEntry> {
+export async function logWeight(date: YMD, weightKg: number, database: PhilipDB = db, tape: { waistCm?: number | null; shoulderCm?: number | null } = {}): Promise<WeightEntry> {
   const kg = Math.round(weightKg * 10) / 10;
   return database.transaction('rw', database.weightEntries, database.profile, async () => {
     const now = Date.now();
     const existing = await database.weightEntries.get(date);
-    const entry: WeightEntry = { date, weightKg: kg, createdAt: existing?.createdAt ?? now, updatedAt: now };
+    // Story 24: optional tape measurements; a weigh-in without them keeps the day's earlier ones.
+    const cm = (k: 'waistCm' | 'shoulderCm') => {
+      const v = tape[k] ?? existing?.[k];
+      return v != null ? { [k]: Math.round(v * 10) / 10 } : {};
+    };
+    const entry: WeightEntry = { date, weightKg: kg, createdAt: existing?.createdAt ?? now, updatedAt: now, ...cm('waistCm'), ...cm('shoulderCm') };
     await database.weightEntries.put(entry);
     const newest = await database.weightEntries.orderBy('date').last();
     if (newest?.date === date) {

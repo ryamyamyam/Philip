@@ -8,7 +8,9 @@ import { t } from '../../i18n';
 import { t20, type S20Key } from '../../i18n/s20';
 import { t21 } from '../../i18n/s21';
 import { PB_FOCUS } from '../../lib/playbook/rules';
-import { focusStart, planFocus, rangeStatus, settingFor, suggestFor, weeklyShortfall, type BlockPlan, type Suggestion } from '../../lib/training/focus';
+import { focusStart, hardWeek, planFocus, rangeStatus, settingFor, suggestFor, weeklyShortfall, type BlockPlan, type Suggestion } from '../../lib/training/focus';
+import { t24 } from '../../i18n/s24';
+import { todayYmd } from '../../lib/date';
 import { allGrow, MUSCLES, type FocusLevel, type FocusLevels, type Muscle } from '../../lib/training/focusSlots';
 import { blockForCycle, type Day, type Phase } from '../../lib/training/program';
 import { trainingDaysOrDefault } from '../../lib/training/schedule';
@@ -100,6 +102,12 @@ export default function FocusSettings({
   return (
     <div className="stack-sm" data-testid="focus-settings">
       <p className="small">{t20('focus.hint')}</p>
+      {program.focus?.replan && (
+        <p className="small ex-corrected" role="note" data-testid="focus-replan">
+          {t24('focus.replan')}
+        </p>
+      )}
+      <HardSets sessions={sessions} />
 
       {/* Story 21: the time this week, live. */}
       {bp && (
@@ -227,4 +235,24 @@ function suggestionText(s: Suggestion, levels: FocusLevels): string {
         ? t21('focus.sug.days', { to: s.to })
         : t21('focus.sug.maintain', { m: muscleName(s.muscle) });
   return [`${head}: ${result}.`, tail].filter(Boolean).join(' ');
+}
+
+/** Story 24 (PB-4.10): last 7 days, hard sets vs sets done, per muscle. */
+function HardSets({ sessions }: { sessions: readonly WorkoutSession[] }) {
+  const week = useMemo(() => hardWeek(sessions, todayYmd()), [sessions]);
+  const rows = MUSCLES.filter((m) => week[m]);
+  if (!rows.length) return null;
+  return (
+    <details className="stack-xs" data-testid="focus-hard">
+      <summary className="small">{t24('focus.hardTitle')}</summary>
+      <ul className="small num">
+        {rows.map((m) => (
+          <li key={m}>
+            {muscleName(m)}: {t24('focus.hardLine', { hard: week[m]!.hard, done: week[m]!.done })}
+          </li>
+        ))}
+      </ul>
+      <p className="small muted">{t24('focus.hardNote')}</p>
+    </details>
+  );
 }

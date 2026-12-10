@@ -12,6 +12,7 @@ import { useGoalState } from '../../hooks/useGoal';
 import { useProfile, useTargetPlans, useTrainingProgram, useWeightEntries } from '../../hooks/useData';
 import { t, type StringKey } from '../../i18n';
 import { tg, type GoalKey } from '../../i18n/goal';
+import { rateText } from './rateText';
 import { todayYmd } from '../../lib/date';
 import { fmtDate, fmtNum } from '../../lib/format';
 import { parseDecimal } from '../../lib/numbers';
@@ -554,7 +555,9 @@ function issueText(i: GoalIssue): string {
       return tg('goal.issue.bfFloor', { min: i.min });
     case 'bfLow':
       return tg('goal.issue.bfLow', { warn: i.warnBelow });
+    // Story 24: a pace outside the playbook band said "wrong direction" here; it now says the pace.
     case 'rateOutOfRange':
+      return rateText(i.ratePct, i.range);
     case 'directionMismatch':
       return tg('goal.issue.direction');
     case 'miniCut':

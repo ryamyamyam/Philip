@@ -123,7 +123,13 @@ export interface WeightEntry {
   weightKg: number;
   createdAt: number;
   updatedAt: number;
+  /** Story 24 (optional): waist at the navel and shoulder circumference, cm. */
+  waistCm?: number;
+  shoulderCm?: number;
 }
+
+/** Story 24: accepted tape measurements (cm). */
+export const MEASURE_CM = { min: 30, max: 250 } as const;
 
 /** One food inside a saved meal. Values are for `grams` (when known). */
 export interface SavedMealItem extends Macros {
@@ -354,6 +360,10 @@ export interface SessionExercise {
    * are in the machine's numbers; progress reads them back in usual numbers (÷ ratio).
    */
   machineRatio?: number;
+  /** Story 24 (PB-5.7): runs as a superset with this slot's exercise (the one listed first goes first). */
+  pairWith?: SessionSlot;
+  /** Story 24: he split this pair for today; it stays single. */
+  single?: boolean;
 }
 
 export type SessionStatus = 'in_progress' | 'done' | 'skipped';

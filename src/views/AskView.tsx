@@ -20,6 +20,7 @@ import { openSettingsGroup } from '../lib/settingsGroups';
 import { useCloudPaired } from '../hooks/useCoach';
 import ReplanButton from './goal/ReplanButton';
 import { tl } from '../i18n/learn';
+import '../i18n/lazyEn';
 
 /**
  * Ask Philip (Story 9, `#/ask`): a chat outside any workout. Every question goes to Gemini with

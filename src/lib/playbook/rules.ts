@@ -254,6 +254,24 @@ export const PB_FOCUS = {
   rir: { min: 1, max: 2 },
 } as const;
 
+/**
+ * Story 24 (D-047). PB-5.6 rest by exercise type (s): compound accessories (presses, rows, pulldowns,
+ * lunges, hinges), isolation, and calves/core. Main lifts keep the wave's rest. `research` for >60 s
+ * (Singer et al. 2024), the split `practice`.
+ * PB-4.10 hard sets: a work set counts as hard only within `dropReps` of the exercise's first work set.
+ * After a drop-off Philip adds `restAddSec` next time; after `setCutAfter` drop-offs in a row, one set
+ * fewer (never under `PB_FOCUS.minSlotSets`). `practice`
+ */
+export const PB_REST = { compound: 120, isolation: 90, short: 60 } as const;
+export const PB_HARD = { dropReps: 3, restAddSec: 30, setCutAfter: 2 } as const;
+/**
+ * PB-5.7 supersets: neighbouring accessories with no shared prime movers or grip run as pairs, one rest per
+ * round (the longer of the two). Never the main lifts, never knee- or hip-dominant work. A pair is split for
+ * the rest of the cycle when the first exercise loses more than `splitReps` reps from round 1 to round 2.
+ * `research` (Iversen et al. 2021, Sports Med, "No time to lift?"); the split rule `practice`.
+ */
+export const PB_SUPERSET = { splitReps: 2 } as const;
+
 /** PB-8: loads, e1RM and plausibility. */
 export const PB_LOADS = {
   /** PB-8.6 (Story 23): another machine starts at this share of the usual load; its ratio stays inside `machineRatio`. */
@@ -343,6 +361,7 @@ export const ACCESSORY_RATIOS = {
   'close-grip-bench': ['bench', 0.65],
   'db-fly': ['bench', 0.12],
   'cable-fly': ['bench', 0.1],
+  'low-to-high-cable-fly': ['bench', 0.08],
   'pec-deck': ['bench', 0.4],
   'face-pull': ['bench', 0.25],
   'cable-rear-delt-fly': ['bench', 0.08],

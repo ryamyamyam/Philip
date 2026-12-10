@@ -18,8 +18,9 @@ export function extraSlotsFor(day: Day, block: Block, at?: { cycle: number; week
     .sort();
 }
 
-export type Muscle = 'upperChest' | 'chest' | 'back' | 'shoulders' | 'rearDelts' | 'arms' | 'core' | 'quads' | 'hamsGlutes' | 'calves';
-export const MUSCLES: readonly Muscle[] = ['upperChest', 'chest', 'back', 'shoulders', 'rearDelts', 'arms', 'core', 'quads', 'hamsGlutes', 'calves'];
+/** Story 24 (D-047): back is two groups, lats (vertical pulls, width) and mid back (rows). */
+export type Muscle = 'upperChest' | 'chest' | 'lats' | 'midBack' | 'shoulders' | 'rearDelts' | 'arms' | 'core' | 'quads' | 'hamsGlutes' | 'calves';
+export const MUSCLES: readonly Muscle[] = ['upperChest', 'chest', 'lats', 'midBack', 'shoulders', 'rearDelts', 'arms', 'core', 'quads', 'hamsGlutes', 'calves'];
 
 /** Grow more / Grow / Maintain. Absent = Grow (today's menu). */
 export type FocusLevel = 'more' | 'grow' | 'maintain';
@@ -52,6 +53,8 @@ export interface FocusSetting {
   from: { cycle: number; week: Week };
   slots: Record<string, FocusSlot>;
   setAt: number;
+  /** Story 24: saved before back split into lats and mid back; a confirm in the editor re-plans it. */
+  replan?: boolean;
 }
 
 let current: FocusSetting | null = null;

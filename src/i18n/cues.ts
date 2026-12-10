@@ -64,6 +64,7 @@ export const cues: Readonly<Record<string, string>> = {
   'close-grip-bench': 'Hands shoulder width, elbows tucked.',
   'db-fly': 'Soft elbows, open wide, hug the tree.',
   'cable-fly': 'Slight lean, bring the hands together low.',
+  'low-to-high-cable-fly': 'Pulleys low. Sweep up and in to upper-chest height, elbows soft.',
   'pec-deck': 'Chest up, squeeze the handles together.',
   'face-pull': 'Rope to the eyes, thumbs back, elbows high.',
   'cable-rear-delt-fly': 'Arms wide, lead with the elbows.',

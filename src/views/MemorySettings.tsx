@@ -5,6 +5,7 @@ import { useCoachNotes, useMeta } from '../hooks/useData';
 import { t } from '../i18n';
 import { fmtDate } from '../lib/format';
 import { toYmd } from '../lib/date';
+import '../i18n/lazyEn';
 
 /**
  * Settings › Philip's memory (Story 9). What Philip keeps between chats, and what goes into his brief.

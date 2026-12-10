@@ -62,7 +62,7 @@ export const EXERCISES = {
   'cs-db-row': db2, 'seal-row': bb, 'cs-tbar-row': {}, 'seated-cable-row': {}, 'machine-row': {}, 'wide-cable-row': {},
   'barbell-row': bb, 'pendlay-row': bb, 'tbar-row': {}, 'single-arm-db-row': ps, 'single-arm-cable-row': ps, 'meadows-row': ps,
   'incline-db-press': db2, 'incline-bb-press': bb, 'incline-machine-press': {}, 'machine-chest-press': {}, 'db-bench-press': db2,
-  'weighted-push-up': bw, 'dips': bw, 'close-grip-bench': bb, 'db-fly': db2, 'cable-fly': {}, 'pec-deck': {},
+  'weighted-push-up': bw, 'dips': bw, 'close-grip-bench': bb, 'db-fly': db2, 'cable-fly': {}, 'low-to-high-cable-fly': {}, 'pec-deck': {},
   'face-pull': {}, 'cable-rear-delt-fly': {}, 'band-face-pull': bw, 'rear-delt-fly': db2, 'reverse-pec-deck': {},
   'band-pull-apart': bw, 'prone-y-raise': db2, 'triceps-pushdown': {}, 'overhead-cable-extension': {}, 'db-kickback': ps,
   // Day 3

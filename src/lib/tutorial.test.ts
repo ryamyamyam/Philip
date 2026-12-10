@@ -56,7 +56,7 @@ describe('step data', () => {
     for (const s of TUTORIAL_STEPS) {
       expect(seen.has(s.id)).toBe(false);
       seen.add(s.id);
-      expect(en[s.textKey]).toBeTruthy();
+      expect(en[s.textKey as keyof typeof en]).toBeTruthy();
       expect(Object.keys(ATLAS.poses)).toContain(s.pose);
     }
   });

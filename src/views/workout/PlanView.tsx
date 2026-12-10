@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
+
 import type { CycleRecord, TmRecord, TrainingProgram, WorkoutSession } from '../../db/types';
 import { t, type StringKey } from '../../i18n';
 import { tg } from '../../i18n/goal';
@@ -6,7 +7,7 @@ import { exerciseFor, type ExerciseId } from '../../lib/training/exercises';
 import { blockForCycle, DAY_LIFT, DELOAD_WEEK, LIFTS, tmIncrement, type Day, type LiftId, type Week } from '../../lib/training/program';
 import { tmsForCycle } from '../../lib/training/progress';
 import { buildSession } from '../../lib/training/session';
-import { lastSetsFor } from '../../lib/training/sessionLog';
+import { dropOffsFor, lastSetsFor } from '../../lib/training/sessionLog';
 import { sessionLoadCheck } from '../../lib/playbook/loadContext';
 import { fmtIn } from './units';
 import { infoFor } from '../../lib/training/sessionLog';
@@ -15,11 +16,13 @@ import { tl } from '../../i18n/learn';
 import { useUI } from '../../ui';
 import { useProfile } from '../../hooks/useData';
 import { dayOrderFor } from '../../lib/training/schedule';
-import { SwapDays } from './SwapDays';
+import '../../i18n/lazyEn';
 
 const BreaksCard = lazy(() => import('./TimeAway').then((m) => ({ default: m.BreaksCard })));
 // Story 21: Focus from the Cycle plan (lazy, with its string packs).
 const FocusCard = lazy(() => import('./FocusCard'));
+// Story 24: lazy, so the workout chunk stays inside its size budget.
+const SwapDays = lazy(() => import('./SwapDays').then((m) => ({ default: m.SwapDays })));
 
 const DAYS: Day[] = [1, 2, 3, 4];
 const WEEKS: Week[] = [1, 2, 3, 4];
@@ -60,7 +63,7 @@ export function PlanView({
         <ReplanButton line />
       </section>
       <Suspense fallback={null}>
-        <FocusCard levels={program.focus?.levels} />
+        <FocusCard levels={program.focus?.levels} replan={!!program.focus?.replan} />
       </Suspense>
       <Suspense fallback={null}>
         <BreaksCard cycle={cycle} sessions={sessions} program={program} />
@@ -90,7 +93,9 @@ export function PlanView({
         <p className="small muted">{t('plan.evidence')}</p>
       </details>
 
-      <SwapDays program={program} cycle={cycle} sessions={sessions} />
+      <Suspense fallback={null}>
+        <SwapDays program={program} cycle={cycle} sessions={sessions} />
+      </Suspense>
 
       <div className="segmented" role="tablist" aria-label={t('plan.weeks')}>
         {WEEKS.map((w) => (
@@ -113,6 +118,7 @@ export function PlanView({
               tms: { squat: tms.squat ?? 0, bench: tms.bench ?? 0, rdl: tms.rdl ?? 0, ohp: tms.ohp ?? 0 },
               choices,
               lastSets: (id) => lastSetsFor(sessions, id),
+              dropOffs: (id) => dropOffsFor(sessions, id),
               bar: program.bar,
               weightUnit: unit,
               ...(program.availability ? { budgetMin: program.availability.strengthMin } : {}),

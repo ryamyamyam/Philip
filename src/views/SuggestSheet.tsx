@@ -13,6 +13,7 @@ import { AnalysisError, suggestFoods, type AnalysisErrorCode, type AnalysisItem 
 import { useUI } from '../ui';
 import { openSettingsGroup } from '../lib/settingsGroups';
 import { fromAnalysis } from './photo/reviewModel';
+import '../i18n/lazyEn';
 
 type State =
   | { status: 'loading' }

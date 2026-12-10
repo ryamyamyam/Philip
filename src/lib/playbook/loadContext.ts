@@ -4,11 +4,11 @@
 import { exerciseInfo, type ExerciseId } from '../training/exercises';
 import { fromUnit, incrementKg, loadFor, roundToStep, type BarSetup, type PlateUnit } from '../training/plates';
 import { TM_SHARE, type LiftId } from '../training/program';
-import type { Prescribed } from '../training/session';
 import type { WorkoutSession } from '../../db/types';
 import { checkLoad, fixTextLoads, type ExerciseTraits, type HistorySet, type LoadProfile, type LoadReason, type LoadVerdict } from './loads';
 import { ACCESSORY_RATIOS, PB_LOADS } from './rules';
 import { forProgress } from '../training/sessionLog';
+import { actualRir } from './effort';
 
 /** Big-4 1RMs from the TMs (TM ÷ 0.9); a missing TM stays null (the check falls back to body weight). */
 export function loadProfileFrom(tms: Readonly<Partial<Record<LiftId, number | null>>>, bodyWeightKg: number | null): LoadProfile {
@@ -46,24 +46,16 @@ export function historyFor(sessions: readonly WorkoutSession[], id: string, max 
     for (const a of ex.actual) {
       const p = ex.prescription.find((x) => x.order === a.order);
       if (p?.kind === 'warmup') continue;
-      out.push({ kg: a.kg, reps: a.reps, done: a.done, ...(p ? { rir: setRir(p, a.reps) } : {}), ...(ex.heavyOk ? { trusted: true } : {}) });
+      // Story 25 (PB-4.12): his logged RIR when he gave one, else the order's.
+      out.push({ kg: a.kg, reps: a.reps, done: a.done, ...(p ? { rir: actualRir(p, a) } : {}), ...(ex.heavyOk ? { trusted: true } : {}) });
     }
     if (++n >= max) break;
   }
   return out;
 }
 
-/**
- * The RIR a logged set most likely had: the ordered RIR, less any reps beyond the order; a set short of
- * the order is taken as near failure (PB-8.1 needs reps + RIR, and the owner logs only reps).
- */
-export function setRir(p: Pick<Prescribed, 'rir' | 'targetReps' | 'repMin' | 'kind'>, reps: number | null): number {
-  if (reps === null) return p.rir;
-  const target = p.targetReps ?? p.repMin;
-  if (p.kind === 'amrap') return Math.max(0, p.rir - Math.max(0, reps - target));
-  if (reps < target) return PB_LOADS.shortSetRir;
-  return Math.max(0, p.rir - (reps - target));
-}
+/** Story 25: `setRir` lives in `effort.ts` (eager, tiny); re-exported for existing callers. */
+export { setRir } from './effort';
 
 /** A ready-made PB-8.4 check for one lifter (report proposals, Update goals, chat). */
 export function makeLoadCheck(profile: LoadProfile, sessions: readonly WorkoutSession[], unit: PlateUnit, bar: BarSetup) {

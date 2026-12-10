@@ -27,15 +27,18 @@ import {
   type CycleGoal,
   type GoalIssue,
 } from '../../lib/training/cycleGoal';
-import { blockForCycle, type Phase } from '../../lib/training/program';
+import { blockForCycle, type CycleOutcome, type LiftId, type Phase } from '../../lib/training/program';
 import { nextCycleIndex } from '../../lib/training/progress';
 import { progressionFor } from '../../lib/training/nextCycle';
+import { t25, type S25Key } from '../../i18n/s25';
 import { fmtIn, fromDisplay } from './units';
 import '../../i18n/lazyEn';
 
 const PHASES: Phase[] = ['lose', 'maintain', 'gain'];
 const PHASE_KEY: Record<Phase, StringKey> = { lose: 'home.phase.cut', maintain: 'home.phase.maintain', gain: 'home.phase.bulk' };
 const BLOCK_FOCUS: Record<string, StringKey> = { A: 'plan.focus.A', B: 'plan.focus.B', C: 'plan.focus.C', D: 'plan.focus.D' };
+const TM_LIFT: Record<LiftId, StringKey> = { squat: 'exercise.squat', bench: 'exercise.bench', rdl: 'exercise.rdl', ohp: 'exercise.ohp' };
+const TM_LINE: Record<CycleOutcome | 'skip' | 'missTwice', S25Key> = { hit: 'tm.hit', miss: 'tm.miss', missTwice: 'tm.missTwice', pain: 'tm.pain', unrated: 'tm.unrated', none: 'tm.none', skip: 'tm.skip' };
 
 /**
  * Cycle goal briefing (Story 5 §4.8, T-014): where you are, the phase, Philip's goal (preselected)
@@ -119,6 +122,9 @@ export function StartCycleView({
     return inputs ? { inputs, res: calculateTargets(inputs) } : null;
   }, [goal, profile, phase, today, trainingDays]);
 
+  // Story 25 (PB-4.13): what each lift's training max does at this start, and why.
+  const tmRows = useMemo(() => (last ? progressionFor(tmHistory, sessions, last, index).rows : []), [tmHistory, sessions, last, index]);
+
   const confirm = async () => {
     if (!goal) return;
     setBusy(true);
@@ -177,6 +183,19 @@ export function StartCycleView({
           </p>
         )}
       </section>
+
+      {tmRows.length > 0 && (
+        <section className="card stack-sm" aria-labelledby="brief-tm">
+          <h2 id="brief-tm">{t25('tm.title')}</h2>
+          <ul className="small num">
+            {tmRows.map((r) => (
+              <li key={r.lift}>
+                {t25(TM_LINE[r.outcome === 'miss' && r.tmKg < r.fromKg ? 'missTwice' : r.outcome], { lift: t(TM_LIFT[r.lift]), from: fmtIn(r.fromKg, unit), to: fmtIn(r.tmKg, unit) })}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="card stack-sm" aria-labelledby="brief-phase">
         <h2 id="brief-phase">{t('brief.phaseTitle')}</h2>

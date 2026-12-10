@@ -14,7 +14,7 @@
 import type { CycleRecord, TmRecord, TrainingProgram, WorkoutSession, YMD } from '../../db/types';
 import { addDays } from '../date';
 import { MAIN_EXERCISE, type ExerciseId } from './exercises';
-import { blockForCycle, DAY_LIFT, DELOAD_WEEK, LIFTS, tmIncrement, type Block, type Day, type LiftId, type LoggedAccessorySet, type MainKind, type Phase, type Week } from './program';
+import { blockForCycle, DAY_LIFT, DELOAD_WEEK, effortForNewCycle, effortOf, LIFTS, tmIncrement, type Block, type Day, type LiftId, type LoggedAccessorySet, type MainKind, type Phase, type Week } from './program';
 import { tmsForCycle } from './progress';
 import { bestQualifyingE1rm } from './e1rmPoints';
 import { e1rmEpley, PB_LOADS } from '../playbook/rules';
@@ -292,6 +292,8 @@ export function projectSessions(input: ProjectionInput): ProjectedSession[] {
       bar: program.bar,
       weightUnit: program.weightUnit,
       restBonusSec: r.cycle === cycle.index ? (cycle.restBonusSec ?? 0) : 0,
+      // Story 25 (PB-4.11): this cycle's main-lift table; later cycles start on the corrected tables.
+      effort: r.cycle === cycle.index ? effortOf(cycle) : effortForNewCycle(input.cycles, block, r.cycle),
       bodyWeightKg: input.bodyWeightKg ?? null,
       ...(program.availability ? { budgetMin: program.availability.strengthMin } : {}),
       ...(input.loadCheck ? { loadCheck: input.loadCheck } : {}),

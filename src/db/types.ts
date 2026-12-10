@@ -306,6 +306,11 @@ export interface CycleRecord {
   breakAskDismissedAll?: YMD[];
   /** Story 20 (PB-9.2): his answer to "Skip the deload?" after a break. */
   deloadCall?: DeloadCall;
+  /**
+   * Story 25 (PB-4.11): the main-lift table this cycle uses. Absent = started before Story 25 (legacy loads,
+   * honest RIR labels); 'phaseIn' = the block's first cycle on the corrected tables; 'full' after that.
+   */
+  effort?: 'phaseIn' | 'full';
 }
 
 /** What the owner actually did on one set. Never derived from the order unless he taps "As ordered". */
@@ -322,6 +327,11 @@ export interface ActualSet {
   note?: string;
   /** Story 23: when he ticked it done (ms). Drives "When did you leave?". */
   doneAt?: number;
+  /**
+   * Story 25 (PB-4.12): reps he had left in the tank, as he logged it (0–5, 5 = five or more). Asked on the
+   * last work set of each exercise. Absent = not logged (older logs too): never filled in from the order.
+   */
+  rir?: number;
 }
 
 export interface SessionExercise {

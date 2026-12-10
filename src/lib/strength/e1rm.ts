@@ -17,7 +17,7 @@
 import type { CycleRecord, SessionExercise, WorkoutSession, YMD } from '../../db/types';
 import { addDays, daysBetween, toYmd } from '../date';
 import { e1rmEpley, PB_LOADS, PB_WAVE } from '../playbook/rules';
-import { setRir } from '../playbook/loadContext';
+import { actualRir } from '../playbook/effort';
 import { MAIN_EXERCISE } from '../training/exercises';
 import { LIFTS, tmIncrement, type LiftId, type Phase } from '../training/program';
 import type { Prescribed } from '../training/session';
@@ -45,7 +45,7 @@ export function sessionE1rm(s: WorkoutSession, exerciseIds: readonly string[], k
       const p = e.prescription.find((x) => x.order === a.order);
       if (!p || p.kind === 'warmup' || p.timed || !a.done || a.kg === null || a.reps === null || a.kg <= 0) continue;
       if (keyOnly && p.kind !== 'amrap' && p.kind !== 'top') continue;
-      const v = e1rmEpley(a.kg, a.reps, setRir(p, a.reps));
+      const v = e1rmEpley(a.kg, a.reps, actualRir(p, a));
       if (v !== null) best = Math.max(best, v);
     }
   }
@@ -158,7 +158,7 @@ export function setRatio(e: SessionExercise): SetRatio | null {
     .map((a) => ({ a, p: e.prescription.find((x) => x.order === a.order) }))
     .filter((x): x is { a: (typeof e.actual)[number]; p: Prescribed } => !!x.p && x.p.kind !== 'warmup' && !x.p.timed && x.a.done && x.a.kg !== null && x.a.kg > 0 && x.a.reps !== null && x.p.kg !== null && x.p.kg > 0);
   const scored = done
-    .map(({ a, p }) => ({ key: p.kind === 'amrap' || p.kind === 'top', ordered: orderE1rm(p), actual: e1rmEpley(a.kg as number, a.reps as number, setRir(p, a.reps)) }))
+    .map(({ a, p }) => ({ key: p.kind === 'amrap' || p.kind === 'top', ordered: orderE1rm(p), actual: e1rmEpley(a.kg as number, a.reps as number, actualRir(p, a)) }))
     .filter((x): x is { key: boolean; ordered: number; actual: number } => x.ordered !== null && x.actual !== null);
   if (!scored.length) return null;
   const pick = scored.find((x) => x.key) ?? scored.reduce((m, x) => (x.ordered > m.ordered ? x : m));
@@ -175,7 +175,7 @@ export function bodyweightRatio(e: SessionExercise, bodyWeightKg: number | null)
   const scored = e.actual
     .map((a) => ({ a, p: e.prescription.find((x) => x.order === a.order) }))
     .filter((x): x is { a: (typeof e.actual)[number]; p: Prescribed } => !!x.p && x.p.kind !== 'warmup' && !x.p.timed && x.a.done && x.a.reps !== null)
-    .map(({ a, p }) => ({ ordered: e1rmEpley(load(p.kg), p.targetReps ?? p.repMin, p.rir), actual: e1rmEpley(load(a.kg), a.reps as number, setRir(p, a.reps)) }))
+    .map(({ a, p }) => ({ ordered: e1rmEpley(load(p.kg), p.targetReps ?? p.repMin, p.rir), actual: e1rmEpley(load(a.kg), a.reps as number, actualRir(p, a)) }))
     .filter((x): x is { ordered: number; actual: number } => x.ordered !== null && x.actual !== null);
   if (!scored.length) return null;
   const pick = scored.reduce((m, x) => (x.actual > m.actual ? x : m));

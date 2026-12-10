@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ActualSet, SessionExercise } from '../../db/types';
 import { t, type StringKey } from '../../i18n';
 import { tp, type PlaybookKey } from '../../i18n/playbook';
@@ -18,6 +18,9 @@ import { SwapMore } from './SwapMore';
 import { t22 } from '../../i18n/s22';
 import { t19 } from '../../i18n/s19';
 import { PB_BODYWEIGHT } from '../../lib/playbook/rules';
+
+/** Story 25 (PB-4.12): the reps-left ask, lazy (workout chunk budget). */
+const RirAsk = lazy(() => import('./RirAsk'));
 
 /** Story 19: technique cues are their own lazy chunk (D-042 size budget); loaded once, then cached. */
 let cueCache: Readonly<Record<string, string>> | null = null;
@@ -119,6 +122,10 @@ export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, 
   const [keep, setKeep] = useState(false);
   const stopped = ex.actual.some((a) => a.pain);
   const anyDone = ex.actual.some((a) => a.done);
+  const workOrders = ex.prescription.filter((p) => p.kind !== 'warmup' && !p.timed).map((p) => p.order);
+  const rateOrder = ex.endedEarly
+    ? ex.actual.filter((a) => a.done && workOrders.includes(a.order)).map((a) => a.order).pop()
+    : workOrders[workOrders.length - 1];
   const slot = ex.slot === 'main' ? null : (ex.slot as Slot);
   const menu = slot ? menuSlot(day, slot, block, at) : null;
   const titleId = `ex-${ex.slot}-${ex.exerciseId}${ex.continues ? '-c' : ''}`;
@@ -243,6 +250,7 @@ export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, 
       ) : (
         <ol className="ex-sets">
           {ex.prescription.map((p) => {
+            // Story 25 (PB-4.12): his RIR is asked on the last work set (or the last done one when he ended early).
             const a = ex.actual.find((x) => x.order === p.order);
             if (!a) return null;
             return (
@@ -258,6 +266,7 @@ export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, 
                 loadKind={loadKindOf(ex.exerciseId)}
                 pair={pair}
                 locked={stopped && !a.done && !a.pain}
+                rate={p.order === rateOrder}
                 onChange={(next, rest) => setActual(p.order, next, rest)}
                 onCheckin={(flag, note, ask) => onCheckin(p.order, flag, note, ask)}
                 after={optionsAtSet && proposalOrder === p.order ? options : null}
@@ -466,10 +475,12 @@ function SetRow({
   loadKind,
   pair,
   locked,
+  rate,
   onChange,
   onCheckin,
   after,
 }: {
+  rate?: boolean;
   noLoad?: boolean;
   after?: ReactNode;
   loadKind: LoadKind;
@@ -589,6 +600,11 @@ function SetRow({
           {a.done ? '✓' : t('session.done')}
         </button>
       </div>
+      {rate && a.done && (
+        <Suspense fallback={null}>
+          <RirAsk rir={a.rir} onPick={(rir) => onChange(rir === undefined ? { ...a, rir: undefined } : { ...a, rir })} />
+        </Suspense>
+      )}
       {p.kind !== 'warmup' && !locked && (
         <button type="button" className="set-talk small" aria-expanded={talk} onClick={() => setTalk((v) => !v)}>
           {a.flag ? flagLabel(a.flag) : t('checkin.open')}

@@ -10,10 +10,12 @@
  */
 import type { IsoWeekday, WeekDays, WorkoutSession, YMD } from '../../db/types';
 import { addDays, daysBetween } from '../date';
-import { PB_BREAK } from '../playbook/rules';
+import { estRir, orderRir, PB_BREAK, PB_EFFORT } from '../playbook/rules';
+import { MAIN_EXERCISE } from './exercises';
+import { LIFTS } from './program';
 import type { PlateUnit } from './plates';
 import { isTrainingDate } from './schedule';
-import type { PlannedSession } from './session';
+import type { PlannedSession, Prescribed } from './session';
 import { KG_PER_LB } from './plates';
 
 export type BreakActivity = 'none' | 'light' | 'trained';
@@ -163,9 +165,17 @@ export function applyReentry(plan: PlannedSession, r: { loadPct: number; volume:
       let kept = work.slice(0, keep);
       if (key >= keep) kept = [...work.slice(0, keep - 1), work[key]!];
       const scale = (kg: number | null, assist?: boolean) => (kg === null || kg <= 0 || assist ? kg : floorStep(kg * r.loadPct, unit));
+      // Story 25 (PB-4.11): lighter main sets read as lighter (share and RIR follow the load), and a re-entry
+      // set never rates the training max (PB-4.13): an eased week says nothing about the TM.
+      const variant = LIFTS.some((l) => MAIN_EXERCISE[l].control === e.exerciseId) ? PB_EFFORT.controlShare : 1;
+      const honest = (p: Prescribed, i: number): Prescribed => {
+        if (p.kind === 'warmup' || p.kind === 'accessory' || p.pct === null) return p;
+        const pct = p.pct * r.loadPct;
+        return { ...p, pct, ...(p.kind !== 'amrap' ? { rir: orderRir(estRir(pct, p.repMin, i, variant)) } : {}), rated: undefined };
+      };
       return {
         ...e,
-        prescription: [...warm, ...kept].map((p, i) => ({ ...p, order: i, kg: scale(p.kg, p.assist), corrected: undefined })),
+        prescription: [...warm, ...kept.map(honest)].map((p, i) => ({ ...p, order: i, kg: scale(p.kg, p.assist), corrected: undefined })),
       };
     }),
   };

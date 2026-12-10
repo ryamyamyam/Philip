@@ -9,12 +9,13 @@ import {
   warmupSets,
   workSets,
   type Block,
+  type EffortMode,
   type LiftId,
   type Week,
 } from './program';
 
-const loads = (tm: number, block: Block, week: Week, lift: LiftId = 'squat') =>
-  workSets(block, week, lift).map((s) => [Math.round(tm * s.pct * 100) / 100, s.reps, s.kind]);
+const loads = (tm: number, block: Block, week: Week, lift: LiftId = 'squat', mode: EffortMode = 'legacy') =>
+  workSets(block, week, lift, mode).map((s) => [Math.round(tm * s.pct * 100) / 100, s.reps, s.kind]);
 
 describe('training max and estimates', () => {
   it('TM is 90% of the 1RM (owner numbers entered in setup, not seeded)', () => {
@@ -43,12 +44,14 @@ describe('main-lift sets (spec §4.2, AC 3)', () => {
     expect(loads(100, 'A', 3)).toEqual([[75, 5, 'main'], [85, 3, 'main'], [95, 1, 'amrap']]);
     expect(loads(100, 'A', 3, 'rdl')).toEqual([[75, 5, 'main'], [82.5, 3, 'main'], [87.5, 3, 'amrap']]);
   });
-  it('Block C week 3: top 92.5 × 2 then 3 × 3 @ 80', () => {
+  it('Block C week 3 (legacy table, cycles started before Story 25): top 92.5 × 2 then 3 × 3 @ 80', () => {
     expect(loads(100, 'C', 3)).toEqual([[92.5, 2, 'top'], [80, 3, 'backoff'], [80, 3, 'backoff'], [80, 3, 'backoff']]);
   });
-  it('Block B is 4 × 8/7/6 and block D 4 × 5/4/3, no + sets', () => {
-    expect(workSets('B', 1, 'bench').map((s) => [s.pct, s.reps])).toEqual(Array(4).fill([0.65, 8]));
-    expect(workSets('D', 3, 'ohp').map((s) => [s.pct, s.reps])).toEqual(Array(4).fill([0.7, 3]));
+  it('Block B is 4 × 8/7/6 and block D 4 × 5/4/3, no + sets (legacy and corrected tables)', () => {
+    expect(workSets('B', 1, 'bench', 'legacy').map((s) => [s.pct, s.reps])).toEqual(Array(4).fill([0.65, 8]));
+    expect(workSets('D', 3, 'ohp', 'legacy').map((s) => [s.pct, s.reps])).toEqual(Array(4).fill([0.7, 3]));
+    expect(workSets('B', 1, 'bench').map((s) => [s.pct, s.reps])).toEqual(Array(4).fill([0.77, 8]));
+    expect(workSets('D', 3, 'ohp').map((s) => [s.pct, s.reps])).toEqual(Array(4).fill([0.76, 3]));
     for (const b of ['B', 'D'] as const) for (const w of [1, 2, 3] as const) {
       expect(workSets(b, w, 'squat').some((s) => s.kind === 'amrap')).toBe(false);
     }
@@ -60,8 +63,8 @@ describe('main-lift sets (spec §4.2, AC 3)', () => {
     }
   });
   it('the RDL never gets a single and always keeps 2+ reps in reserve', () => {
-    for (const b of ['A', 'B', 'C', 'D'] as const) for (const w of [1, 2, 3, 4] as const) {
-      for (const s of workSets(b, w, 'rdl')) {
+    for (const b of ['A', 'B', 'C', 'D'] as const) for (const w of [1, 2, 3, 4] as const) for (const m of ['legacy', 'phaseIn', 'full'] as const) {
+      for (const s of workSets(b, w, 'rdl', m)) {
         expect(s.reps).toBeGreaterThanOrEqual(3);
         expect(s.rir).toBeGreaterThanOrEqual(2);
       }

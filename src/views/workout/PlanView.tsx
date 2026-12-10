@@ -4,7 +4,7 @@ import type { CycleRecord, TmRecord, TrainingProgram, WorkoutSession } from '../
 import { t, type StringKey } from '../../i18n';
 import { tg } from '../../i18n/goal';
 import { exerciseFor, type ExerciseId } from '../../lib/training/exercises';
-import { blockForCycle, DAY_LIFT, DELOAD_WEEK, LIFTS, tmIncrement, type Day, type LiftId, type Week } from '../../lib/training/program';
+import { blockForCycle, DAY_LIFT, effortOf, DELOAD_WEEK, LIFTS, tmIncrement, type Day, type LiftId, type Week } from '../../lib/training/program';
 import { tmsForCycle } from '../../lib/training/progress';
 import { buildSession } from '../../lib/training/session';
 import { dropOffsFor, lastSetsFor } from '../../lib/training/sessionLog';
@@ -115,6 +115,7 @@ export function PlanView({
               week,
               day,
               phase: cycle.phase,
+              effort: effortOf(cycle),
               tms: { squat: tms.squat ?? 0, bench: tms.bench ?? 0, rdl: tms.rdl ?? 0, ohp: tms.ohp ?? 0 },
               choices,
               lastSets: (id) => lastSetsFor(sessions, id),

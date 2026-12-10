@@ -23,7 +23,7 @@ import { planForDate, sumMacros, targetForDate } from '../lib/nutrition';
 import { phaseFor, remainingAll, type Phase as FoodPhase, type Remaining } from '../lib/remaining';
 import { KG_PER_LB } from '../lib/numbers';
 import { rollingWeight } from '../lib/training/cycleGoal';
-import { DAY_LIFT, DELOAD_WEEK, blockForCycle, type LiftId } from '../lib/training/program';
+import { DAY_LIFT, DELOAD_WEEK, blockForCycle, effortOf, type EffortMode, type LiftId } from '../lib/training/program';
 import { tmsForCycle, workoutCardState, type WorkoutCardState } from '../lib/training/progress';
 import { buildSession } from '../lib/training/session';
 import { useUI } from '../ui';
@@ -161,7 +161,7 @@ export function HomeView() {
             <span className="pm-cart-label">{t('home.workout')}</span>
             {card?.kind === 'next' && card.week === DELOAD_WEEK && <span className="pm-pill home-deload">{t('home.deload')}</span>}
           </span>
-          <WorkoutCardBody state={card} tmHistory={tmHistory ?? []} cyclePhase={cycle?.phase ?? null} unit={unit} budgetMin={program?.availability?.strengthMin} />
+          <WorkoutCardBody state={card} tmHistory={tmHistory ?? []} cyclePhase={cycle?.phase ?? null} cycleEffort={effortOf(cycle)} unit={unit} budgetMin={program?.availability?.strengthMin} />
         </button>
 
         <DialogBar
@@ -211,6 +211,7 @@ function WorkoutCardBody({
   state,
   tmHistory,
   cyclePhase,
+  cycleEffort,
   unit,
   budgetMin,
 }: {
@@ -218,6 +219,8 @@ function WorkoutCardBody({
   state: WorkoutCardState | null;
   tmHistory: Parameters<typeof tmsForCycle>[0];
   cyclePhase: 'lose' | 'maintain' | 'gain' | null;
+  /** Story 25 (PB-4.11): the current cycle's main-lift table. */
+  cycleEffort: EffortMode;
   unit: 'kg' | 'lb';
 }) {
   if (!state) return <span className="pm-cart-sub">{' '}</span>;
@@ -284,6 +287,7 @@ function WorkoutCardBody({
             week: state.week,
             day: state.day,
             phase: cyclePhase ?? 'maintain',
+            effort: cycleEffort,
             tms: { squat: tms.squat ?? 0, bench: tms.bench ?? 0, rdl: tms.rdl ?? 0, ohp: tms.ohp ?? 0 },
             ...(budgetMin !== undefined ? { budgetMin } : {}),
           })

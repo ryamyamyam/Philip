@@ -22,7 +22,7 @@ import type {
   WorkoutSession,
   YMD,
 } from './types';
-import { adjustedTm, blockForCycle, MAX_REST_BONUS_SEC, type Day, type LiftId, type Week } from '../lib/training/program';
+import { adjustedTm, blockForCycle, effortForNewCycle, MAX_REST_BONUS_SEC, type Day, type LiftId, type Week } from '../lib/training/program';
 import type { SessionSlot } from '../lib/training/session';
 import { slotKey } from '../lib/training/exercises';
 import { cleanCustomName, nextCustomId, type CustomKind } from '../lib/training/custom';
@@ -411,7 +411,9 @@ export function allTmHistory(database: PhilipDB = db): Promise<TmRecord[]> {
 /** Starts a cycle after the briefing: snapshots phase, TMs and goal, and moves the program to it. */
 export async function startCycle(record: CycleRecord, database: PhilipDB = db): Promise<void> {
   await database.transaction('rw', [database.cycles, database.trainingProgram], async () => {
-    await database.cycles.put(record);
+    // Story 25 (PB-4.11): every new cycle runs the corrected main-lift tables (phased in per block).
+    const effort = record.effort ?? effortForNewCycle(await database.cycles.toArray(), record.block, record.index);
+    await database.cycles.put({ ...record, effort });
     await database.trainingProgram.update('me', { currentCycle: record.index, updatedAt: Date.now() });
   });
 }

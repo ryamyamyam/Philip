@@ -208,6 +208,43 @@ export const PB_TODAY_LINE = { weightKg: 0.5, bfPts: 1.5, bfStaleDays: 28, minWe
 export const PB_WAVE = { weeks: 4, deloadWeek: 4, tmShare: 0.9 } as const;
 
 /**
+ * PB-4.11 (Story 25, D-048): effort consistency. Every main-lift order's reps, load and RIR must agree.
+ * The check is Epley's reps to failure at the set's share of 1RM (TM × 0.9), less the reps ordered, less
+ * `fatiguePerSet` reps for each earlier straight set at that load. It is a programming consistency check,
+ * not a prediction of a real set: real effort comes from his logged RIR (PB-4.12).
+ * - `fatiguePerSet` 1 rep (practice, deliberately conservative: a higher fatigue estimate picks lighter loads).
+ * - `controlShare`: pause and tempo variants (Block D) taken as 90 % of the normal lift's 1RM (practice).
+ * - `maxRir` 5: an order or a log of 5 means "5 or more".
+ * - `hardMaxRir` 4: a set counts as a hard set at RIR 4 or closer (practice definition; hypertrophy rises
+ *   as sets end nearer failure, Robinson et al. 2024, Sports Med, research).
+ * - `tolerance` 2: an order whose RIR differs from the estimate by more than this fails the unit test.
+ * - `phaseIn` 0.5: the first cycle of each block on the corrected tables goes half the way from the old load.
+ * - `rdlMinRir` 2: RDL work never ordered closer than 2 RIR (existing safety cap).
+ */
+export const PB_EFFORT = { fatiguePerSet: 1, controlShare: 0.9, maxRir: 5, hardMaxRir: 4, tolerance: 2, phaseIn: 0.5, rdlMinRir: 2 } as const;
+
+/** PB-4.11: Epley reps to failure at a share of the lift's 1RM (0–1). */
+export const repsToFailure = (shareOf1Rm: number): number => (shareOf1Rm > 0 ? 30 * (1 / shareOf1Rm - 1) : Infinity);
+
+/**
+ * PB-4.11: estimated RIR of a set at `shareOfTm` for `reps`, after `setsBefore` straight sets at that load.
+ * `variantShare` = the variant's 1RM as a share of the normal lift's (Block D control variants). Not capped.
+ */
+export function estRir(shareOfTm: number, reps: number, setsBefore = 0, variantShare = 1): number {
+  const share = (shareOfTm * PB_WAVE.tmShare) / variantShare;
+  return repsToFailure(share) - reps - PB_EFFORT.fatiguePerSet * setsBefore;
+}
+
+/** PB-4.11: the share of TM that leaves `rir` after `reps` on a fresh set (inverse of `estRir`). */
+export const shareForRir = (reps: number, rir: number, variantShare = 1): number => variantShare / (PB_WAVE.tmShare * (1 + (reps + rir) / 30));
+
+/** PB-4.11: an RIR as ordered or logged: whole reps, 0 to `maxRir` ("5" = 5 or more). */
+export const orderRir = (rir: number): number => Math.max(0, Math.min(PB_EFFORT.maxRir, Math.round(rir)));
+
+/** PB-4.11: hard set = RIR at or under `hardMaxRir`. */
+export const isHardRir = (rir: number): boolean => rir <= PB_EFFORT.hardMaxRir;
+
+/**
  * PB-9.1 (Story 19, D-042): coming back from time away. Codifies PB §9 ("1–2 weeks missed: week back at
  * 85–90 % of loads and ~70 % of volume; 3+ weeks: 2-week re-entry at 75–80 % loads") with the owner's
  * Story 19 choices: up to a week off is the deload itself (no change), over four weeks also resets the

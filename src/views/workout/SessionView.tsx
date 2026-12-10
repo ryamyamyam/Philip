@@ -25,7 +25,7 @@ import { exerciseFor, menuSlot, slotKey, type ExerciseId, type Slot } from '../.
 import { DAY_LIFT, DELOAD_WEEK, epley, tmFromOneRm, type LiftId } from '../../lib/training/program';
 import { nextSessionRef, tmsForCycle } from '../../lib/training/progress';
 import { buildSession, liftOutlook, SESSION_BUDGET_MIN, type PlannedSession } from '../../lib/training/session';
-import { createSession, infoFor, lastSessionIdFor, lastSetsFor, summarize, swapInSession, type SessionSummary } from '../../lib/training/sessionLog';
+import { createSession, dropOffsFor, infoFor, lastSessionIdFor, lastSetsFor, pairUp, partnerOf, splitPairs, summarize, swapInSession, type SessionSummary } from '../../lib/training/sessionLog';
 import { fmtDate } from '../../lib/format';
 import { applyOrder, orderOf } from '../../lib/training/order';
 // Story 22: lazy, so the workout chunk has room (D-030 budgets).
@@ -34,6 +34,7 @@ const ReorderList = lazy(() => import('./ReorderList'));
 const reminders = () => import('../../services/reminders');
 // Story 23 (D-046): gym chip, "When did you leave?", end time, machine picker and calibration line.
 const S23 = () => import('./Story23');
+const PairLine = lazy(() => import('./Story24'));
 const GymChip = lazy(() => S23().then((m) => ({ default: m.GymChip })));
 const LeaveAsk = lazy(() => S23().then((m) => ({ default: m.LeaveAsk })));
 const FinishTime = lazy(() => S23().then((m) => ({ default: m.FinishTime })));
@@ -123,6 +124,7 @@ function planFor(
       tms: { squat: tms.squat ?? 0, bench: tms.bench ?? 0, rdl: tms.rdl ?? 0, ohp: tms.ohp ?? 0 },
       choices,
       lastSets: (id) => lastSetsFor(sessions, id),
+      dropOffs: (id) => dropOffsFor(sessions, id),
       bar: program.bar,
       weightUnit: program.weightUnit,
       restBonusSec: cycle.restBonusSec ?? 0,
@@ -156,7 +158,7 @@ function StartScreen({ program, cycle, sessions, tmHistory, choices }: Omit<Prop
   if (!plan) return null;
   // Story 12: his cardio minutes are a ceiling for the planned walk.
   const cardioPlan = program.availability ? Math.min(cycle.cardioMin ?? CARDIO_MINUTES[cycle.phase], program.availability.cardioMin) : (cycle.cardioMin ?? null);
-  const opts = { cardioMin: cardioPlan, order: program.dayOrder?.[String(plan.day)] ?? null, speedUnit: program.treadmill?.scale ?? (program.weightUnit === 'lb' ? ('mph' as const) : ('kmh' as const)) };
+  const opts = { split: splitPairs(sessions, cycle.index), cardioMin: cardioPlan, order: program.dayOrder?.[String(plan.day)] ?? null, speedUnit: program.treadmill?.scale ?? (program.weightUnit === 'lb' ? ('mph' as const) : ('kmh' as const)) };
   // Story 23: a new workout starts at his last gym (the chip can change it).
   const gymAt = defaultGymId(program);
   const start = () => void saveWorkoutSession({ ...createSession(plan, newId(), todayYmd(), Date.now(), opts), ...(gymAt ? { gymId: gymAt } : {}) });
@@ -541,6 +543,32 @@ function LiveSession({
   };
 
   const save = (next: WorkoutSession) => void saveWorkoutSession(next);
+  // Story 24 (PB-5.7): supersets. The first of a pair goes straight to its partner; the round's rest
+  // (the longer of the two) runs after the second. Split pairs stay apart for the rest of the cycle.
+  const split = splitPairs(sessions, session.cycle);
+  const restAfter = (i: number, sec: number) => {
+    const p = partnerOf(session, i);
+    const other = p ? session.exercises[p.j] : undefined;
+    const open = !!other && !other.skipped && remainingWork(other).length > 0;
+    if (p?.first && open) return stopRest();
+    startRest(p && other ? Math.max(sec, other.prescription.find((x) => x.kind !== 'warmup')?.restSec ?? sec) : sec);
+  };
+  const splitPair = (i: number) => {
+    const p = partnerOf(session, i);
+    if (!p) return;
+    const single = (e: SessionExercise, k: number) => (k === i || k === p.j ? { ...e, single: true } : e);
+    save({ ...session, exercises: pairUp(session.exercises.map(single), split) });
+  };
+  const pairLine = (i: number, ex: SessionExercise) => {
+    const p = partnerOf(session, i);
+    const drop = ex.prescription.find((x) => x.dropOff)?.dropOff;
+    if (!p && !drop) return null;
+    return (
+      <Suspense fallback={null}>
+        <PairLine drop={drop} partner={p ? exName(session.exercises[p.j]!.exerciseId) : null} first={!!p?.first} onSplit={() => splitPair(i)} />
+      </Suspense>
+    );
+  };
   // Story 6 §7: `keep` writes the sticky slot choice; otherwise the swap is for today only.
   /** First-set weight Philip would order for a swap option (shown in the swap list). */
   const swapPreview = (index: number, to: ExerciseId): number | null => {
@@ -563,7 +591,7 @@ function LiveSession({
     setSwapNudge(null);
     setPending(null);
     if (keep) void setSlotChoice(slotKey(session.day, slot, session.block), to);
-    save(next);
+    save({ ...next, exercises: pairUp(next.exercises, split) });
   };
   // Owner tells Philip how a set went (Nov 5). OBS-097D6D: a flag tap answers at once with Philip's
   // options (rules, no network); a typed note can also go to Gemini, whose read is added as one more option.
@@ -694,7 +722,7 @@ function LiveSession({
   const saveOrder = (exercises: SessionExercise[]) => {
     setReordering(false);
     setPending(null);
-    save({ ...session, exercises });
+    save({ ...session, exercises: pairUp(exercises, split) });
     void setDayOrder(session.day, orderOf(exercises));
   };
   // Story 22 (PB-5.4): the main lift can move too.
@@ -826,7 +854,8 @@ function LiveSession({
               </Suspense>
             ) : null
           }
-          onRest={startRest}
+          onRest={(sec) => restAfter(i, sec)}
+          extra={pairLine(i, ex)}
           onSwap={(to, keep) => swap(i, to, keep)}
           swapNudge={swapNudge === i}
           notice={ex.slot === 'main' && mainLater ? t22('order.afterWork') : null}

@@ -14,6 +14,8 @@ export default function PlaybookWatcher({ busy }: { busy: boolean }) {
   // Story 17: the 0.17.1 maintenance re-check (PB-2.2) comes after Story 16's, once, the same way.
   // Story 23: meal reminders learn about logged meals (once per app run).
   useEffect(() => watchMeals(), []);
+  // Story 24: an older focus (one back group, chest-height fly) is rewritten once.
+  useEffect(() => void import('../lib/training/focusMigrate').then((m) => m.migrateStoredFocus()), []);
   useEffect(() => {
     void (async () => {
       const pb = await needsPlaybookUpdate();

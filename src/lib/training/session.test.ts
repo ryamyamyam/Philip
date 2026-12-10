@@ -71,11 +71,12 @@ describe('buildSession', () => {
     expect(worst).toBeGreaterThan(30);
   });
 
-  it('Philip’s picks on maintain land in the spec’s ~36–42 min band for build weeks', () => {
+  // Story 24 (PB-5.6): accessories rest by type (120 / 90 / 60 s), so the band moved up from ~36–42.
+  it('Philip’s picks on maintain fit the 60-min budget without trims in build weeks', () => {
     for (let cycle = 1; cycle <= 4; cycle++) for (const day of DAYS) {
       const s = buildSession({ cycle, week: 1, day, phase: 'maintain', tms: TMS });
       expect(s.estMinutes).toBeGreaterThanOrEqual(30);
-      expect(s.estMinutes).toBeLessThanOrEqual(43);
+      expect(s.estMinutes).toBeLessThanOrEqual(SESSION_BUDGET_MIN);
       expect(s.trims).toEqual([]);
     }
   });

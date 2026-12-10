@@ -15,6 +15,7 @@ import { CM_PER_IN, KG_PER_LB, parseDecimal, validateNumber, type FieldError } f
 import { caloriesFromGrams, gramsFromPercents, MACRO_KEYS, macroPercents, percentTotal, type MacroKey, type MacroPercents } from '../lib/macroSplit';
 import { planForDate } from '../lib/nutrition';
 import { BODY_FAT_RANGE, calculateTargets, manualTargetWarnings, resolveRate, REVIEW_CODES, validateInputs, type CalcInputs, type CalcResult, type CalcWarning } from '../lib/targets';
+import '../i18n/lazyEn';
 
 type Mode = 'calculator' | 'manual';
 

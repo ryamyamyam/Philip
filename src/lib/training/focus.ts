@@ -14,10 +14,14 @@
  */
 import type { BaseSlot, ExerciseId, Slot } from './exercises';
 import { EXTRA_SLOTS, exerciseFor, slotKey, FREE } from './exercises';
-import { focusSetting, MUSCLES, setFocus, type FocusLevels, type FocusSetting, type FocusSlot, type Muscle } from './focusSlots';
+import { focusSetting, focusSlotFor, MUSCLES, setFocus, type FocusLevels, type FocusSetting, type FocusSlot, type Muscle } from './focusSlots';
+import { hardReps, hardSetCount } from './sessionLog';
+import { addDays } from '../date';
+import type { WorkoutSession } from '../../db/types';
 import { DAY_LIFT, type Block, type Day, type LiftId, type Phase, type Week } from './program';
 import { buildSession, SESSION_BUDGET_MIN, type PlannedSession } from './session';
 import { PB_FOCUS } from '../playbook/rules';
+import { moverOf } from './movers';
 
 export const BLOCKS: readonly Block[] = ['A', 'B', 'C', 'D'];
 const DAYS: readonly Day[] = [1, 2, 3, 4];
@@ -40,8 +44,9 @@ export function rowMuscle(day: Day, slot: BaseSlot, block: Block): Muscle {
     case '1-B':
       return 'core';
     case '2-A1':
+      return 'midBack';
     case '4-A1':
-      return 'back';
+      return 'lats';
     case '2-A2':
       return block === 'A' ? 'upperChest' : 'chest';
     case '2-B':
@@ -55,21 +60,31 @@ export function rowMuscle(day: Day, slot: BaseSlot, block: Block): Muscle {
   }
 }
 
-const INCLINE = new Set<string>(['incline-db-press', 'incline-bb-press', 'incline-machine-press']);
-const FLAT_CHEST = new Set<string>(['db-bench-press', 'machine-chest-press', 'weighted-push-up', 'dips', 'close-grip-bench', 'db-fly', 'pec-deck']);
+const INCLINE = new Set<string>(['incline-db-press', 'incline-bb-press', 'incline-machine-press', 'low-to-high-cable-fly']);
+const FLAT_CHEST = new Set<string>(['db-bench-press', 'machine-chest-press', 'weighted-push-up', 'dips', 'close-grip-bench', 'db-fly', 'pec-deck', 'cable-fly']);
 
-/** The muscle an exercise in a row trains (incline work is upper chest; flat pressing in an incline row is chest). */
+/**
+ * The muscle an exercise in a row trains (incline work is upper chest; flat pressing in an incline row is
+ * chest). Story 24: in a back row, a vertical pull is lats and a row is mid back.
+ */
 export function muscleOf(id: string, row: Muscle): Muscle {
   if ((row === 'chest' || row === 'upperChest') && INCLINE.has(id)) return 'upperChest';
   if (row === 'upperChest' && FLAT_CHEST.has(id)) return 'chest';
+  if (row === 'lats' || row === 'midBack') {
+    const m = moverOf(id);
+    if (m === 'vPull') return 'lats';
+    if (m === 'hPull') return 'midBack';
+  }
   return row;
 }
 
 /** Re-pick candidates per muscle from the existing library, with rep ranges (PB-4.9; cable fly = low-to-high). */
 export const FOCUS_POOL: Record<Muscle, readonly (readonly [ExerciseId, number, number])[]> = {
-  upperChest: [['incline-db-press', 8, 12], ['cable-fly', 12, 15], ['incline-machine-press', 8, 12], ['incline-bb-press', 6, 10]],
+  upperChest: [['incline-db-press', 8, 12], ['low-to-high-cable-fly', 12, 15], ['incline-machine-press', 8, 12], ['incline-bb-press', 6, 10]],
   chest: [['machine-chest-press', 10, 12], ['db-fly', 10, 15], ['pec-deck', 12, 15], ['db-bench-press', 8, 12]],
-  back: [['seated-cable-row', 10, 12], ['lat-pulldown', 10, 12], ['cs-db-row', 8, 12], ['neutral-pulldown', 10, 12]],
+  // Story 24: lats = vertical pulls (width), mid back = rows (the owner prefers the machine row).
+  lats: [['lat-pulldown', 8, 12], ['pull-up', 6, 10], ['neutral-pulldown', 10, 12], ['single-arm-pulldown', 10, 12]],
+  midBack: [['machine-row', 8, 12], ['seated-cable-row', 10, 12], ['cs-db-row', 8, 12], ['single-arm-db-row', 8, 12]],
   shoulders: [['cable-lateral-raise', 12, 20], ['db-lateral-raise', 12, 20], ['machine-lateral-raise', 12, 20], ['seated-db-lateral-raise', 12, 15]],
   rearDelts: [['face-pull', 15, 20], ['rear-delt-fly', 15, 20], ['reverse-pec-deck', 15, 20], ['cable-rear-delt-fly', 15, 20]],
   arms: [['triceps-pushdown', 10, 12], ['cable-curl', 10, 15], ['overhead-cable-extension', 10, 12], ['hammer-curl', 8, 12]],
@@ -495,3 +510,40 @@ export function suggestFor(levels: FocusLevels, ctx: PlanContext, block: Block, 
     .sort((a, b) => a.left - b.left || (a.kind === 'maintain' ? 1 : 0) - (b.kind === 'maintain' ? 1 : 0))
     .slice(0, max);
 }
+
+/* ---------------- Story 24 (PB-4.10): hard sets he actually did ---------------- */
+
+export interface HardCount {
+  hard: number;
+  done: number;
+}
+
+/**
+ * Work sets done per muscle in the 7 days up to `today`, and how many of them were hard (within
+ * `PB_HARD.dropReps` of the exercise's first work set). Main lifts count for their muscle; accessories for
+ * the muscle their slot trains under the stored focus.
+ */
+export function hardWeek(sessions: readonly WorkoutSession[], today: string): Partial<Record<Muscle, HardCount>> {
+  const from = addDays(today, -6);
+  const out: Partial<Record<Muscle, HardCount>> = {};
+  for (const s of sessions) {
+    if (s.status !== 'done' || s.date < from || s.date > today) continue;
+    for (const e of s.exercises) {
+      const reps = hardReps(e);
+      if (!reps.length) continue;
+      let m: Muscle | null;
+      if (e.slot === 'main') m = MAIN_MUSCLE[DAY_LIFT[s.day]];
+      else {
+        const f = focusSlotFor(s.day, e.slot, s.block, { cycle: s.cycle, week: s.week });
+        m = f && f.kind !== 'sets' ? f.muscle : isBase(e.slot) ? muscleOf(e.exerciseId, rowMuscle(s.day, e.slot, s.block)) : null;
+      }
+      if (!m) continue;
+      const c = (out[m] ??= { hard: 0, done: 0 });
+      c.hard += hardSetCount(reps);
+      c.done += reps.length;
+    }
+  }
+  return out;
+}
+
+const isBase = (s: string): s is BaseSlot => s === 'A1' || s === 'A2' || s === 'B';

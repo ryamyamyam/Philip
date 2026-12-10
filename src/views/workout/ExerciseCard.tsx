@@ -92,13 +92,15 @@ export interface ExerciseCardProps {
   /** Story 23: "Different machine" opens the machine picker (the session renders it in `machinePanel`). */
   onMachine?: () => void;
   machinePanel?: ReactNode;
+  /** Story 24: superset and drop-off lines, under the title. */
+  extra?: ReactNode;
 }
 
 /**
  * One exercise: PHILIP'S ORDERS (read-only, frozen on the session) above YOUR LIFT (the owner's own
  * numbers, empty until he types or taps "As ordered"). The two never overwrite each other.
  */
-export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, onRest, onSwap, swapPreviewKg, swapNudge, notice, onCheckin, onMissed, proposal, proposalOrder, thinking, onAccept, onDecline, onReorder, strength, onAddLoad, onMachine, machinePanel }: ExerciseCardProps) {
+export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, onRest, onSwap, swapPreviewKg, swapNudge, notice, onCheckin, onMissed, proposal, proposalOrder, thinking, onAccept, onDecline, onReorder, strength, onAddLoad, onMachine, machinePanel, extra }: ExerciseCardProps) {
   const longPress = useLongPress(onReorder);
   const info = infoFor(stored.exerciseId);
   // Story 22 (OBS-70CF9A): a no-load move shows no added load, whatever an older order or log says.
@@ -178,6 +180,7 @@ export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, 
           {t22('ended', { n: ex.actual.filter((a) => a.done).length, total: (ex.originalPrescription ?? ex.prescription).filter((p) => p.kind !== 'warmup').length })}
         </p>
       )}
+      {extra}
       {notice && (
         <p className="small ex-bw" role="note" data-testid="after-work">
           {notice}

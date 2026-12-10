@@ -28,6 +28,7 @@ import { formatMb, isStandalone, storageUsedBytes, type PersistState } from '../
 import { AnalysisError } from '../services/foodAnalysis';
 import { openQaFeedback } from '../modules/qa-feedback';
 import { DEFAULT_GEMINI_MODEL, listGeminiModels, normalizeModel, SUGGESTED_GEMINI_MODELS, testGeminiKey } from '../services/foodAnalysis/gemini';
+import '../i18n/lazyEn';
 
 /**
  * OBS-46BCAD: Settings in five blocks instead of ten. Targets stays open on top (the one used most); the

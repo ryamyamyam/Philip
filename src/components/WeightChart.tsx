@@ -4,6 +4,7 @@ import { t } from '../i18n';
 import { addDays, daysBetween } from '../lib/date';
 import { fmtDate, fmtNum } from '../lib/format';
 import { expectedWeightOn, type WeightPlanLine } from '../lib/weight';
+import '../i18n/lazyEn';
 
 const H = 150;
 const PAD = { top: 10, right: 8, bottom: 24, left: 52 };

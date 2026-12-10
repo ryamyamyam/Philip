@@ -6,7 +6,8 @@ import { exerciseFor, exerciseInfo, isExtraSlot, MAIN_EXERCISE, menuSlot, type E
 import { extraSlotsFor, focusSlotFor } from './focusSlots';
 import { startingKg, startRule } from './startLoad';
 import type { LoadReason } from '../playbook/loads';
-import { PB_BODYWEIGHT } from '../playbook/rules';
+import { PB_BODYWEIGHT, PB_FOCUS, PB_HARD } from '../playbook/rules';
+import { pairIndexes, restFor } from './movers';
 import { DEFAULT_BAR_SETUP, incrementKg, loadFor, roundToStep, type BarSetup, type PlateUnit } from './plates';
 import {
   accessoryRules,
@@ -55,6 +56,8 @@ export interface Prescribed {
   corrected?: { fromKg: number; reason: LoadReason };
   /** Story 17 (PB-4.8): a bodyweight move's progression step (kg = added load; null = body weight only). */
   bw?: BodyweightNext['change'];
+  /** Story 24 (PB-4.10): reps fell off last time; `rest` = 30 s more rest, `set` = one set fewer (two in a row). */
+  dropOff?: 'rest' | 'set';
 }
 
 export interface PlannedExercise {
@@ -109,6 +112,8 @@ export interface SessionInput {
    * (`lib/playbook/loadContext.ts#sessionLoadCheck`). Injected so the eager Home card doesn't load it.
    */
   loadCheck?: (id: ExerciseId, kg: number, reps: number, rir: number) => { kg: number; reason: LoadReason } | null;
+  /** Story 24 (PB-4.10): this exercise's drop-offs in a row in its latest logs (0 = none). */
+  dropOffs?: (id: ExerciseId) => number;
 }
 
 /** How the phase changes accessory volume (outside the deload). Read by "Why this plan" (Story 14). */
@@ -137,32 +142,33 @@ function workSec(p: Prescribed): number {
   return p.perSide ? sec * 2 : sec;
 }
 
-/** Estimated seconds for a session: setup, transitions, every set's work and rest; A1/A2 run as a superset. */
+/**
+ * Estimated seconds for a session: setup, transitions, every set's work and rest. Story 24 (PB-5.7):
+ * neighbouring accessories that can pair (in slot order) run as a superset, one rest per round.
+ */
 export function estimateSeconds(exercises: readonly PlannedExercise[]): number {
   let total = TIME.setupSec;
   const main = exercises.find((e) => e.slot === 'main');
-  const a1 = exercises.find((e) => e.slot === 'A1');
-  const a2 = exercises.find((e) => e.slot === 'A2');
-  const b = exercises.find((e) => e.slot === 'B');
-  const blocks = [main, a1 ?? a2, b].filter(Boolean).length;
-  total += blocks * TIME.transitionSec;
   for (const p of main?.prescription ?? []) total += workSec(p) + p.restSec;
-  const s1 = a1?.prescription ?? [];
-  const s2 = a2?.prescription ?? [];
-  for (let i = 0; i < Math.max(s1.length, s2.length); i++) {
-    const x = s1[i];
-    const y = s2[i];
-    if (x && y) total += workSec(x) + workSec(y) + TIME.switchSec + Math.max(x.restSec, y.restSec);
-    else if (x) total += workSec(x) + x.restSec;
-    else if (y) total += workSec(y) + y.restSec;
-  }
-  for (const p of b?.prescription ?? []) total += workSec(p) + p.restSec;
-  // Story 21: extra Focus slots run as straight sets after B, one transition each.
-  for (const e of exercises) {
-    if (!isExtraSlot(e.slot)) continue;
-    if (e.prescription.length) total += TIME.transitionSec;
-    for (const p of e.prescription) total += workSec(p) + p.restSec;
-  }
+  if (main) total += TIME.transitionSec;
+  // Slot order, whatever order he runs the day in (the estimate reads slots, not his order).
+  const rank = (x: SessionSlot) => ['A1', 'A2', 'B'].indexOf(x) + 1 || 9 + Number(x.slice(1));
+  const acc = exercises.filter((e) => e.slot !== 'main' && e.prescription.length).sort((a, b) => rank(a.slot) - rank(b.slot));
+  const pairs = pairIndexes(acc.map((e) => e.exerciseId));
+  acc.forEach((e, i) => {
+    const j = pairs[i]!;
+    if (j >= 0 && j < i) return;
+    total += TIME.transitionSec;
+    const s1 = e.prescription;
+    const s2 = j >= 0 ? acc[j]!.prescription : [];
+    for (let k = 0; k < Math.max(s1.length, s2.length); k++) {
+      const x = s1[k];
+      const y = s2[k];
+      if (x && y) total += workSec(x) + workSec(y) + TIME.switchSec + Math.max(x.restSec, y.restSec);
+      else if (x) total += workSec(x) + x.restSec;
+      else if (y) total += workSec(y) + y.restSec;
+    }
+  });
   return total;
 }
 
@@ -211,6 +217,12 @@ function accessory(input: SessionInput, block: Block, slot: Slot, unit: PlateUni
     if (input.phase === 'gain' && slot !== 'B') sets += PHASE_ACCESSORY.bulkExtraSets;
   }
   const last = input.lastSets?.(id) ?? null;
+  // Story 24 (PB-5.6): rest by exercise type; (PB-4.10) a drop-off last time adds rest, two in a row cut a set.
+  const deload = input.week === DELOAD_WEEK;
+  const drops = deload || info.timed ? 0 : Math.min(PB_HARD.setCutAfter, input.dropOffs?.(id) ?? 0);
+  const dropOff: Prescribed['dropOff'] = drops >= PB_HARD.setCutAfter ? 'set' : drops > 0 ? 'rest' : undefined;
+  const restSec = deload ? rules.restSec : restFor(id) + (dropOff ? PB_HARD.restAddSec : 0);
+  const cut = (n: number) => (dropOff === 'set' ? Math.max(PB_FOCUS.minSlotSets, n - 1) : n);
   // Story 17 (OBS-0E95EF, PB-4.8): bodyweight moves progress by reps, then sets, then (his yes) added load.
   if (info.bodyweight) {
     const bw = nextBodyweight(last, sets, m.repMin, m.repMax, input.bodyWeightKg ?? null, PB_BODYWEIGHT);
@@ -219,7 +231,7 @@ function accessory(input: SessionInput, block: Block, slot: Slot, unit: PlateUni
     if (info.noLoad && bw.change === 'offerLoad') bw.change = 'top';
     let added: number | null = bw.addedKg > 0 && !info.noLoad ? bw.addedKg : null;
     let reps = bw.targetReps;
-    let n = input.week === DELOAD_WEEK ? rules.sets : bw.sets;
+    let n = input.week === DELOAD_WEEK ? rules.sets : cut(bw.sets);
     const o = input.override?.(id) ?? null;
     if (o) {
       if (o.kg !== null && !info.noLoad) added = o.kg > 0 ? o.kg : null;
@@ -239,9 +251,10 @@ function accessory(input: SessionInput, block: Block, slot: Slot, unit: PlateUni
         timed: false,
         perSide: !!info.perSide,
         rir: rules.rir,
-        restSec: rules.restSec,
+        restSec,
         targetReps: reps,
         bw: o && (o.kg !== null || o.reps !== null || o.sets !== null) ? 'reps' : bw.change,
+        ...(dropOff ? { dropOff } : {}),
       })),
     };
   }
@@ -265,6 +278,7 @@ function accessory(input: SessionInput, block: Block, slot: Slot, unit: PlateUni
     if (o.reps !== null) targetReps = o.reps;
     if (o.sets !== null) sets = o.sets;
   }
+  if (!o || o.sets === null) sets = cut(sets);
   // Story 16 (PB-8.4): every load Philip shows passes the plausibility check first.
   let corrected: Prescribed['corrected'];
   if (input.loadCheck && kg !== null && !assist && !info.timed && input.week !== DELOAD_WEEK) {
@@ -287,8 +301,9 @@ function accessory(input: SessionInput, block: Block, slot: Slot, unit: PlateUni
       timed: !!info.timed,
       perSide: !!info.perSide,
       rir: rules.rir,
-      restSec: rules.restSec,
+      restSec,
       targetReps,
+      ...(dropOff ? { dropOff } : {}),
       ...(estimate ? { estimate: true } : {}),
       ...(assist ? { assist: true } : {}),
       ...(corrected ? { corrected } : {}),
@@ -344,7 +359,7 @@ export function buildSession(input: SessionInput): PlannedSession {
         ...p,
         restSec:
           p.kind === 'accessory'
-            ? Math.min(p.restSec, ACC_REST_FLOOR)
+            ? Math.min(p.restSec, Math.max(ACC_REST_FLOOR, p.restSec - 30))
             : p.kind === 'warmup'
               ? p.restSec
               : Math.min(p.restSec, MAIN_REST_FLOOR),

@@ -10,6 +10,8 @@ import { useGoalState } from '../../hooks/useGoal';
 import { useProfile, useSlotChoices, useTargetPlans, useTrainingProgram, useWeightEntries, useWorkoutSessions, useCycles } from '../../hooks/useData';
 import { t, type StringKey } from '../../i18n';
 import { tg, type GoalKey } from '../../i18n/goal';
+import { t24 } from '../../i18n/s24';
+import { rateText } from './rateText';
 import { addDays, daysBetween, isValidYmd, todayYmd, toYmd } from '../../lib/date';
 import { fmtDate, fmtNum } from '../../lib/format';
 import { parseDecimal } from '../../lib/numbers';
@@ -30,6 +32,7 @@ import { useUI } from '../../ui';
 import { fmtIn, fromDisplay } from '../workout/units';
 import { BasisTag } from '../learn/BasisTag';
 import { createRequest, pasteReply, prepareRequest, resumeWaiting, sendRequest, type SendOutcome } from './request';
+import '../../i18n/lazyEn';
 
 type Mode = 'repeat' | 'keep' | 'philip' | 'own';
 const PHASES: Phase[] = ['lose', 'maintain', 'gain'];
@@ -403,6 +406,12 @@ export default function GoalSheet({ manual = false, autoAsk = false }: { manual?
                 {issueText(i)}
               </p>
             ))}
+            {/* Story 24 (PB-2.3): his own date runs outside the band; one tap takes Philip's in-band date. */}
+            {deadlineStr !== null && mode !== 'keep' && choice?.issues?.some((i) => i.code === 'rateOutOfRange') && (
+              <button type="button" className="btn btn-sm btn-secondary" data-testid="rate-fix" onClick={() => setDeadlineStr(null)}>
+                {t24('rate.fix', { date: fmtDate(suggested.date, 'short') })}
+              </button>
+            )}
             {mode !== 'keep' && (
               <div className="stack-sm">
                 <label className="field">
@@ -643,7 +652,7 @@ function GoalLine({ choice, unit, repeat }: { choice: GoalChoice; unit: 'kg' | '
 function issueText(i: GoalIssue): string {
   switch (i.code) {
     case 'rateOutOfRange':
-      return tg('goal.issue.rate', { min: fmtNum(i.range.min, 2), max: fmtNum(i.range.max, 2) });
+      return rateText(i.ratePct, i.range);
     case 'directionMismatch':
       return tg('goal.issue.direction');
     case 'bfBelowFloor':

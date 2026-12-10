@@ -59,6 +59,10 @@ Several later stages changed earlier UI (calorie ring, macro bars, History tab, 
 | M7 | AI coaching / training plans | ⬜ Planned (not started) | M6; zero-cost AI approach decision |
 | M8 | zh-TW and ja translations | ⬜ Planned (not started) | i18n catalog structure is ready |
 
+## Story 24 (D-047, 0.24.1)
+
+V-taper training quality: rest by exercise type (PB-5.6), supersets (PB-5.7), hard sets and drop-offs (PB-4.10), lats and mid back as Focus groups, low-to-high cable fly, goal pace check, waist and shoulder measurements. See DECISIONS.md D-047 and ARCHITECTURE.md "Story 24". WebKit and a real-iPhone pass still to run.
+
 ## Dependencies and technical prerequisites
 
 - Anything that changes persisted data needs: a new Dexie version + upgrade + migration test, and optional backup fields (schemaVersion stays 1 unless approved).

@@ -8,7 +8,7 @@ import { buildSession, SESSION_BUDGET_MIN } from './session';
 import type { Day, Phase, Week } from './program';
 
 const TMS = { squat: 135, bench: 90, rdl: 103.5, ohp: 45 };
-const RYAN: FocusLevels = { upperChest: 'more', core: 'more', back: 'grow', shoulders: 'grow', quads: 'maintain', hamsGlutes: 'maintain', calves: 'maintain' };
+const RYAN: FocusLevels = { upperChest: 'more', core: 'more', lats: 'grow', midBack: 'grow', shoulders: 'grow', quads: 'maintain', hamsGlutes: 'maintain', calves: 'maintain' };
 const PHASES: Phase[] = ['lose', 'maintain', 'gain'];
 const week = (cycle: number, w: Week, phase: Phase) => ([1, 2, 3, 4] as Day[]).map((day) => buildSession({ cycle, week: w, day, phase, tms: TMS, weightUnit: 'kg' }));
 
@@ -43,7 +43,7 @@ describe('PB-4.9 weekly sets per level', () => {
           expect(b.after.sets[m]).toBeLessThanOrEqual(PB_FOCUS.growMore.max);
         }
         // Grow muscles keep at least today's dose.
-        for (const m of ['back', 'shoulders', 'rearDelts', 'arms'] as const) expect(b.after.sets[m]).toBeGreaterThanOrEqual(b.before.sets[m]);
+        for (const m of ['lats', 'midBack', 'shoulders', 'rearDelts', 'arms'] as const) expect(b.after.sets[m]).toBeGreaterThanOrEqual(b.before.sets[m]);
       }
       // Blocks B–D: the main lifts cover the leg floor, so every leg accessory slot is freed and upper chest and core reach the range.
       for (const b of p.blocks.filter((x) => x.block !== 'A')) {

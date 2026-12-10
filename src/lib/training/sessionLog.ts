@@ -9,6 +9,8 @@ import { epley, EPLEY_MAX_REPS, isKeySet, LIFTS, type LiftId, type LoggedAccesso
 import type { PlannedExercise, PlannedSession, Prescribed } from './session';
 import { applyOrder, mainAfterWork } from './order';
 import { plannedCardio } from './cardio';
+import { PB_HARD, PB_SUPERSET } from '../playbook/rules';
+import { pairIndexes } from './movers';
 
 export const emptyActual = (p: Prescribed): ActualSet => ({
   order: p.order,
@@ -37,6 +39,51 @@ export interface CreateOptions {
   speedUnit?: 'mph' | 'kmh' | 'level';
   /** Story 11: the cycle's cardio minutes (absent = the phase default). */
   cardioMin?: number | null;
+  /** Story 24 (PB-5.7): exercise pairs that were split this cycle (from `splitPairs`). */
+  split?: ReadonlySet<string>;
+}
+
+/**
+ * Story 24 (PB-5.7): pairs neighbouring accessories (in his order) as supersets. Main lifts, entries that
+ * carry the rest of a swapped slot and exercises he split today stay single; so do pairs split earlier
+ * this cycle. Earlier pairings are recomputed (after a reorder or a swap).
+ */
+export function pairUp(exercises: readonly SessionExercise[], split: ReadonlySet<string> = new Set()): SessionExercise[] {
+  const out = exercises.map(({ pairWith: _p, ...e }) => e as SessionExercise);
+  const ids = out.map((e) => (e.slot === 'main' || e.continues || e.single || e.skipped || e.endedEarly ? null : e.exerciseId));
+  const idx = pairIndexes(ids, (i) => (i + 1 < ids.length ? split.has(pairKey(ids[i] ?? '', ids[i + 1] ?? '')) : false));
+  idx.forEach((j, i) => {
+    if (j >= 0) out[i] = { ...out[i]!, pairWith: out[j]!.slot };
+  });
+  return out;
+}
+
+export const pairKey = (a: string, b: string): string => `${a}|${b}`;
+
+/** Story 24: this exercise's superset partner in a session (or null), and whether it goes first. */
+export function partnerOf(session: Pick<WorkoutSession, 'exercises'>, i: number): { j: number; first: boolean } | null {
+  const ex = session.exercises[i];
+  if (!ex?.pairWith || ex.single) return null;
+  const j = session.exercises.findIndex((e, k) => k !== i && e.slot === ex.pairWith && !e.continues && e.pairWith === ex.slot);
+  return j < 0 ? null : { j, first: i < j };
+}
+
+/**
+ * Story 24 (PB-5.7): pairs to keep apart this cycle. A pair splits when the first exercise lost more than
+ * `PB_SUPERSET.splitReps` reps from round 1 to round 2 in a session where they ran together.
+ */
+export function splitPairs(sessions: readonly WorkoutSession[], cycle: number): Set<string> {
+  const out = new Set<string>();
+  for (const s of sessions) {
+    if (s.status !== 'done' || s.cycle !== cycle) continue;
+    s.exercises.forEach((e, i) => {
+      const p = partnerOf(s, i);
+      if (!p?.first) return;
+      const reps = hardReps(e);
+      if (reps.length >= 2 && reps[1]! < reps[0]! - PB_SUPERSET.splitReps) out.add(pairKey(e.exerciseId, s.exercises[p.j]!.exerciseId));
+    });
+  }
+  return out;
 }
 
 /** A new in-progress session from Philip's plan for the day, with the cardio finisher (Story 7). */
@@ -52,7 +99,7 @@ export function createSession(plan: PlannedSession, id: string, date: string, no
     estMinutes: plan.estMinutes,
     startedAt: now,
     finishedAt: null,
-    exercises: applyOrder(plan.exercises.map(toSessionExercise), opts.order),
+    exercises: pairUp(applyOrder(plan.exercises.map(toSessionExercise), opts.order), opts.split),
     cardio: plannedCardio(plan.phase, opts.speedUnit, opts.cardioMin),
   };
 }
@@ -117,6 +164,40 @@ export function lastSetsFor(sessions: readonly WorkoutSession[], id: ExerciseId)
   }
   return null;
 }
+
+/**
+ * Story 24 (PB-4.10): a logged exercise "dropped off" when a later work set fell more than
+ * `PB_HARD.dropReps` reps below its first work set. Counts the drop-offs in a row in its latest logs
+ * (newest first), up to `PB_HARD.setCutAfter`.
+ */
+export function dropOffsFor(sessions: readonly WorkoutSession[], id: string): number {
+  const done = sessions
+    .filter((s) => s.status === 'done')
+    .sort((a, b) => (b.finishedAt ?? b.startedAt) - (a.finishedAt ?? a.startedAt));
+  let n = 0;
+  for (const s of done) {
+    const ex = s.exercises.map(forProgress).find((e) => e && e.exerciseId === id);
+    const reps = ex ? hardReps(ex) : [];
+    if (reps.length === 0) continue;
+    if (!droppedOff(reps)) break;
+    if (++n >= PB_HARD.setCutAfter) break;
+  }
+  return n;
+}
+
+/** Reps of the done work sets, in order (warm-ups and timed holds left out). */
+export function hardReps(ex: SessionExercise): number[] {
+  return ex.prescription
+    .filter((p) => p.kind !== 'warmup' && !p.timed)
+    .map((p) => ex.actual.find((a) => a.order === p.order))
+    .filter((a): a is NonNullable<typeof a> => !!a && a.done && a.reps !== null)
+    .map((a) => a.reps as number);
+}
+
+export const droppedOff = (reps: readonly number[]): boolean => reps.slice(1).some((r) => r < reps[0]! - PB_HARD.dropReps);
+
+/** PB-4.10: work sets that count as hard (within `dropReps` of the first). */
+export const hardSetCount = (reps: readonly number[]): number => reps.filter((r) => r >= reps[0]! - PB_HARD.dropReps).length;
 
 /** Id of the latest finished session where this exercise was logged (Story 7: next-time overrides key on it). */
 export function lastSessionIdFor(sessions: readonly WorkoutSession[], id: string): string | null {

@@ -7,7 +7,8 @@ import { PB_BREAK } from '../playbook/rules';
 import type { CycleBreak } from './breaks';
 import { CUSTOM_KINDS, cleanCustomName, type CustomExercise } from './custom';
 import type { DeloadCall } from './deload';
-import { MUSCLES, type FocusLevel, type FocusSetting, type FocusSlot } from './focusSlots';
+import { MUSCLES, type FocusLevel, type FocusSetting, type FocusSlot, type Muscle } from './focusSlots';
+import { migrateFocus } from './focusMigrate';
 import { EXTRA_SLOTS } from './exercises';
 import type { PhilipDB } from '../../db/db';
 import type {
@@ -210,7 +211,9 @@ function focus(x: unknown, path: string): FocusSetting {
   const o = obj(x, path);
   const lv = obj(o.levels ?? {}, `${path}.levels`);
   const levels: FocusSetting['levels'] = {};
-  for (const m of MUSCLES) if (lv[m] != null) levels[m] = oneOf(lv, m, ['more', 'grow', 'maintain'] as readonly FocusLevel[], `${path}.levels`);
+  // Story 24: backups from before the back split carry one "back" group; migrateFocus maps it.
+  const OLD = [...MUSCLES, 'back'] as readonly Muscle[];
+  for (const m of OLD) if (lv[m] != null) levels[m] = oneOf(lv, m, ['more', 'grow', 'maintain'] as readonly FocusLevel[], `${path}.levels`);
   const from = obj(o.from, `${path}.from`);
   const so = obj(o.slots ?? {}, `${path}.slots`);
   const slots: Record<string, FocusSlot> = {};
@@ -223,8 +226,8 @@ function focus(x: unknown, path: string): FocusSetting {
     if ((kind === 'added') !== /-C[1-6]-/.test(k)) fail(q, 'kind');
     const ids = (key: string) => list(f[key] ?? [], `${q}.${key}`).filter((id): id is string => typeof id === 'string').slice(0, 12);
     slots[k] = {
-      muscle: oneOf(f, 'muscle', MUSCLES, q),
-      was: oneOf(f, 'was', MUSCLES, q),
+      muscle: oneOf(f, 'muscle', OLD, q),
+      was: oneOf(f, 'was', OLD, q),
       kind,
       sets: num(f, 'sets', q, 1, 10),
       setsWas: num(f, 'setsWas', q, 0, 10),
@@ -234,7 +237,8 @@ function focus(x: unknown, path: string): FocusSetting {
     };
     if ((kind === 'moved' || kind === 'added') && slots[k]!.swaps!.length !== 2) fail(q, 'swaps');
   }
-  return { levels, from: { cycle: num(from, 'cycle', `${path}.from`, 1, 10000), week: int(from, 'week', [1, 2, 3, 4] as const, `${path}.from`) }, slots, setAt: num(o, 'setAt', path) };
+  const out: FocusSetting = { levels, from: { cycle: num(from, 'cycle', `${path}.from`, 1, 10000), week: int(from, 'week', [1, 2, 3, 4] as const, `${path}.from`) }, slots, setAt: num(o, 'setAt', path), ...(o.replan === true ? { replan: true } : {}) };
+  return migrateFocus(out) ?? out;
 }
 
 /** Story 20 (PB-9.2): his answer to "Skip the deload?" (optional). */
@@ -554,6 +558,7 @@ function prescribed(x: unknown, path: string): Prescribed {
     // Story 16 (PB-8.4): the check replaced Philip's number (optional).
     ...(o.corrected != null ? { corrected: corrected(o.corrected, `${path}.corrected`) } : {}),
     ...(typeof o.bw === 'string' && BW_CHANGES.includes(o.bw as NonNullable<Prescribed['bw']>) ? { bw: o.bw as NonNullable<Prescribed['bw']> } : {}),
+    ...(o.dropOff === 'rest' || o.dropOff === 'set' ? { dropOff: o.dropOff } : {}),
   };
 }
 
@@ -596,6 +601,9 @@ function exercise(x: unknown, path: string): SessionExercise {
     ...(o.heavyOk === true ? { heavyOk: true } : {}),
     ...(typeof o.machineId === 'string' ? { machineId: str(o, 'machineId', path, 100) } : {}),
     ...(o.machineRatio != null ? { machineRatio: num(o, 'machineRatio', path, PB_LOADS.machineRatio[0], PB_LOADS.machineRatio[1]) } : {}),
+    // Story 24 (PB-5.7): supersets.
+    ...(o.pairWith != null ? { pairWith: oneOf(o, 'pairWith', ['A1', 'A2', 'B', ...EXTRA_SLOTS] as const, path) } : {}),
+    ...(o.single === true ? { single: true } : {}),
     ...(o.originalPrescription != null
       ? { originalPrescription: list(o.originalPrescription, `${path}.originalPrescription`).map((s, i) => prescribed(s, `${path}.originalPrescription[${i}]`)) }
       : {}),

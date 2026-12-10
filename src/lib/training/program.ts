@@ -104,7 +104,7 @@ const LEGACY: Readonly<Record<'B' | 'Ctop' | 'CtopRdl' | 'Cback' | 'D', Rows>> =
  * - B (volume, 4 straight sets): last set RIR 2, 2, 1 (RDL 2, 2, 2).
  * - C top set: RIR 2 (RDL 3). Back-offs (3 sets after the top): last RIR 2, the top set counted as earlier work.
  * - D (pause/tempo control variants at 90 % of the normal 1RM): last set RIR 3, a lighter technique block.
- * `program.test.ts` re-derives every number from these targets, so a hand edit that breaks them fails.
+ * `story25.test.ts` re-derives every number from these targets, so a hand edit that breaks them fails.
  */
 export const EFFORT_TARGETS = {
   B: { lastRir: [2, 2, 1], lastRirRdl: [2, 2, 2], sets: 4 },

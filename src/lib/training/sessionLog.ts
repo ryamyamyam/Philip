@@ -214,7 +214,7 @@ export interface SetEffort {
 }
 
 /** PB-4.11: Block D's pause and tempo variants are measured against a lighter 1RM. */
-const variantShareOf = (exerciseId: string): number => (LIFTS.some((l) => MAIN_EXERCISE[l].control === exerciseId) ? PB_EFFORT.controlShare : 1);
+export const variantShareOf = (exerciseId: string): number => (LIFTS.some((l) => MAIN_EXERCISE[l].control === exerciseId) ? PB_EFFORT.controlShare : 1);
 
 /** Story 25: the effort of each done work set of one exercise (warm-ups and timed holds left out). */
 export function exerciseEfforts(ex: Pick<SessionExercise, 'exerciseId' | 'prescription' | 'actual'>): SetEffort[] {

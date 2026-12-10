@@ -689,7 +689,8 @@ h3 {
   transform: translateY(var(--press-depth));
 }
 .segmented button[aria-pressed='true'],
-.segmented button[aria-checked='true'] {
+.segmented button[aria-checked='true'],
+.set-rir-n[aria-checked='true'] {
   background: linear-gradient(
     180deg,
     color-mix(in srgb, var(--cat-slate) 62%, var(--color-surface)) 0%,

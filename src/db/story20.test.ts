@@ -145,9 +145,10 @@ describe('PB-9.2: does the deload still make sense after a break?', () => {
     const topKg = (p: typeof benchDay) => Math.max(...(p?.exercises.find((e) => e.slot === 'main')?.groups.map((g) => g.kg ?? 0) ?? [0]));
     expect(topKg(benchDay)).toBe(topKg(projectSessions({ today: TODAY, from: TODAY, to: '2026-12-31', program, cycles: [{ ...cycle, deloadCall: { ...call!, stepLifts: ['squat', 'rdl'] } }], sessions, tmHistory }).find((p) => p.cycle === 2 && p.lift === 'bench')));
     const allStep = projectSessions({ today: TODAY, from: TODAY, to: '2026-12-31', program, cycles: [{ ...cycle, deloadCall: { ...call!, stepLifts: ['squat', 'bench', 'rdl', 'ohp'] } }], sessions, tmHistory });
-    // Story 25: cycle 2 (Block B) phases in at 0.71 TM, where plate rounding puts TM 90 and 92.5 on the same
-    // 65 kg bar; the TM step itself is asserted through `rows` above.
-    expect(topKg(allStep.find((p) => p.cycle === 2 && p.lift === 'bench'))).toBeGreaterThanOrEqual(topKg(benchDay));
+    // Story 25: Block B week 1 phases in at 0.71 TM, where 2.5 kg plate rounding puts TM 90 and 92.5 on the
+    // same 65 kg bar, so compare every bench day of cycle 2: stepping bench must make the cycle heavier.
+    const benchLoad = (ps: typeof proj) => ps.filter((p) => p.cycle === 2 && p.lift === 'bench').reduce((sum, p) => sum + topKg(p), 0);
+    expect(benchLoad(allStep)).toBeGreaterThan(benchLoad(proj));
     expect(topKg(squatDay)).toBe(topKg(allStep.find((p) => p.cycle === 2 && p.lift === 'squat')));
 
     expect(await undoDeloadSkip(1, db, 2_000)).toBe(true);

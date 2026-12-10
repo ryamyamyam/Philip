@@ -23,6 +23,7 @@ import {
   workSets,
   type Block,
   type Day,
+  type EffortMode,
   type LiftId,
   type LoggedAccessorySet,
   type MainKind,
@@ -58,6 +59,8 @@ export interface Prescribed {
   bw?: BodyweightNext['change'];
   /** Story 24 (PB-4.10): reps fell off last time; `rest` = 30 s more rest, `set` = one set fewer (two in a row). */
   dropOff?: 'rest' | 'set';
+  /** Story 25 (PB-4.13): the rated last set of a Block B or D main lift. */
+  rated?: true;
 }
 
 export interface PlannedExercise {
@@ -114,6 +117,11 @@ export interface SessionInput {
   loadCheck?: (id: ExerciseId, kg: number, reps: number, rir: number) => { kg: number; reason: LoadReason } | null;
   /** Story 24 (PB-4.10): this exercise's drop-offs in a row in its latest logs (0 = none). */
   dropOffs?: (id: ExerciseId) => number;
+  /**
+   * Story 25 (PB-4.11): the main-lift table this cycle uses (`CycleRecord.effort`; a cycle started before
+   * Story 25 has none and passes 'legacy'). Default 'full' (forward-looking plans and tests).
+   */
+  effort?: EffortMode;
 }
 
 /** How the phase changes accessory volume (outside the deload). Read by "Why this plan" (Story 14). */
@@ -182,7 +190,7 @@ const ACC_REST_FLOOR = 60;
 
 function mainExercise(input: SessionInput, block: Block, lift: LiftId, bar: BarSetup): PlannedExercise {
   const tm = input.tms[lift];
-  const sets = [...warmupSets(block, input.week), ...workSets(block, input.week, lift)];
+  const sets = [...warmupSets(block, input.week), ...workSets(block, input.week, lift, input.effort ?? 'full')];
   const id = block === 'D' && input.week !== DELOAD_WEEK ? MAIN_EXERCISE[lift].control : MAIN_EXERCISE[lift].normal;
   return {
     slot: 'main',
@@ -198,6 +206,7 @@ function mainExercise(input: SessionInput, block: Block, lift: LiftId, bar: BarS
       perSide: false,
       rir: s.rir,
       restSec: s.restSec,
+      ...(s.rated ? { rated: true as const } : {}),
     })),
   };
 }
@@ -398,16 +407,16 @@ export interface LiftOutlook {
   next: { block: Block; tmKg: number; sets: OutlookSet[] };
 }
 
-const outlookSets = (block: Block, week: Week, lift: LiftId, tm: number, bar: BarSetup): OutlookSet[] =>
-  workSets(block, week, lift).map((s) => ({ kg: loadFor(tm * s.pct, bar).totalKg, reps: s.reps, plus: s.kind === 'amrap' }));
+const outlookSets = (block: Block, week: Week, lift: LiftId, tm: number, bar: BarSetup, mode: EffortMode = 'full'): OutlookSet[] =>
+  workSets(block, week, lift, mode).map((s) => ({ kg: loadFor(tm * s.pct, bar).totalKg, reps: s.reps, plus: s.kind === 'amrap' }));
 
 /** The main lift's work sets for all 4 weeks of this cycle, plus next cycle's first week. */
-export function liftOutlook(lift: LiftId, tmKg: number, cycle: number, phase: Phase, bar: BarSetup = DEFAULT_BAR_SETUP): LiftOutlook {
+export function liftOutlook(lift: LiftId, tmKg: number, cycle: number, phase: Phase, bar: BarSetup = DEFAULT_BAR_SETUP, effort: EffortMode = 'full'): LiftOutlook {
   const block = blockForCycle(cycle);
   const nextBlock = blockForCycle(cycle + 1);
   const nextTm = tmKg + tmIncrement(lift, phase);
   return {
-    weeks: ([1, 2, 3, 4] as const).map((week) => ({ week, sets: outlookSets(block, week, lift, tmKg, bar) })),
+    weeks: ([1, 2, 3, 4] as const).map((week) => ({ week, sets: outlookSets(block, week, lift, tmKg, bar, effort) })),
     next: { block: nextBlock, tmKg: nextTm, sets: outlookSets(nextBlock, 1, lift, nextTm, bar) },
   };
 }

@@ -63,6 +63,10 @@ Several later stages changed earlier UI (calorie ring, macro bars, History tab, 
 
 V-taper training quality: rest by exercise type (PB-5.6), supersets (PB-5.7), hard sets and drop-offs (PB-4.10), lats and mid back as Focus groups, low-to-high cable fly, goal pace check, waist and shoulder measurements. See DECISIONS.md D-047 and ARCHITECTURE.md "Story 24". WebKit and a real-iPhone pass still to run.
 
+## Story 25 (D-048, 0.25.1)
+
+Training engine correction from the 2026-12-10 scientific audit: main-lift loads and RIR made consistent (PB-4.11, phased in per block), logged reps in reserve on the last set of each exercise (PB-4.12), training-max progression in all four blocks via rated sets (PB-4.13); Focus, e1RM and hard sets read actual effort. See DECISIONS.md D-048 and ARCHITECTURE.md "Story 25". Precache raise to 1440 KB awaits the owner; WebKit and a real-iPhone pass still to run.
+
 ## Dependencies and technical prerequisites
 
 - Anything that changes persisted data needs: a new Dexie version + upgrade + migration test, and optional backup fields (schemaVersion stays 1 unless approved).

@@ -600,7 +600,7 @@ export const en = {
   'strength.legendPr': 'Your PR (entered)',
   'strength.legendEst': 'Estimated 1RM, best set of the week',
   'strength.howTitle': 'How the green points are estimated',
-  'strength.how': 'Your best + set, top set or hard work set of the week (3 reps or fewer left in the tank) through the Epley formula with the reps you had left: weight × (1 + (reps + reps left) ÷ 30), counted up to 12 in total. Warm-ups and light sets never pull it down. The red dashed line is the 1RM you entered at setup or in a re-test. The grey dashes start at your latest estimate and run to this cycle\'s target on your goal date.',
+  'strength.how': 'Your best + set, top set or hard work set of the week (3 reps or fewer left in the tank) through the Epley formula with the reps you had left (the number you logged, else my estimate from the load): weight × (1 + (reps + reps left) ÷ 30), counted up to 12 in total. Warm-ups and light sets never pull it down. The red dashed line is the 1RM you entered at setup or in a re-test. The grey dashes start at your latest estimate and run to this cycle\'s target on your goal date.',
   'strength.prLabel': '{lift}: PR entered {pr} ({date}).',
   'strength.noPr': '{lift}: no PR entered.',
   'strength.estLabel': 'Latest estimate {est} ({date}), {weeks} weeks logged.',

@@ -502,6 +502,8 @@ function cycle(x: unknown, i: number): CycleRecord {
     // Story 20 (optional).
     ...(o.breakAskDismissedAll != null ? { breakAskDismissedAll: list(o.breakAskDismissedAll, `${p}.breakAskDismissedAll`).map((v) => (isValidYmd(v) ? v : fail(p, 'breakAskDismissedAll'))) } : {}),
     ...(o.deloadCall != null ? { deloadCall: deloadCall(o.deloadCall, `${p}.deloadCall`) } : {}),
+    // Story 25 (optional; absent = a cycle from before Story 25).
+    ...(o.effort != null ? { effort: oneOf(o, 'effort', ['phaseIn', 'full'] as const, p) } : {}),
   };
 }
 
@@ -559,6 +561,7 @@ function prescribed(x: unknown, path: string): Prescribed {
     ...(o.corrected != null ? { corrected: corrected(o.corrected, `${path}.corrected`) } : {}),
     ...(typeof o.bw === 'string' && BW_CHANGES.includes(o.bw as NonNullable<Prescribed['bw']>) ? { bw: o.bw as NonNullable<Prescribed['bw']> } : {}),
     ...(o.dropOff === 'rest' || o.dropOff === 'set' ? { dropOff: o.dropOff } : {}),
+    ...(o.rated === true ? { rated: true as const } : {}),
   };
 }
 
@@ -581,6 +584,8 @@ function actual(x: unknown, path: string): ActualSet {
     ...(o.flag != null ? { flag: oneOf(o, 'flag', ['breath', 'heavy', 'easy', 'stop', 'pain'] as const, path) } : {}),
     ...(o.note != null ? { note: str(o, 'note', path, 1000) } : {}),
     ...(o.doneAt != null ? { doneAt: num(o, 'doneAt', path, 0) } : {}),
+    // Story 25 (PB-4.12, optional): reps he had left, 0–5 (5 = five or more).
+    ...(o.rir != null ? { rir: Math.round(num(o, 'rir', path, 0, 5)) } : {}),
   };
 }
 

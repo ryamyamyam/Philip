@@ -9,7 +9,8 @@ import { epley, EPLEY_MAX_REPS, isKeySet, LIFTS, type LiftId, type LoggedAccesso
 import type { PlannedExercise, PlannedSession, Prescribed } from './session';
 import { applyOrder, mainAfterWork } from './order';
 import { plannedCardio } from './cardio';
-import { PB_HARD, PB_SUPERSET } from '../playbook/rules';
+import { estRir, isHardRir, orderRir, PB_EFFORT, PB_HARD, PB_SUPERSET } from '../playbook/rules';
+import { setRir } from '../playbook/effort';
 import { pairIndexes } from './movers';
 
 export const emptyActual = (p: Prescribed): ActualSet => ({
@@ -198,6 +199,68 @@ export const droppedOff = (reps: readonly number[]): boolean => reps.slice(1).so
 
 /** PB-4.10: work sets that count as hard (within `dropReps` of the first). */
 export const hardSetCount = (reps: readonly number[]): number => reps.filter((r) => r >= reps[0]! - PB_HARD.dropReps).length;
+
+/**
+ * Story 25 (PB-4.12): how hard a done work set was. `logged` = the RIR he tapped (measured). Otherwise an
+ * estimate: the order's RIR (less reps beyond it), and for main-lift sets with a share of TM never less
+ * than PB-4.11's estimate from the load itself, so an old order labelled "RIR 2" at 58 % of 1RM reads as
+ * the easy set it was. `rir` is whole reps, 0–5 (5 = five or more).
+ */
+export interface SetEffort {
+  order: number;
+  rir: number;
+  source: 'logged' | 'estimated';
+  hard: boolean;
+}
+
+/** PB-4.11: Block D's pause and tempo variants are measured against a lighter 1RM. */
+const variantShareOf = (exerciseId: string): number => (LIFTS.some((l) => MAIN_EXERCISE[l].control === exerciseId) ? PB_EFFORT.controlShare : 1);
+
+/** Story 25: the effort of each done work set of one exercise (warm-ups and timed holds left out). */
+export function exerciseEfforts(ex: Pick<SessionExercise, 'exerciseId' | 'prescription' | 'actual'>): SetEffort[] {
+  const out: SetEffort[] = [];
+  const variant = variantShareOf(ex.exerciseId);
+  let before = 0;
+  for (const p of ex.prescription) {
+    if (p.kind === 'warmup' || p.timed) continue;
+    const a = ex.actual.find((x) => x.order === p.order);
+    const i = before++;
+    if (!a || !a.done || a.reps === null) continue;
+    let rir: number;
+    let source: SetEffort['source'] = 'estimated';
+    if (a.rir !== undefined) {
+      rir = orderRir(a.rir);
+      source = 'logged';
+    } else {
+      rir = setRir(p, a.reps);
+      if (p.kind !== 'accessory' && p.kind !== 'amrap' && p.pct !== null && p.pct > 0) rir = Math.max(rir, estRir(p.pct, a.reps, i, variant));
+      rir = orderRir(rir);
+    }
+    out.push({ order: p.order, rir, source, hard: isHardRir(rir) });
+  }
+  return out;
+}
+
+/**
+ * Story 25 (PB-4.10 + PB-4.12): hard sets of one exercise = done work sets within `PB_HARD.dropReps` of
+ * the first set's reps AND at RIR 4 or closer (logged, else estimated). Easy technique work and sets far
+ * from failure no longer count toward hypertrophy volume.
+ */
+export function hardSets(ex: SessionExercise): number {
+  const reps = hardReps(ex);
+  if (!reps.length) return 0;
+  const first = reps[0]!;
+  const byOrder = new Map(exerciseEfforts(ex).map((e) => [e.order, e]));
+  let n = 0;
+  for (const p of ex.prescription) {
+    if (p.kind === 'warmup' || p.timed) continue;
+    const a = ex.actual.find((x) => x.order === p.order);
+    const e = byOrder.get(p.order);
+    if (!a || !e || a.reps === null || a.reps < first - PB_HARD.dropReps) continue;
+    if (e.hard) n++;
+  }
+  return n;
+}
 
 /** Id of the latest finished session where this exercise was logged (Story 7: next-time overrides key on it). */
 export function lastSessionIdFor(sessions: readonly WorkoutSession[], id: string): string | null {

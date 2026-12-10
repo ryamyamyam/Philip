@@ -18,7 +18,7 @@ import { addDays, todayYmd } from '../../lib/date';
 import { fmtDate, fmtNum } from '../../lib/format';
 import { startingWeight } from '../../lib/training/cycleGoal';
 import { KG_PER_LB } from '../../lib/training/plates';
-import { DAY_LIFT, DELOAD_WEEK, type LiftId } from '../../lib/training/program';
+import { DAY_LIFT, DELOAD_WEEK, effortOf, type LiftId } from '../../lib/training/program';
 import { tmsForCycle, type WorkoutCardState } from '../../lib/training/progress';
 import { isTrainingDate, planDates, type PlannedDay } from '../../lib/training/schedule';
 import { buildSession } from '../../lib/training/session';
@@ -517,6 +517,7 @@ function previewFor(
     week,
     day,
     phase: cycle.phase,
+    effort: effortOf(cycle),
     tms: { squat: tms.squat ?? 0, bench: tms.bench ?? 0, rdl: tms.rdl ?? 0, ohp: tms.ohp ?? 0 },
     bar: program.bar,
     weightUnit: program.weightUnit,

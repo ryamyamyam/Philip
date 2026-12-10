@@ -6,7 +6,7 @@
  */
 
 import { shortSetLoad } from '../playbook/effort';
-import { PB_WAVE } from '../playbook/rules';
+import { estRir, orderRir, PB_EFFORT, PB_WAVE } from '../playbook/rules';
 
 export type LiftId = 'squat' | 'bench' | 'rdl' | 'ohp';
 export type Block = 'A' | 'B' | 'C' | 'D';
@@ -56,6 +56,8 @@ export interface MainSetSpec {
   /** Reps left in the tank (minimum). */
   rir: number;
   restSec: number;
+  /** Story 25 (PB-4.13): the last work set of Blocks B and D; his logged RIR on it decides the TM step. */
+  rated?: true;
 }
 
 const set = (kind: MainKind, pct: number, reps: number, rir: number, restSec: number): MainSetSpec => ({
@@ -77,12 +79,71 @@ export function warmupSets(block: Block, week: Week): MainSetSpec[] {
   return steps.map(([pct, reps]) => set('warmup', pct, reps, 5, 60));
 }
 
-/** Work sets for the day's main lift. */
-export function workSets(block: Block, week: Week, lift: LiftId): MainSetSpec[] {
-  if (week === DELOAD_WEEK) return [0.4, 0.5, 0.6].map((p) => set('main', p, 5, 4, 90));
+/**
+ * Story 25 (PB-4.11, D-048): which main-lift table a cycle uses. `legacy` = the Story 5 loads, kept only to
+ * finish cycles started before Story 25; `phaseIn` = half way from the legacy load to the corrected one, for
+ * the first cycle of each block on the corrected tables; `full` = the corrected tables.
+ */
+export type EffortMode = 'legacy' | 'phaseIn' | 'full';
+
+type Row = readonly [pct: number, reps: number];
+type Rows = readonly [Row, Row, Row];
+
+/** Story 5 loads (share of TM, reps) per build week. Their stated RIR did not match the load (audit 2026-12-10, C1). */
+const LEGACY: Readonly<Record<'B' | 'Ctop' | 'CtopRdl' | 'Cback' | 'D', Rows>> = {
+  B: [[0.65, 8], [0.7, 7], [0.75, 6]],
+  Ctop: [[0.8, 5], [0.875, 3], [0.925, 2]],
+  CtopRdl: [[0.8, 5], [0.85, 4], [0.875, 3]],
+  Cback: [[0.7, 5], [0.75, 4], [0.8, 3]],
+  D: [[0.6, 5], [0.65, 4], [0.7, 3]],
+};
+
+/**
+ * PB-4.11 corrected loads, each = `shareForRir(reps, first-set RIR)` rounded down to 0.01 TM (lighter = safer),
+ * with the first-set RIR = the last set's target + 1 per later set (`PB_EFFORT.fatiguePerSet`):
+ * - B (volume, 4 straight sets): last set RIR 2, 2, 1 (RDL 2, 2, 2).
+ * - C top set: RIR 2 (RDL 3). Back-offs (3 sets after the top): last RIR 2, the top set counted as earlier work.
+ * - D (pause/tempo control variants at 90 % of the normal 1RM): last set RIR 3, a lighter technique block.
+ * `program.test.ts` re-derives every number from these targets, so a hand edit that breaks them fails.
+ */
+export const EFFORT_TARGETS = {
+  B: { lastRir: [2, 2, 1], lastRirRdl: [2, 2, 2], sets: 4 },
+  Ctop: { rir: 2, rirRdl: 3 },
+  Cback: { lastRir: 2, sets: 3 },
+  D: { lastRir: 3, sets: 4 },
+} as const;
+
+const FULL: Readonly<Record<'B' | 'Brdl' | 'Ctop' | 'CtopRdl' | 'Cback' | 'D', Rows>> = {
+  B: [[0.77, 8], [0.79, 7], [0.83, 6]],
+  Brdl: [[0.77, 8], [0.79, 7], [0.81, 6]],
+  Ctop: [[0.9, 5], [0.95, 3], [0.98, 2]],
+  CtopRdl: [[0.87, 5], [0.9, 4], [0.92, 3]],
+  Cback: [[0.83, 5], [0.85, 4], [0.87, 3]],
+  D: [[0.73, 5], [0.75, 4], [0.76, 3]],
+};
+
+/** The share of TM for a block row under a mode (phase-in rounded to 0.005). */
+function shareFor(mode: EffortMode, legacy: Row, full: Row): number {
+  if (mode === 'legacy') return legacy[0];
+  if (mode === 'full') return full[0];
+  return Math.round((legacy[0] + PB_EFFORT.phaseIn * (full[0] - legacy[0])) * 200) / 200;
+}
+
+/**
+ * PB-4.11: the RIR Philip orders for a non-+ main set, from the load itself (never a fixed label):
+ * the estimate after `setsBefore` earlier work sets, whole reps, 0–5 (5 = "5 or more").
+ */
+export const derivedRir = (pct: number, reps: number, setsBefore: number, variantShare = 1): number => orderRir(estRir(pct, reps, setsBefore, variantShare));
+
+/** Work sets for the day's main lift. Story 25 (PB-4.11): every non-+ set's RIR comes from its load. */
+export function workSets(block: Block, week: Week, lift: LiftId, mode: EffortMode = 'full'): MainSetSpec[] {
+  const honest = (sets: MainSetSpec[], variantShare = 1): MainSetSpec[] =>
+    sets.map((s, i) => (s.kind === 'amrap' ? s : { ...s, rir: derivedRir(s.pct, s.reps, i, variantShare) }));
+  if (week === DELOAD_WEEK) return honest([0.4, 0.5, 0.6].map((p) => set('main', p, 5, 5, 90)));
   const rdl = isRdl(lift);
   const plusRir = rdl ? 2 : 1;
   const w = week - 1;
+  const pick = (legacy: Rows, full: Rows): [number, number] => [shareFor(mode, legacy[w]!, full[w]!), full[w]![1]];
   switch (block) {
     case 'A': {
       const waves: [number, number][][] = [
@@ -91,29 +152,41 @@ export function workSets(block: Block, week: Week, lift: LiftId): MainSetSpec[] 
         rdl ? [[0.75, 5], [0.825, 3], [0.875, 3]] : [[0.75, 5], [0.85, 3], [0.95, 1]],
       ];
       const wave = waves[w] ?? [];
-      return wave.map(([pct, reps], i) =>
-        i === wave.length - 1 ? set('amrap', pct, reps, plusRir, 180) : set('main', pct, reps, 3, 180),
+      return honest(
+        wave.map(([pct, reps], i) => (i === wave.length - 1 ? set('amrap', pct, reps, plusRir, 180) : set('main', pct, reps, 3, 180))),
       );
     }
     case 'B': {
-      const [pct, reps] = ([[0.65, 8], [0.7, 7], [0.75, 6]] as const)[w] ?? [0.65, 8];
-      return Array.from({ length: 4 }, () => set('main', pct, reps, 2, 150));
+      const [pct, reps] = pick(LEGACY.B, rdl ? FULL.Brdl : FULL.B);
+      return rate(honest(Array.from({ length: EFFORT_TARGETS.B.sets }, () => set('main', pct, reps, 2, 150))));
     }
     case 'C': {
-      const tops: [number, number][] = rdl ? [[0.8, 5], [0.85, 4], [0.875, 3]] : [[0.8, 5], [0.875, 3], [0.925, 2]];
-      const backs: [number, number][] = [[0.7, 5], [0.75, 4], [0.8, 3]];
-      const [tp, tr] = tops[w] ?? [0.8, 5];
-      const [bp, br] = backs[w] ?? [0.7, 5];
-      return [set('top', tp, tr, 2, 180), ...Array.from({ length: 3 }, () => set('backoff', bp, br, 2, 150))];
+      const [tp, tr] = pick(rdl ? LEGACY.CtopRdl : LEGACY.Ctop, rdl ? FULL.CtopRdl : FULL.Ctop);
+      const [bp, br] = pick(LEGACY.Cback, FULL.Cback);
+      return honest([set('top', tp, tr, 2, 180), ...Array.from({ length: EFFORT_TARGETS.Cback.sets }, () => set('backoff', bp, br, 2, 150))]);
     }
     case 'D': {
-      const [pct, reps] = ([[0.6, 5], [0.65, 4], [0.7, 3]] as const)[w] ?? [0.6, 5];
-      return Array.from({ length: 4 }, () => set('main', pct, reps, 2, 150));
+      const [pct, reps] = pick(LEGACY.D, FULL.D);
+      return rate(honest(Array.from({ length: EFFORT_TARGETS.D.sets }, () => set('main', pct, reps, 2, 150)), PB_EFFORT.controlShare));
     }
   }
 }
 
-/** The set whose reps decide progression: the last `+` set, or the top set (none in B, D or deload). */
+/** Story 25 (PB-4.11): the table a stored cycle runs on (a cycle from before Story 25 has no `effort`). */
+export const effortOf = (cycle: { effort?: 'phaseIn' | 'full' } | null | undefined): EffortMode => cycle?.effort ?? 'legacy';
+
+/**
+ * Story 25 (PB-4.11): the table for a cycle about to start. The first cycle of a block on the corrected
+ * tables phases in (half way from the old load); every later cycle of that block uses the full table.
+ */
+export function effortForNewCycle(cycles: readonly { index: number; block: Block; effort?: 'phaseIn' | 'full' }[], block: Block, index: number): 'phaseIn' | 'full' {
+  return cycles.some((c) => c.index !== index && c.block === block && c.effort !== undefined) ? 'full' : 'phaseIn';
+}
+
+/** PB-4.13: the last work set of Blocks B and D is the rated set (his logged RIR decides the TM step). */
+const rate = (sets: MainSetSpec[]): MainSetSpec[] => sets.map((s, i) => (i === sets.length - 1 ? { ...s, rated: true } : s));
+
+/** The set whose reps decide progression: the last `+` set, or the top set (Story 25: B and D use the rated set, `isRatedSet`). */
 export const isKeySet = (kind: MainKind | 'accessory'): boolean => kind === 'amrap' || kind === 'top';
 
 /* ---------------- TM progression (§4.4, §4.5) ---------------- */
@@ -128,7 +201,11 @@ export const tmIncrement = (lift: LiftId, phase: Phase): number =>
   UPPER.has(lift) ? TM_INCREMENT_KG[phase].upper : TM_INCREMENT_KG[phase].lower;
 
 export type TmReason = 'setup' | 'cycle' | 'miss' | 'pain' | 'retest' | 'adjust' | 'undo';
-export type CycleOutcome = 'hit' | 'miss' | 'pain' | 'none';
+/**
+ * Story 25 (PB-4.13): `unrated` = the block's progression rests on rated sets (B, D) and fewer than
+ * `PB_PROGRESS.minRated` of them carry his logged RIR. The TM holds, and the briefing says why.
+ */
+export type CycleOutcome = 'hit' | 'miss' | 'pain' | 'none' | 'unrated';
 
 export interface LoggedMainSet {
   kind: MainKind;
@@ -136,22 +213,47 @@ export interface LoggedMainSet {
   actualReps: number | null;
   done: boolean;
   pain: boolean;
+  /** Story 25 (PB-4.13): the rated last set of a B or D session. */
+  rated?: boolean;
+  /** Story 25 (PB-4.12): his logged RIR on this set (absent = not logged). */
+  rir?: number | null;
+  /** The RIR Philip ordered for this set. */
+  orderedRir?: number;
 }
 
 /**
- * One lift's result for a cycle, from all its logged main sets:
- * pain anywhere → pain; any key set under target → miss; at least one key set logged → hit; else none.
+ * PB-4.13 (Story 25): progression evidence rules. A key or rated set logged `tolerance`+ reps harder than
+ * ordered (e.g. RIR 0 on an RIR 2 top set) counts as a miss: the load was heavier than the plan assumed.
+ * B and D need `minRated` rated sets with a logged RIR before the TM can step. An order of RIR 3 or more
+ * is compared as `capRir` (3): Epley overstates reps at light loads, so "5+" only misses at a logged 1 or 0. `practice`
+ */
+export const PB_PROGRESS = { tolerance: 2, minRated: 2, capRir: 3 } as const;
+
+/** Story 25: a set that can decide progression (key set, or the rated set of B and D). */
+export const decidesProgress = (s: Pick<LoggedMainSet, 'kind' | 'rated'>): boolean => isKeySet(s.kind) || !!s.rated;
+
+/**
+ * One lift's result for a cycle, from all its logged main sets (Story 25, PB-4.13):
+ * pain anywhere → pain; a key or rated set under its reps, or ground out `tolerance`+ RIR harder than
+ * ordered (never for a + set, which is meant to go near failure) → miss; a + or top set logged → hit;
+ * rated sets only → hit with `minRated` logged RIRs, else unrated; nothing logged → none.
  */
 export function cycleOutcome(sets: readonly LoggedMainSet[]): CycleOutcome {
   if (sets.some((s) => s.pain)) return 'pain';
-  const keys = sets.filter((s) => isKeySet(s.kind) && s.done && s.actualReps !== null);
+  const keys = sets.filter((s) => decidesProgress(s) && s.done && s.actualReps !== null);
   if (keys.some((s) => (s.actualReps ?? 0) < s.targetReps)) return 'miss';
-  return keys.length > 0 ? 'hit' : 'none';
+  const tooHard = (s: LoggedMainSet) =>
+    s.kind !== 'amrap' && s.rir !== undefined && s.rir !== null && s.orderedRir !== undefined && s.rir <= Math.min(s.orderedRir, PB_PROGRESS.capRir) - PB_PROGRESS.tolerance;
+  if (keys.some(tooHard)) return 'miss';
+  if (keys.length === 0) return 'none';
+  if (keys.some((s) => isKeySet(s.kind))) return 'hit';
+  const rated = keys.filter((s) => s.rir !== undefined && s.rir !== null).length;
+  return rated >= PB_PROGRESS.minRated ? 'hit' : 'unrated';
 }
 
 /**
- * Next cycle's TM: hit → + phase increment; miss → hold, or 90% if the previous cycle also missed;
- * pain or no key set logged → hold.
+ * Next cycle's TM: hit → + phase increment (one step, never more); miss → hold, or 90% if the previous
+ * cycle also missed; pain, no key set logged, or too few rated sets (Story 25) → hold.
  */
 export function nextTm(
   tmKg: number,
@@ -168,6 +270,7 @@ export function nextTm(
     case 'pain':
       return { tmKg, reason: 'pain' };
     case 'none':
+    case 'unrated':
       return { tmKg, reason: 'cycle' };
   }
 }

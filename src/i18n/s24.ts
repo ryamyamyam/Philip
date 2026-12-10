@@ -17,7 +17,7 @@ export const s24Strings = {
   'focus.replan': 'Back is now two groups: lats for width and mid back for rows. Open Focus and confirm so Philip re-plans.',
   'focus.hardTitle': 'Last 7 days: hard sets',
   'focus.hardLine': '{hard} hard of {done} done',
-  'focus.hardNote': 'A set counts as hard when it stays within 3 reps of your first set. The rest are filler.',
+  'focus.hardNote': 'A set counts as hard when it leaves 4 or fewer reps in the tank (your logged number, else my estimate from the load) and stays within 3 reps of your first set. The rest are filler.',
   // Goal rate check (PB-2.3)
   'rate.fast': 'This pace is {pct} % a week. My playbook says {min}–{max} % for your training age, or the extra mostly lands as fat.',
   'rate.slow': 'This pace is {pct} % a week, slower than my playbook\'s {min}–{max} %.',

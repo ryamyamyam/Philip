@@ -22,7 +22,7 @@ import { tp, type PlaybookKey } from '../../i18n/playbook';
 import { todayYmd } from '../../lib/date';
 import { parseDecimal } from '../../lib/numbers';
 import { exerciseFor, menuSlot, slotKey, type ExerciseId, type Slot } from '../../lib/training/exercises';
-import { DAY_LIFT, DELOAD_WEEK, epley, tmFromOneRm, type LiftId } from '../../lib/training/program';
+import { DAY_LIFT, DELOAD_WEEK, effortOf, epley, tmFromOneRm, type LiftId } from '../../lib/training/program';
 import { nextSessionRef, tmsForCycle } from '../../lib/training/progress';
 import { buildSession, liftOutlook, SESSION_BUDGET_MIN, type PlannedSession } from '../../lib/training/session';
 import { createSession, dropOffsFor, infoFor, lastSessionIdFor, lastSetsFor, pairUp, partnerOf, splitPairs, summarize, swapInSession, type SessionSummary } from '../../lib/training/sessionLog';
@@ -121,6 +121,7 @@ function planFor(
       week,
       day,
       phase: cycle.phase,
+      effort: effortOf(cycle),
       tms: { squat: tms.squat ?? 0, bench: tms.bench ?? 0, rdl: tms.rdl ?? 0, ohp: tms.ohp ?? 0 },
       choices,
       lastSets: (id) => lastSetsFor(sessions, id),
@@ -291,7 +292,7 @@ function Outlook({
 }) {
   const tm = tmsForCycle(tmHistory, cycle.index)[lift];
   if (tm === null) return null;
-  const o = liftOutlook(lift, tm, cycle.index, cycle.phase, program.bar);
+  const o = liftOutlook(lift, tm, cycle.index, cycle.phase, program.bar, effortOf(cycle));
   const unit = program.weightUnit;
   const line = (sets: { kg: number; reps: number; plus: boolean }[]) => {
     const first = sets[0];

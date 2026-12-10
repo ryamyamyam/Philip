@@ -15,12 +15,12 @@
 import type { BaseSlot, ExerciseId, Slot } from './exercises';
 import { EXTRA_SLOTS, exerciseFor, slotKey, FREE } from './exercises';
 import { focusSetting, focusSlotFor, MUSCLES, setFocus, type FocusLevels, type FocusSetting, type FocusSlot, type Muscle } from './focusSlots';
-import { hardReps, hardSetCount } from './sessionLog';
+import { hardReps, hardSets } from './sessionLog';
 import { addDays } from '../date';
 import type { WorkoutSession } from '../../db/types';
 import { DAY_LIFT, type Block, type Day, type LiftId, type Phase, type Week } from './program';
 import { buildSession, SESSION_BUDGET_MIN, type PlannedSession } from './session';
-import { PB_FOCUS } from '../playbook/rules';
+import { isHardRir, PB_FOCUS } from '../playbook/rules';
 import { moverOf } from './movers';
 
 export const BLOCKS: readonly Block[] = ['A', 'B', 'C', 'D'];
@@ -168,7 +168,8 @@ export function countWeek(sessions: readonly PlannedSession[], block: Block, slo
     minutes[s.day] = s.estMinutes;
     exercises[s.day] = s.exercises.length;
     for (const e of s.exercises) {
-      const n = e.prescription.filter((p) => p.kind !== 'warmup').length;
+      // Story 25 (PB-4.11): a main lift counts only its sets ordered at RIR 4 or closer (hard sets).
+      const n = e.prescription.filter((p) => p.kind !== 'warmup' && (e.slot !== 'main' || isHardRir(p.rir))).length;
       if (n === 0) continue;
       let m: Muscle;
       if (e.slot === 'main') m = MAIN_MUSCLE[DAY_LIFT[s.day]];
@@ -241,7 +242,8 @@ function planBlockInner(levels: FocusLevels, block: Block, ctx: PlanContext): Bl
   const mainSets = zero();
   for (const s of base) {
     const main = s.exercises.find((e) => e.slot === 'main');
-    if (main) mainSets[MAIN_MUSCLE[DAY_LIFT[s.day]]] += main.prescription.filter((p) => p.kind !== 'warmup').length;
+    // Story 25 (PB-4.11): only main-lift sets ordered at RIR 4 or closer count as hard sets for their muscle.
+    if (main) mainSets[MAIN_MUSCLE[DAY_LIFT[s.day]]] += main.prescription.filter((p) => p.kind !== 'warmup' && isHardRir(p.rir)).length;
   }
   const work: WorkSlot[] = [];
   for (const s of base) {
@@ -520,7 +522,7 @@ export interface HardCount {
 
 /**
  * Work sets done per muscle in the 7 days up to `today`, and how many of them were hard (within
- * `PB_HARD.dropReps` of the exercise's first work set). Main lifts count for their muscle; accessories for
+ * `PB_HARD.dropReps` of the exercise's first work set, and Story 25: at RIR 4 or closer, logged or estimated). Main lifts count for their muscle; accessories for
  * the muscle their slot trains under the stored focus.
  */
 export function hardWeek(sessions: readonly WorkoutSession[], today: string): Partial<Record<Muscle, HardCount>> {
@@ -539,7 +541,7 @@ export function hardWeek(sessions: readonly WorkoutSession[], today: string): Pa
       }
       if (!m) continue;
       const c = (out[m] ??= { hard: 0, done: 0 });
-      c.hard += hardSetCount(reps);
+      c.hard += hardSets(e);
       c.done += reps.length;
     }
   }

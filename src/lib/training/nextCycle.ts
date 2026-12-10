@@ -4,12 +4,13 @@
  * early because the goal was reached) uses the same rule: a lift whose key set wasn't logged holds.
  */
 import type { CycleRecord, TmRecord, WorkoutSession } from '../../db/types';
-import { LIFTS, nextTm, type LiftId, type TmReason } from './program';
+import { LIFTS, nextTm, type CycleOutcome, type LiftId, type TmReason } from './program';
 import { cycleOutcomes, tmsForCycle } from './progress';
 import { stepsAfterSkip } from './deload';
 
 export interface Progression {
-  rows: { lift: LiftId; tmKg: number; reason: TmReason }[];
+  /** Story 25 (PB-4.13): `outcome` says why (shown on the cycle briefing); 'skip' = held after a skipped deload. */
+  rows: { lift: LiftId; tmKg: number; reason: TmReason; fromKg: number; outcome: CycleOutcome | 'skip' }[];
   snapshot: Record<LiftId, number>;
 }
 
@@ -27,8 +28,10 @@ export function progressionFor(tmHistory: readonly TmRecord[], sessions: readonl
   for (const lift of LIFTS) {
     const tm = before[lift];
     if (tm === null) continue;
-    const next = stepsAfterSkip(last.deloadCall, lift) ? nextTm(tm, lift, last.phase, last.deloadCall?.choice === 'skip' ? 'hit' : now[lift], prev[lift] === 'miss') : { tmKg: tm, reason: 'cycle' as TmReason };
-    rows.push({ lift, tmKg: next.tmKg, reason: next.reason });
+    const steps = stepsAfterSkip(last.deloadCall, lift);
+    const outcome: CycleOutcome | 'skip' = !steps ? 'skip' : last.deloadCall?.choice === 'skip' ? 'hit' : now[lift];
+    const next = outcome !== 'skip' ? nextTm(tm, lift, last.phase, outcome, prev[lift] === 'miss') : { tmKg: tm, reason: 'cycle' as TmReason };
+    rows.push({ lift, tmKg: next.tmKg, reason: next.reason, fromKg: tm, outcome });
     snapshot[lift] = next.tmKg;
   }
   return { rows, snapshot };

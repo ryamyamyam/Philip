@@ -3,7 +3,7 @@ import type { CycleRecord, TmRecord, TrainingProgram, WorkoutSession } from '../
 import { buildSession } from './session';
 import { collapse, groupsFromPrescription, projectSessions, type ProjectedSession } from './projection';
 import { buildEstimateTable, exportDates, exportFileName, groupText, toCsv, workoutCsvRows, type CsvLabels } from './estimateTable';
-import { DAY_LIFT, tmIncrement, type Day, type Week } from './program';
+import { DAY_LIFT, tmIncrement, workSets, type Day, type Week } from './program';
 import { lastSetsFor } from './sessionLog';
 import { loadFor } from './plates';
 
@@ -87,13 +87,15 @@ describe('Story 18 projection (D-041)', () => {
     const c2 = list.filter((s) => s.cycle === 2);
     expect(c2.length).toBeGreaterThan(0);
     expect(c2.every((s) => s.status === 'projected' && s.block === 'B')).toBe(true);
-    // Next cycle's squat = TM + the maintain step (block B week 1 is 65% × 4 sets of 8).
+    // Next cycle's squat = TM + the maintain step. Story 25: block B week 1 is 4 × 8; its first cycle on the
+    // corrected tables phases in half way from 65 % to 77 % of TM (PB-4.11).
+    expect(workSets('B', 1, 'squat', 'phaseIn')[0]!.pct).toBe(0.71);
     const sq = c2.find((s) => s.day === 1 && s.week === 1)!;
     const tm = TMS.squat + tmIncrement('squat', 'maintain');
     const work = sq.exercises[0]!.groups.filter((g) => !g.warmup);
     expect(work).toHaveLength(1);
     expect(work[0]).toMatchObject({ reps: 8, sets: 4 });
-    expect(work[0]!.kg).toBe(loadFor(tm * 0.65, program().bar).totalKg);
+    expect(work[0]!.kg).toBe(loadFor(tm * 0.71, program().bar).totalKg);
   });
 
   it('matches the session screen’s orders for the next session exactly', () => {

@@ -23,7 +23,7 @@ import { macrosWithFat } from '../lib/goal/update';
 import { overridesFor } from '../lib/goal/carbDays';
 import { referenceWeightKg } from '../lib/targets';
 import { trainingDaysOrDefault } from '../lib/training/schedule';
-import { blockForCycle } from '../lib/training/program';
+import { blockForCycle, effortForNewCycle } from '../lib/training/program';
 import { slotKey } from '../lib/training/exercises';
 import { nextCycleIndex } from '../lib/training/progress';
 import { progressionFor } from '../lib/training/nextCycle';
@@ -134,7 +134,7 @@ export async function applyGoalPlan(id: number, items: GoalPlanItems, today: YMD
         endedEarly: { at: now, reason: pc.event === 'reached' ? 'goal-reached' : 'restart' },
         ...(pc.event === 'reached' ? { reachedAt: today } : {}),
       });
-      const next: CycleRecord = { index: newIndex, block, startedAt: now, phase: c.phase, tms: snapshot, goal, ...(items.cardioMin !== null ? { cardioMin: items.cardioMin } : {}) };
+      const next: CycleRecord = { index: newIndex, block, startedAt: now, phase: c.phase, tms: snapshot, goal, effort: effortForNewCycle(cycles, block, newIndex), ...(items.cardioMin !== null ? { cardioMin: items.cardioMin } : {}) };
       await database.cycles.put(next);
       undo.restart = { oldCycle: current.index, newCycle: newIndex, tmIds };
     } else {

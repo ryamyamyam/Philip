@@ -4,11 +4,12 @@
  * load-check code behind setRir.
  */
 import type { SessionExercise, WorkoutSession } from '../../db/types';
-import { setRir } from '../playbook/loadContext';
+import { setRir } from '../playbook/effort';
 import { e1rmEpley, PB_LOADS } from '../playbook/rules';
 import { isKeySet, type LiftId } from './program';
 import type { E1rmPoint } from './progress';
 import { mainAfterWork } from './mainOrder';
+import { exerciseEfforts } from './sessionLog';
 
 /**
  * e1RM points per session (feeds the Strength charts and Progress estimation). Story 21 (PB-8.1): Epley
@@ -28,27 +29,56 @@ export function e1rmPoints(sessions: readonly WorkoutSession[], liftOf: (exercis
       if (ex.slot !== 'main' || ex.skipped || ex.otherMachine) continue;
       const lift = liftOf(ex.exerciseId);
       if (!lift) continue;
-      const best = bestQualifyingE1rm(ex);
-      if (best === null) continue;
+      const q = bestQualifyingSet(ex);
+      if (q === null) continue;
+      const best = q.e1rm;
       // A main lift done after other work only counts when it beats the last point (never pulls it down).
       if (fatigued && last[lift] !== undefined && best < (last[lift] as number)) continue;
-      pts.push({ date: s.date, lift, e1rmKg: best });
+      pts.push({ date: s.date, lift, e1rmKg: best, ...(q.measured ? { measured: true as const } : {}) });
       last[lift] = best;
     }
   }
   return pts.sort((a, b) => a.date.localeCompare(b.date));
 }
 
-/** Story 21 (PB-8.1): one exercise's best qualifying set in a session, rounded to 0.1 kg, or null. */
-export function bestQualifyingE1rm(ex: Pick<SessionExercise, 'actual' | 'prescription'>): number | null {
+/**
+ * Story 21 (PB-8.1): one exercise's best qualifying set in a session, rounded to 0.1 kg, or null.
+ * Story 25 (PB-4.12): a set with his logged RIR always qualifies, at that RIR, and once an exercise has one,
+ * its other non-+ sets (estimates) are left out. Otherwise a + set counts at
+ * the order's RIR, and any other set only when its effort (the order's RIR, never less than PB-4.11's
+ * estimate from the load) is within `PB_LOADS.chartMaxRir`: an old order labelled RIR 2 at 58 % of 1RM no
+ * longer drags the line down.
+ */
+export function bestQualifyingE1rm(ex: Pick<SessionExercise, 'actual' | 'prescription'> & Partial<Pick<SessionExercise, 'exerciseId'>>): number | null {
+  return bestQualifyingSet(ex)?.e1rm ?? null;
+}
+
+/** Story 25: the best qualifying set's e1RM and whether its RIR was logged (measured) or estimated. */
+export function bestQualifyingSet(ex: Pick<SessionExercise, 'actual' | 'prescription'> & Partial<Pick<SessionExercise, 'exerciseId'>>): { e1rm: number; measured: boolean } | null {
+  const effort = new Map(exerciseEfforts({ exerciseId: ex.exerciseId ?? '', prescription: ex.prescription, actual: ex.actual }).map((e) => [e.order, e]));
   let best = 0;
+  let measured = false;
+  // A measured set beats an estimate: once he logged an RIR on this exercise, its estimated sets step aside.
+  const anyLogged = ex.actual.some((a) => a.done && a.rir !== undefined);
   for (const a of ex.actual) {
     const order = ex.prescription.find((p) => p.order === a.order);
     if (!order || order.kind === 'warmup' || order.timed || !a.done || a.kg === null || a.reps === null || a.kg <= 0) continue;
-    if (!isKeySet(order.kind) && order.rir > PB_LOADS.chartMaxRir) continue;
-    const v = e1rmEpley(a.kg, a.reps, setRir(order, a.reps));
-    if (v !== null) best = Math.max(best, v);
+    if (anyLogged && a.rir === undefined && order.kind !== 'amrap') continue;
+    const e = effort.get(order.order);
+    let rir: number;
+    if (a.rir !== undefined) rir = a.rir;
+    else if (order.kind === 'amrap') rir = setRir(order, a.reps);
+    else {
+      if (!isKeySet(order.kind) && order.rir > PB_LOADS.chartMaxRir) continue;
+      if (!e || e.rir > PB_LOADS.chartMaxRir) continue;
+      rir = e.rir;
+    }
+    const v = e1rmEpley(a.kg, a.reps, rir);
+    if (v !== null && v > best) {
+      best = v;
+      measured = a.rir !== undefined;
+    }
   }
-  return best > 0 ? Math.round(best * 10) / 10 : null;
+  return best > 0 ? { e1rm: Math.round(best * 10) / 10, measured } : null;
 }
 

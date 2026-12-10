@@ -66,6 +66,8 @@ export interface E1rmPoint {
   date: string;
   lift: LiftId;
   e1rmKg: number;
+  /** Story 25 (PB-4.12): the point's set carried his logged RIR (measured), not the order's estimate. */
+  measured?: true;
 }
 
 /* e1RM points: lib/training/e1rmPoints.ts (Story 21: kept off the first screen). */
@@ -171,8 +173,19 @@ export function cycleOutcomes(sessions: readonly WorkoutSession[], cycle: number
       for (const a of ex.actual) {
         const p = ex.prescription.find((x) => x.order === a.order);
         if (!p || p.kind === 'accessory') continue;
-        if (fatigued && isKeySet(p.kind) && a.done && a.reps !== null && a.reps < p.repMin) continue;
-        sets[lift].push({ kind: p.kind, targetReps: p.repMin, actualReps: a.reps, done: a.done, pain: a.pain });
+        const decides = isKeySet(p.kind) || !!p.rated;
+        if (fatigued && decides && a.done && a.reps !== null && a.reps < p.repMin) continue;
+        // Story 25 (PB-4.13): the rated set and his logged RIR (never the order's) feed the outcome.
+        sets[lift].push({
+          kind: p.kind,
+          targetReps: p.repMin,
+          actualReps: a.reps,
+          done: a.done,
+          pain: a.pain,
+          ...(p.rated ? { rated: true } : {}),
+          ...(a.rir !== undefined ? { rir: a.rir } : {}),
+          orderedRir: p.rir,
+        });
       }
     }
   }

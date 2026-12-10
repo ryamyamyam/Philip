@@ -1,4 +1,7 @@
 // Regenerates PNG icons from public/favicon.svg. Requires `sharp` (npx or global install).
+// WARNING (D-048): sharp writes these uncompressed (about 25 KB vs 12.6 KB for all three). After running it,
+// recompress losslessly (e.g. `oxipng -o 6 -Z --strip safe public/*.png`), check pixels are unchanged, and run
+// `npm run size`. The same applies to new character art in src/assets/character/.
 import sharp from 'sharp';
 import { readFileSync } from 'node:fs';
 const svg = readFileSync(new URL('../public/favicon.svg', import.meta.url));

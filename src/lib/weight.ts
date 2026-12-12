@@ -8,6 +8,7 @@
 import type { Goal, Profile, TargetPlan, WeightEntry, YMD } from '../db/types';
 import { addDays, daysBetween } from './date';
 import { resolveRate } from './targets';
+import { trendSlope, weightTrend } from './weightTrend';
 
 export interface WeightPlanLine {
   startDate: YMD;
@@ -76,7 +77,7 @@ export interface WeightProgress {
   status: WeightStatus;
   /** Latest actual minus the plan on that date (kg, signed). Null without a plan or an entry. */
   diffKg: number | null;
-  /** Actual trend in kg/week (least-squares over the last 4 weeks), or null with too little data. */
+  /** Actual trend in kg/week (the smoothed trend's slope), or null with too little data. */
   actualRateKg: number | null;
   /** Plan value for today (kg), or null without a plan. */
   expectedTodayKg: number | null;
@@ -84,20 +85,10 @@ export interface WeightProgress {
 
 /** Within this distance of the plan line counts as on track. Body weight moves ~0.5 kg day to day. */
 export const ON_TRACK_KG = 0.5;
-const TREND_DAYS = 28;
 
-/** Least-squares slope in kg/week over entries in the last 4 weeks; needs 2+ entries spanning 7+ days. */
+/** Trend in kg/week (Story 26: the one smoothed trend's slope, `lib/weightTrend.ts`), or null. */
 export function weeklyTrend(entries: readonly WeightEntry[], today: YMD): number | null {
-  const from = addDays(today, -TREND_DAYS);
-  const pts = entries.filter((e) => e.date >= from && e.date <= today).map((e) => ({ x: daysBetween(from, e.date), y: e.weightKg }));
-  if (pts.length < 2) return null;
-  const xs = pts.map((p) => p.x);
-  if (Math.max(...xs) - Math.min(...xs) < 7) return null;
-  const mx = xs.reduce((a, b) => a + b, 0) / pts.length;
-  const my = pts.reduce((a, p) => a + p.y, 0) / pts.length;
-  const num = pts.reduce((a, p) => a + (p.x - mx) * (p.y - my), 0);
-  const den = pts.reduce((a, p) => a + (p.x - mx) ** 2, 0);
-  return den === 0 ? null : Math.round((num / den) * 7 * 100) / 100;
+  return trendSlope(entries, today);
 }
 
 /**
@@ -109,9 +100,13 @@ export function weightProgress(entries: readonly WeightEntry[], line: WeightPlan
   const actualRateKg = weeklyTrend(entries, today);
   const expectedTodayKg = line ? expectedWeightOn(line, today) : null;
   if (!latest || !line) return { status: 'needMore', diffKg: null, actualRateKg, expectedTodayKg };
-  const diffKg = round1(latest.weightKg - expectedWeightOn(line, latest.date));
+  // Story 26: judged on the smoothed trend when there is one, else the latest weigh-in.
+  const tr = weightTrend(entries, today);
+  const nowKg = tr ? tr.kg : latest.weightKg;
+  const nowDate = tr ? tr.asOf : latest.date;
+  const diffKg = round1(nowKg - expectedWeightOn(line, nowDate));
   const dir = Math.sign(line.rateKg);
-  if (line.targetKg != null && dir !== 0 && (latest.weightKg - line.targetKg) * dir >= 0) {
+  if (line.targetKg != null && dir !== 0 && (nowKg - line.targetKg) * dir >= 0) {
     return { status: 'reached', diffKg, actualRateKg, expectedTodayKg };
   }
   let status: WeightStatus;

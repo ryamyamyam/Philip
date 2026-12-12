@@ -354,6 +354,10 @@ export const META = {
   playbookUpdate: 'playbookUpdate',
   /** Story 17 (0.17.1): the one-time maintenance re-check under PB-2.2. */
   tdeeUpdate: 'tdeeUpdate',
+  /** Story 26 (PB-2.4): this week's calibration offer, or absent. Device-only, not in backups. */
+  calibrationOffer: 'calibrationOffer',
+  /** Story 26: answered weeks and the last "Not now". Device-only, not in backups. */
+  calibrationState: 'calibrationState',
 } as const;
 
 /* ---------------- Training (Story 5, T-012) ---------------- */

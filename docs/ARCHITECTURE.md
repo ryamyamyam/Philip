@@ -333,3 +333,10 @@ These are the seams that keep parallel work safe. Changing any of them is an arc
 - **Logged RIR (PB-4.12):** `ActualSet.rir` (0–5); lazy `views/workout/RirAsk.tsx` on the last work set (`ExerciseCard` `rate`), CSS `.set-rir`. `sessionLog.ts#exerciseEfforts` (RIR + `logged`/`estimated`), `hardSets`; `playbook/effort.ts#setRir` (moved from `loadContext`, re-exported) and `actualRir`.
 - **Analytics:** `focus.ts` planner and `countWeek` count main-lift sets only at RIR ≤ 4; `hardWeek` uses `hardSets`. `e1rmPoints.ts#bestQualifyingSet` (logged RIR first; estimated non-+ sets only at ≤ 3 RIR effort), `E1rmPoint.measured`. `strength/e1rm.ts` and `loadContext.historyFor` use `actualRir`.
 - **Backups:** `trainingBackup.ts` accepts `actual.rir` (0–5), `prescribed.rated`, `cycle.effort`; `schemaVersion` 1.
+
+## Story 26 (D-049)
+- **Weight trend:** `lib/weightTrend.ts` (`weightTrend`, `trendKg`, `trendSlope`, `TREND_RULES`), eager (Home). `cycleGoal.ts#rollingWeight` and `weight.ts#weeklyTrend` delegate to it; `weightProgress`, `goalEta`, `todayLine#weightSeries`, `weighIn` (via `startingWeight`) and `coach/brief.ts` read it.
+- **Maintenance:** `goal/maintenance.ts#measuredMaintenance` (lazy); `goalWindow` uses it (`WindowInput.skip`); `coachBrief.ts` loads 28 days of food for the brief's maintenance line.
+- **Calibration:** `goal/calibrate.ts` (pure), `db/calibrateRepo.ts`, `components/calibrationHook.ts` (in `GoalWatcher`), `views/goal/CalibrateSheet.tsx` (sheet kind `calibrate` in `ui.tsx` / `SheetHost`), `i18n/calibrate.ts` (`tc`). Home: `useMeta(META.calibrationOffer)` → line `home.line.calib`, action `home.calibAction`.
+- **Data:** meta `calibrationOffer`, `calibrationState` (device-only). `TargetPlan.inputsSnapshot` may carry `source: 'calibrate'`, `calibrationKcal`, `calibration` (free-form, already accepted by backups; `schemaVersion` 1). `weighIn.TargetRefresh.calibrationKcal` carries the offset.
+- **Rules:** `PB_CALIBRATE` in `rules.ts` (PB-2.4).

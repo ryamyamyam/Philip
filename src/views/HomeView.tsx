@@ -9,6 +9,7 @@ import {
   useCycles,
   useEntriesForDate,
   useProfile,
+  useMeta,
   useTargetPlans,
   useGymContext,
   useTmHistory,
@@ -27,6 +28,7 @@ import { DAY_LIFT, DELOAD_WEEK, blockForCycle, effortOf, type EffortMode, type L
 import { tmsForCycle, workoutCardState, type WorkoutCardState } from '../lib/training/progress';
 import { buildSession } from '../lib/training/session';
 import { useUI } from '../ui';
+import { META } from '../db/repo';
 import { useGoalState, type GoalState } from '../hooks/useGoal';
 import { daysSinceWeighIn, goalEta } from '../lib/goal/goalCheck';
 
@@ -65,6 +67,8 @@ function fmtWeight(kg: number, unit: 'kg' | 'lb'): string {
 export function HomeView() {
   const { navigate, setDate, openSheet } = useUI();
   const goal = useGoalState();
+  // Story 26 (PB-2.4): this week's calorie check, stored by the watcher (the check itself is lazy).
+  const calib = useMeta<object>(META.calibrationOffer);
   const today = todayYmd();
   const profile = useProfile();
   const plans = useTargetPlans();
@@ -84,6 +88,7 @@ export function HomeView() {
 
   const cycle = cycles?.find((c) => c.index === program?.currentCycle) ?? null;
   const card: WorkoutCardState | null = program === undefined || !sessions ? null : workoutCardState(program, sessions, today, cycle?.breaks);
+  const calibAsk = !!calib && !goalAsk(goal) && card?.kind !== 'resume';
 
   const goToMeals = () => {
     setDate(today);
@@ -171,10 +176,12 @@ export function HomeView() {
           action={
             goalAsk(goal)
               ? { label: t(goal?.pending?.kind === 'offtrack' && goal.open?.status !== 'ready' ? 'home.goalActionOff' : 'home.goalAction'), onClick: () => openSheet({ kind: 'goal' }) }
-              : { label: t('home.ask'), onClick: () => navigate('ask') }
+              : calibAsk
+                ? { label: t('home.calibAction'), onClick: () => openSheet({ kind: 'calibrate' }) }
+                : { label: t('home.ask'), onClick: () => navigate('ask') }
           }
         >
-          {t(goalLineKey(goal) ?? weighInLine(weights ?? [], today, card) ?? homeLine(card, rem))}
+          {t(goalLineKey(goal) ?? (calibAsk ? 'home.line.calib' : null) ?? weighInLine(weights ?? [], today, card) ?? homeLine(card, rem))}
         </DialogBar>
       </div>
     </div>

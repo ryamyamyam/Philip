@@ -28,7 +28,7 @@ describe('goalEvent (§3)', () => {
     expect(goalEvent(cycle(), [w('2026-11-14', 74.0), w('2026-11-18', 75.0)], null, '2026-11-18')).toBeNull(); // average 74.5
     const e = goalEvent(cycle(), [w('2026-11-14', 74.8), w('2026-11-18', 75.4)], null, '2026-11-18');
     expect(e).toMatchObject({ kind: 'reached', reason: 'weight', cycle: 3, daysIn: 16 });
-    expect(e?.avgKg).toBeCloseTo(75.1);
+    expect(e?.avgKg).toBeCloseTo(75.16, 2); // Story 26: smoothed trend, the newer weigh-in counts more
   });
 
   it('bulk: crossing the BF ceiling is never "reached", it is off track', () => {
@@ -69,9 +69,11 @@ describe('goalEvent (§3)', () => {
   });
 
   it('ETA and days since the last weigh-in', () => {
-    // +1 kg in 14 days → 1 kg more in 14 days.
-    expect(goalEta(cycle(), [w('2026-11-15', 73.9), w('2026-11-16', 74.1)], '2026-11-16')).toBe('2026-11-30');
-    expect(goalEta(cycle(), [w('2026-11-15', 72.9), w('2026-11-16', 72.9)], '2026-11-16')).toBeNull(); // wrong way
+    // Story 26: the trend's own slope. +0.5 kg/week, 74 kg now → 1 kg to go in 14 days.
+    const up = [w('2026-11-02', 73), w('2026-11-09', 73.5), w('2026-11-13', 73.7857), w('2026-11-16', 74)];
+    expect(goalEta(cycle(), up, '2026-11-16')).toBe('2026-11-30');
+    expect(goalEta(cycle(), [w('2026-11-15', 73.9), w('2026-11-16', 74.1)], '2026-11-16')).toBeNull(); // 1 day apart: no slope yet
+    expect(goalEta(cycle(), [w('2026-11-02', 73.5), w('2026-11-15', 72.9), w('2026-11-16', 72.9)], '2026-11-16')).toBeNull(); // wrong way
     expect(daysSinceWeighIn([w('2026-11-01', 73)], '2026-11-09')).toBe(8);
     expect(daysSinceWeighIn([], '2026-11-09')).toBeNull();
   });
@@ -139,11 +141,14 @@ describe('goal window (§5.1)', () => {
     cycle: 3,
   };
 
-  it('measures maintenance from intake vs weight change when the log is trustworthy', () => {
-    const win = goalWindow({ ...base, food });
+  // Story 26: 4 weigh-ins over 13 days on a steady +0.5 kg/week trend.
+  const steady = [w('2026-11-02', 73), w('2026-11-06', 73.2857), w('2026-11-10', 73.5714), w('2026-11-15', 73.9286)];
+
+  it('measures maintenance from intake vs the weight trend when the log is trustworthy', () => {
+    const win = goalWindow({ ...base, weights: steady, food });
     expect(win.days).toBe(14);
     expect(win.reliable).toBe(true);
-    // 3000 − (1 kg × 7700 / 14 days) = 2450.
+    // Story 26: 3000 − (0.5 kg/week ÷ 7 × 7700) = 2450.
     expect(win.maintenanceKcal).toBe(2450);
     expect(win.sessionsDone).toBe(2);
     expect(win.lifts[0]).toMatchObject({ lift: 'squat' });
@@ -151,8 +156,21 @@ describe('goal window (§5.1)', () => {
     expect(windowText(win)).toContain('Measured maintenance');
   });
 
+  it('Story 26: an estimated start weight plus two weigh-ins at the end is not trusted (no trend to measure)', () => {
+    const win = goalWindow({ ...base, food });
+    expect(win.reliable).toBe(false);
+    expect(win.maintenanceKcal).toBeNull();
+  });
+
+  it('Story 26: days away are left out of the count', () => {
+    const win = goalWindow({ ...base, weights: steady, food: food.slice(0, 7), skip: (d) => d >= '2026-11-09' });
+    expect(win.reliable).toBe(false); // 7 logged days of 7 counted: coverage fine, but under 10 logged days
+    const win2 = goalWindow({ ...base, weights: steady, food: food.slice(0, 11), skip: (d) => d >= '2026-11-13' });
+    expect(win2.reliable).toBe(true);
+  });
+
   it('under half the days logged → not reliable, says so', () => {
-    const win = goalWindow({ ...base, food: food.slice(0, 5) });
+    const win = goalWindow({ ...base, weights: steady, food: food.slice(0, 5) });
     expect(win.reliable).toBe(false);
     expect(win.maintenanceKcal).toBeNull();
     expect(windowText(win)).toContain('not reliable');

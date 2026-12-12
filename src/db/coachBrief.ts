@@ -16,7 +16,8 @@ export async function loadBrief(today: string, opts: { excludeSessionId?: string
   return database.transaction('r', tables, async () => {
     const share = ((await database.meta.get(META.coachShareBody))?.value as boolean | undefined) !== false;
     const profile = await database.profile.get('me');
-    const from = addDays(today, -6);
+    // Story 26: 28 days of food, for measured maintenance (the food line still covers the last 7).
+    const from = addDays(today, -27);
     const [weights, foods, plans, program, cycles, tmHistory, sessions, notes, ask] = await Promise.all([
       share ? database.weightEntries.toArray() : Promise.resolve([]),
       share ? database.foodEntries.where('date').between(from, today, true, true).toArray() : Promise.resolve([]),

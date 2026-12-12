@@ -9,6 +9,7 @@ import { BODY_FAT_TARGET, type CalcInputs } from '../targets';
 import { bulkLine, cutLine, KCAL_PER_KG, PB_PHASE, ratePctFor, trainingAgeBand, type RateContext } from '../playbook/rules';
 import type { Phase } from './program';
 import { roundTo } from './program';
+import { trendKg } from '../weightTrend';
 
 export interface RateRange {
   /** % of body weight per week (signed). */
@@ -49,12 +50,12 @@ export interface WeighIn {
   weightKg: number;
 }
 
-/** Average of the weigh-ins in the 7 days up to `today` (inclusive), or null with fewer than MIN_WEIGH_INS. */
+/**
+ * His weight now: Story 26 (D-049) makes this the one smoothed trend (`lib/weightTrend.ts`), no longer
+ * a plain 7-day average. Null when the latest weigh-in is over 7 days old or there are under 2 in 28 days.
+ */
 export function rollingWeight(entries: readonly WeighIn[], today: string): number | null {
-  const start = addDays(today, -6);
-  const recent = entries.filter((e) => e.date >= start && e.date <= today);
-  if (recent.length < MIN_WEIGH_INS) return null;
-  return recent.reduce((s, e) => s + e.weightKg, 0) / recent.length;
+  return trendKg(entries, today);
 }
 
 function addDays(ymd: string, days: number): string {

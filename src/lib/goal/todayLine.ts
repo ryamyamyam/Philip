@@ -5,7 +5,7 @@
  * status, plus the series the two Home charts draw. Numbers only from real entries; nothing is guessed.
  *
  * - Weight: straight line from the goal's start weight on its start date to the target on the goal date
- *   (clamped to the window). Actual = the 7-day average (PB-6.1), never one weigh-in.
+ *   (clamped to the window). Actual = the smoothed trend (PB-6.1, Story 26), never one weigh-in.
  * - Body fat: the same straight line from the start BF to the goal's BF line (owner's choice), shown in
  *   whole points because home readings carry a few points of error; the status band absorbs that.
  * - Big 4: the Story 16 planned e1RM line (PB-8.2) as WEEKLY steps (the %TM wave moves the plan per
@@ -19,6 +19,7 @@ import { PB_LOADS, PB_TODAY_LINE } from '../playbook/rules';
 import { combinedStrengthDate, linesFor, planSeries, type PlannedLine } from '../strength/e1rm';
 import { startingWeight } from '../training/cycleGoal';
 import { LIFTS, type LiftId, type Phase } from '../training/program';
+import { trendKg } from '../weightTrend';
 
 export type LineStatus = 'onTrack' | 'ahead' | 'aheadFast' | 'behind' | 'above' | 'holding' | 'dropping' | 'weighBf' | 'noData';
 
@@ -159,17 +160,17 @@ export function liftRows(cycle: CycleLike, cycles: readonly CycleLike[], session
 
 export interface WeightSeries {
   dots: [YMD, number][];
-  /** 7-day average on each weigh-in day (needs 2+ weigh-ins in the 7 days). */
+  /** Story 26: the smoothed trend (`lib/weightTrend.ts`) on each weigh-in day, when it has a value. */
   avg: [YMD, number][];
 }
 
 export function weightSeries(weights: readonly WeightEntry[], from: YMD, to: YMD): WeightSeries {
-  const inWin = [...weights].filter((w) => w.date >= addDays(from, -6) && w.date <= to).sort((a, b) => a.date.localeCompare(b.date));
+  const inWin = [...weights].filter((w) => w.date >= addDays(from, -27) && w.date <= to).sort((a, b) => a.date.localeCompare(b.date));
   const dots = inWin.filter((w) => w.date >= from).map((w) => [w.date, w.weightKg] as [YMD, number]);
   const avg: [YMD, number][] = [];
-  for (const [d] of dots) {
-    const wk = inWin.filter((w) => w.date > addDays(d, -7) && w.date <= d);
-    if (wk.length >= 2) avg.push([d, r1(wk.reduce((s, w) => s + w.weightKg, 0) / wk.length)]);
+  for (const d of new Set(dots.map(([d]) => d))) {
+    const kg = trendKg(inWin, d);
+    if (kg !== null) avg.push([d, r1(kg)]);
   }
   return { dots, avg };
 }

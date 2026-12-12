@@ -1,7 +1,7 @@
 /**
  * Story 11 §3: has the owner reached this cycle's goal, or drifted off it? Pure, tested.
  *
- * - Weight uses the 7-day average (2+ weigh-ins, `rollingWeight`), never one weigh-in: water and
+ * - Weight uses the smoothed trend (Story 26, `rollingWeight` → `lib/weightTrend.ts`), never one weigh-in: water and
  *   food swing a day's scale reading by 1–2 kg.
  * - Body fat counts only when entered since the cycle started and in the last 14 days (BF readings
  *   from home devices carry a few points of error, so an old one says little).
@@ -15,6 +15,7 @@
 import type { CycleRecord, WeightEntry, YMD } from '../../db/types';
 import { addDays, daysBetween, toYmd } from '../date';
 import { rollingWeight } from '../training/cycleGoal';
+import { weightTrend } from '../weightTrend';
 
 export const GOAL_RULES = {
   /** Days a BF reading stays usable. */
@@ -36,7 +37,7 @@ export interface GoalEvent {
   kind: 'reached' | 'offtrack';
   reason: GoalReason;
   cycle: number;
-  /** 7-day average weight (kg), when there is one. */
+  /** Smoothed trend weight (kg, Story 26), when there is one. */
   avgKg: number | null;
   /** Usable BF reading, when there is one. */
   bfPct: number | null;
@@ -104,13 +105,13 @@ export function isNewEvent(e: GoalEvent, fired: readonly FiredPrompt[]): boolean
  */
 export function goalEta(cycle: CycleLike, weights: readonly WeightEntry[], today: YMD): YMD | null {
   if (cycle.phase === 'maintain') return null;
-  const now = rollingWeight(weights, today);
-  if (now === null) return null;
+  // Story 26: the smoothed trend's own slope, not the change since the cycle's (possibly estimated) start.
+  const tr = weightTrend(weights, today);
+  if (!tr || tr.kgPerWeek === null) return null;
   const start = toYmd(new Date(cycle.startedAt));
-  const days = daysBetween(start, today);
-  if (days < 7) return null;
-  const perDay = (now - cycle.goal.startWeightKg) / days;
-  const left = cycle.goal.endWeightKg - now;
+  if (daysBetween(start, today) < 7) return null;
+  const perDay = tr.kgPerWeek / 7;
+  const left = cycle.goal.endWeightKg - tr.kg;
   if (Math.abs(left) < 1e-9) return today;
   if (perDay === 0 || Math.sign(perDay) !== Math.sign(left)) return null;
   const n = Math.ceil(left / perDay);

@@ -65,6 +65,36 @@ export const KCAL_PER_KG = 7700;
 /** PB-2.3: daily kcal change for a weekly rate (% of body weight, signed). */
 export const kcalForRatePct = (ratePct: number, weightKg: number): number => ((ratePct / 100) * weightKg * KCAL_PER_KG) / 7;
 
+/**
+ * PB-2.4 (Story 26, D-049): calibration. Method research (energy balance from intake and the weight
+ * trend); every threshold below is practice, owner-approved 2026-12-10.
+ * - Measured maintenance: last `windowDays`, ≥ `minLoggedDays` logged and ≥ `minCoverage` of the days,
+ *   ≥ `minWeighIns` weigh-ins over ≥ `minWeighSpanDays` days. Under `forgottenDayKcal` = not logged.
+ * - Weekly check (Monday, on the last two finished Mon–Sun weeks): a week counts when it has
+ *   ≥ `weekLoggedDays` logged days, ≥ `weekWeighIns` weigh-ins, no time away, and one plan in force all
+ *   week (in force since ≥ 2 weeks before the check). Its rate is the trend slope (last
+ *   `rateWindowDays` up to its Sunday). Off target = more than `tolerancePct` (% body weight/week) from
+ *   the planned rate. Two weeks off on the same side → offer ± `stepKcal` (`bigStepKcal` when the gap
+ *   is worth ≥ `bigGapKcal` a day), protein unchanged, carbs and fat in their current ratio.
+ * - "Not now" waits `snoozeDays` before asking again.
+ */
+export const PB_CALIBRATE = {
+  windowDays: 28,
+  minLoggedDays: 10,
+  minCoverage: 0.5,
+  minWeighIns: 4,
+  minWeighSpanDays: 10,
+  forgottenDayKcal: 300,
+  weekLoggedDays: 5,
+  weekWeighIns: 2,
+  rateWindowDays: 21,
+  tolerancePct: 0.15,
+  stepKcal: 150,
+  bigStepKcal: 200,
+  bigGapKcal: 200,
+  snoozeDays: 14,
+} as const;
+
 export interface PbRateRange {
   /** % of body weight per week (signed). */
   min: number;

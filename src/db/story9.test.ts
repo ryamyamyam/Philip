@@ -79,7 +79,7 @@ describe('Philip’s brief (pure)', () => {
     const b = buildBrief(input());
     expect(b).toContain('Left knee complains on walking lunges');
     expect(b).toContain('Lifter: male, 30 y, 178 cm.');
-    expect(b).toContain('7-day average 73.3 kg');
+    expect(b).toContain('smoothed trend weight 73.3 kg');
     expect(b).toContain('Food, last 7 days: logged 1 of 7 days; average on logged days 2500 kcal, 150 g protein; target 2600 kcal, 150 g protein.');
     expect(b).toContain('Program: cycle 1 (block A), phase gain, started 2026-11-02.');
     expect(b).toMatch(/- squat: 11-09 [\d.]+x10 \(e1RM [\d.]+\), 11-02 [\d.]+x9/);
@@ -197,7 +197,7 @@ describe('memory in the database', () => {
     expect(b).toContain('Left knee complains on lunges');
     expect(b).toContain('[workout 2026-11-02] Lifter: Knee felt odd on lunges');
     expect(b).toContain('[Ask] Lifter: What should I eat before squats?');
-    expect(b).toContain('7-day average 73.3 kg');
+    expect(b).toContain('smoothed trend weight 73.3 kg');
     expect(b).toMatch(/- bench: 11-09/);
     expect(b).not.toContain('2026-11-09 W1 D2');
 

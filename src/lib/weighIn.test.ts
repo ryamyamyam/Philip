@@ -78,6 +78,16 @@ describe('OBS-3037F2: Philip reacts to a weigh-in', () => {
     expect(reviewWeighIn([plan, next], profile, entries, TODAY).refresh).toBeNull();
   });
 
+  it('Story 26: a calibrated plan keeps its learned offset through a weigh-in refresh', () => {
+    const entries = [w('2026-11-08', 84.4), w('2026-11-10', 84), w('2026-11-12', 83.6)];
+    const plain = reviewWeighIn([plan], profile, entries, TODAY).refresh!;
+    const calibrated: TargetPlan = { ...plan, inputsSnapshot: { ...plan.inputsSnapshot, calibrationKcal: -150 } };
+    const r = reviewWeighIn([calibrated], profile, entries, TODAY).refresh!;
+    expect(Math.abs(r.to.calories - (plain.to.calories - 150))).toBeLessThanOrEqual(3);
+    expect(r.to.proteinG).toBe(plain.to.proteinG);
+    expect(refreshPlan(r, TODAY).inputsSnapshot).toMatchObject({ calibrationKcal: -150 });
+  });
+
   it('malformed snapshots are ignored instead of producing NaN targets', () => {
     const bad: TargetPlan = { ...plan, inputsSnapshot: { weightKg: 90 } };
     const r = reviewWeighIn([bad], profile, [w('2026-11-12', 84)], TODAY);

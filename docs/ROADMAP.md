@@ -67,6 +67,10 @@ V-taper training quality: rest by exercise type (PB-5.6), supersets (PB-5.7), ha
 
 Training engine correction from the 2026-12-10 scientific audit: main-lift loads and RIR made consistent (PB-4.11, phased in per block), logged reps in reserve on the last set of each exercise (PB-4.12), training-max progression in all four blocks via rated sets (PB-4.13); Focus, e1RM and hard sets read actual effort. See DECISIONS.md D-048 and ARCHITECTURE.md "Story 25". Precache 1364.4/1435 KB with the push settings after lossless PNG recompression (no limit raise): 1364.4 is the verified baseline, 1400 an attention threshold, 1435 the hard limit; JS, CSS and lazy-chunk budgets are the tight ones. WebKit and a real-iPhone pass still to run.
 
+## Story 26 (D-049, 0.26.1)
+
+Calorie learning loop from the 2026-12-10 audit (G2): one smoothed weight trend used everywhere (PB-6.1 update), measured maintenance from intake and the trend's slope (PB-2.4), and the automated weekly PB-2.4 check that offers ±150–200 kcal (protein unchanged, carbs:fat ratio kept) on Home, applied only on Yes. See DECISIONS.md D-049 and ARCHITECTURE.md "Story 26". Precache 1375.7/1435 KB with the push settings. WebKit and a real-iPhone pass still to run.
+
 ## Dependencies and technical prerequisites
 
 - Anything that changes persisted data needs: a new Dexie version + upgrade + migration test, and optional backup fields (schemaVersion stays 1 unless approved).

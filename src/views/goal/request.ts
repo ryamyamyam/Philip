@@ -70,6 +70,8 @@ export async function prepareRequest(
     targetOn: (d) => planForDate(plans, d),
     sessions,
     cycle: cycle.index,
+    // Story 26: time away doesn't count toward measured maintenance.
+    skip: (d) => !!cycle.breaks?.some((b) => d >= b.start && d <= b.end),
   });
   let calc = null;
   if (profile) {

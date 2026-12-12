@@ -13,6 +13,7 @@ const UpdateGoalsSheet = lazy(() => import('./goal/UpdateGoalsSheet'));
 const WhyPlanSheet = lazy(() => import('./learn/WhyPlanSheet'));
 const PlaybookSheet = lazy(() => import('./playbook/PlaybookSheet'));
 const ExportSheet = lazy(() => import('./workout/ExportSheet'));
+const CalibrateSheet = lazy(() => import('./goal/CalibrateSheet'));
 
 export function SheetHost({ sheet }: { sheet: SheetState }) {
   switch (sheet.kind) {
@@ -63,6 +64,12 @@ export function SheetHost({ sheet }: { sheet: SheetState }) {
       return (
         <Suspense fallback={null}>
           <ExportSheet {...(sheet.range ? { range: sheet.range } : {})} />
+        </Suspense>
+      );
+    case 'calibrate':
+      return (
+        <Suspense fallback={null}>
+          <CalibrateSheet />
         </Suspense>
       );
   }

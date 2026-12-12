@@ -16,6 +16,7 @@ import { tmsForCycle } from '../training/progress';
 import { loadKind } from '../training/exercises';
 import { infoFor, liftOf } from '../training/sessionLog';
 import { weeklyTrend } from '../weight';
+import { measuredMaintenance } from '../goal/maintenance';
 
 export const BRIEF_BUDGET = {
   /** Hard cap on the brief (≈1,500 tokens). D-031. */
@@ -113,9 +114,9 @@ function lifterSection(i: BriefInput): string[] {
   const latest = [...i.weights].sort((a, b) => b.date.localeCompare(a.date))[0];
   const trend = weeklyTrend(i.weights, i.today);
   const w: string[] = [];
-  if (avg !== null) w.push(`7-day average ${r1(avg)} kg`);
+  if (avg !== null) w.push(`smoothed trend weight ${r1(avg)} kg`);
   else if (latest) w.push(`last weigh-in ${r1(latest.weightKg)} kg on ${latest.date}`);
-  if (trend !== null) w.push(`trend ${trend > 0 ? '+' : ''}${trend} kg/week over 4 weeks`);
+  if (trend !== null) w.push(`trend ${trend > 0 ? '+' : ''}${trend} kg/week (smoothed, 4 weeks)`);
   if (p.bodyFatPct !== null) w.push(`body fat ${p.bodyFatPct}% (estimate)`);
   if (w.length) lines.push(`Body: ${w.join('; ')}.`);
   if (i.food) {
@@ -127,6 +128,10 @@ function lifterSection(i: BriefInput): string[] {
       const tgt = i.food.target ? `; target ${Math.round(i.food.target.calories)} kcal, ${Math.round(i.food.target.proteinG)} g protein` : '';
       lines.push(`Food, last 7 days: logged ${days.length} of 7 days; average on logged days ${avgK} kcal, ${avgP} g protein${tgt}.`);
     } else lines.push('Food, last 7 days: nothing logged.');
+    // Story 26 (PB-2.4): maintenance measured from intake and the weight trend, when the logs allow.
+    const away = (d: string) => i.cycles.some((c) => c.breaks?.some((b) => d >= b.start && d <= b.end));
+    const m = measuredMaintenance({ today: i.today, food: i.food.days, weights: i.weights, skip: away });
+    lines.push(m.kcal !== null ? `Measured maintenance (last 28 days, intake vs weight trend): about ${m.kcal} kcal a day.` : 'Measured maintenance: not reliable yet (needs 10+ logged days and 4+ weigh-ins over 10+ days in 28 days).');
   }
   return lines;
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { markPromptFired } from '../db/goalPrompts';
 import { useGoalState } from '../hooks/useGoal';
 import { useUI } from '../ui';
+import { useCalibrationRefresh } from './calibrationHook';
 
 /**
  * Story 11: pops the goal sheet up the moment a goal is reached or the plan drifts (after a weigh-in,
@@ -18,6 +19,8 @@ export default function GoalWatcher({ busy }: { busy: boolean }) {
   const manual = state?.openManual ?? null;
   const live = open ?? manual;
   const blocked = busy || !!state?.workoutOpen;
+  // Story 26: the weekly PB-2.4 calorie check (Home shows the offer; nothing pops up).
+  useCalibrationRefresh();
 
   useEffect(() => {
     if (!fresh || blocked) return;

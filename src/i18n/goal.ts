@@ -144,7 +144,7 @@ export const goalStrings = {
   'upd.newNumber': 'New number',
   'upd.weightNowKg': 'Weight today (kg)',
   'upd.weightNowLb': 'Weight today (lb)',
-  'upd.avgNote': 'That’s your 7-day average. A new number is saved as today’s weigh-in.',
+  'upd.avgNote': 'That’s your weight trend. A new number is saved as today’s weigh-in.',
   'upd.bfNow': 'Body fat today (%)',
   'upd.bfDate': 'Measured {date}.',
   'upd.bfRange': 'Body fat should be between 3 and 60%.',

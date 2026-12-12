@@ -8,6 +8,7 @@ import { t } from '../../i18n';
 import { AnalysisError, analyzeFoodPhoto, PHOTO_DETAILS_MAX, type AnalysisErrorCode } from '../../services/foodAnalysis';
 import { useUI } from '../../ui';
 import { fromAnalysis, manualItem } from './reviewModel';
+import '../../i18n/lazyEn';
 
 type State = { status: 'details' } | { status: 'analyzing' } | { status: 'error'; code: AnalysisErrorCode; retryAfter: number | null; model: string };
 

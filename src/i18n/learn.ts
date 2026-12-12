@@ -86,7 +86,7 @@ export const learnStrings = {
   'learn.week.cardioAfter.text': 'Cardio slows muscle gain only a little, and mostly with lots of running. An incline walk after lifting is about as gentle as cardio gets.',
 
   'learn.adjust.avg.title': 'I read averages, not single weigh-ins',
-  'learn.adjust.avg.text': 'I use the 7-day average of your weigh-ins. Day-to-day swings are mostly water and food in transit.',
+  'learn.adjust.avg.text': 'I use your weight trend: a smoothed line through your weigh-ins, newer ones counting more. Day-to-day swings are mostly water and food in transit.',
   'learn.adjust.maint.title': 'Your real maintenance',
   'learn.adjust.maint.text': 'With enough food logged, I compare what you ate with how your weight moved, and trust that over the formula.',
   'learn.adjust.safety.title': 'Safety limits I can’t cross',

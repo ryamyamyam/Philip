@@ -2,18 +2,18 @@
  * Story 11 §5.1: what happened over a goal's window, from the owner's own logs. Pure, tested.
  * Philip (Gemini) reads this; the engine uses it for the calorie range.
  *
- * Measured maintenance = average intake on logged days − the energy in the weight change
- * (7,700 kcal per kg, the same constant as lib/targets.ts). It is only trusted with at least half the
- * days logged and 10+ days in the window; it assumes logged days are typical, which is why the
- * calorie range still keeps the formula in it.
+ * Measured maintenance (Story 26): `measuredMaintenance` (`goal/maintenance.ts`, PB-2.4) over the last
+ * 28 days of the window, from intake and the smoothed weight trend's slope, not the start-to-now
+ * difference. It assumes logged days are typical, which is why the calorie range keeps the formula in it.
  */
 import type { WorkoutSession, YMD } from '../../db/types';
 import { addDays, daysBetween } from '../date';
-import { KCAL_PER_KG } from '../targets';
 import { DAY_LIFT, epley, EPLEY_MAX_REPS, isKeySet, LIFTS, type LiftId } from '../training/program';
 import { rollingWeight, type WeighIn } from '../training/cycleGoal';
+import { measuredMaintenance } from './maintenance';
 
 export const WINDOW_RULES = { minCoverage: 0.5, minDays: 10 } as const;
+// (Story 26: maintenance trust rules moved to PB_CALIBRATE; WINDOW_RULES stays for older callers.)
 
 export interface FoodDay {
   date: YMD;
@@ -31,6 +31,8 @@ export interface WindowInput {
   targetOn: (date: YMD) => { calories: number; proteinG: number } | null;
   sessions: readonly WorkoutSession[];
   cycle: number;
+  /** Story 26: days away (left out of measured maintenance). */
+  skip?: (date: YMD) => boolean;
 }
 
 export interface LiftTrend {
@@ -80,8 +82,9 @@ export function goalWindow(i: WindowInput): GoalWindow {
   const kgPerWeek = nowKg !== null && days >= 7 ? ((nowKg - i.startKg) / days) * 7 : null;
   const avgKcal = avg(logged.map((d) => d.calories));
   const coverage = logged.length / days;
-  const reliable = coverage >= WINDOW_RULES.minCoverage && days >= WINDOW_RULES.minDays && avgKcal !== null && nowKg !== null;
-  const maintenanceKcal = reliable && avgKcal !== null && nowKg !== null ? Math.round((avgKcal - ((nowKg - i.startKg) * KCAL_PER_KG) / days) / 10) * 10 : null;
+  const m = measuredMaintenance({ today: i.today, from: i.start, food: i.food, weights: i.weights, skip: i.skip });
+  const reliable = m.reliable;
+  const maintenanceKcal = m.kcal;
   const mine = i.sessions.filter((s) => s.cycle === i.cycle);
   return {
     days,
@@ -134,7 +137,7 @@ export function windowText(w: GoalWindow): string {
     `Food: ${w.foodDays}/${w.days} days logged (${Math.round(w.coverage * 100)}%). Average ${w.avgKcal ?? '-'} kcal and ${w.avgProteinG ?? '-'} g protein a logged day vs target ${w.avgTargetKcal ?? '-'} kcal and ${w.avgTargetProteinG ?? '-'} g.`,
     w.maintenanceKcal !== null
       ? `Measured maintenance from intake vs weight change: about ${w.maintenanceKcal} kcal/day.`
-      : 'Measured maintenance: not reliable (too few days logged); say so and lean on the formula.',
+      : 'Measured maintenance: not reliable (too few days logged or weigh-ins); say so and lean on the formula.',
     `Workouts: ${w.sessionsDone} done, ${w.sessionsSkipped} skipped, about ${w.sessionsPlanned} planned in the window.`,
     ...w.lifts.map((l) => `${l.lift}: e1RM ${l.first} -> ${l.last} kg.`),
   ];

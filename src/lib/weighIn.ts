@@ -14,7 +14,8 @@
 import type { Goal, Profile, TargetPlan, WeightEntry, YMD } from '../db/types';
 import { ageOn } from './date';
 import { planForDate } from './nutrition';
-import { calculateTargets, validateInputs, type CalcInputs, type CalcResult } from './targets';
+import { calculateTargets, referenceWeightKg, validateInputs, type CalcInputs, type CalcResult } from './targets';
+import { shiftKcal } from './goal/calibrate';
 import { startingWeight } from './training/cycleGoal';
 import { weightPlanLine, weightProgress, type WeightProgress } from './weight';
 
@@ -30,6 +31,8 @@ export interface TargetRefresh {
   weightSource: 'average' | 'latest' | 'profile';
   /** Plan line kept from the previous plan (see file comment). */
   line: { lineStartKg: number; lineStartDate: YMD } | null;
+  /** Story 26: running PB-2.4 calibration (kcal a day) carried from the plan it replaces. */
+  calibrationKcal?: number;
 }
 
 export interface WeighInReview {
@@ -85,6 +88,12 @@ export function reviewWeighIn(
   } catch {
     return { ...base, noPlan: false };
   }
+  // Story 26 (PB-2.4): a calibrated plan keeps what the weekly check learned on top of the formula.
+  const offset = typeof snap.calibrationKcal === 'number' ? snap.calibrationKcal : 0;
+  if (offset !== 0) {
+    const shifted = shiftKcal(res, offset, inputs.sex, referenceWeightKg(inputs.weightKg, inputs.heightCm));
+    if (shifted) res = { ...res, ...shifted };
+  }
   const from = { calories: active.calories, proteinG: active.proteinG, fatG: active.fatG, carbsG: active.carbsG };
   const moved = Math.abs(res.calories - from.calories) >= MIN_KCAL_CHANGE || Math.abs(res.proteinG - from.proteinG) >= MIN_PROTEIN_CHANGE;
   if (!moved) return { ...base, noPlan: false };
@@ -99,6 +108,7 @@ export function reviewWeighIn(
       weightKg: inputs.weightKg,
       weightSource: w.source,
       line: line ? { lineStartKg: line.startKg, lineStartDate: line.startDate } : null,
+      calibrationKcal: offset,
     },
   };
 }
@@ -123,6 +133,7 @@ export function refreshPlan(r: TargetRefresh, today: YMD, weekdayOverrides: Targ
       source: 'weighIn',
       ...(weekdayOverrides ? { carbDays: true } : {}),
       ...(r.line ?? {}),
+      ...(r.calibrationKcal ? { calibrationKcal: r.calibrationKcal } : {}),
     },
     weekdayOverrides,
   };

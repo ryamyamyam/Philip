@@ -72,7 +72,7 @@ test('the report reads the history and keeps a note; Ask Philip answers from it;
   // The report prompt starts with Philip's brief, then today's workout.
   expect(prompts[0]).toContain("--- Philip's brief");
   expect(prompts[0]).toContain('Training maxes now (kg): squat 135');
-  expect(prompts[0]).toContain('7-day average');
+  expect(prompts[0]).toContain('smoothed trend weight');
   expect(prompts[0].indexOf("--- Philip's brief")).toBeLessThan(prompts[0].indexOf("Today's workout:"));
 
   // Ask Philip: the brief now has the workout and the note.
@@ -117,7 +117,7 @@ test('the report reads the history and keeps a note; Ask Philip answers from it;
   await main(page).getByRole('button', { name: 'Send' }).click();
   await expect(thread.getByRole('listitem')).toHaveCount(6);
   expect(prompts[3]).toContain('body and food data not shared');
-  expect(prompts[3]).not.toContain('7-day average');
+  expect(prompts[3]).not.toContain('smoothed trend weight');
   expect(prompts[3]).not.toContain('Wants a 150 kg squat');
 
   // Clear the chat: notes stay.

@@ -36,16 +36,14 @@ test('OBS-3037F2: after a weigh-in Philip checks the targets and offers new ones
   await expect(take).toContainText('Your targets still fit this weight.');
   await expect(take).toContainText('Training stays on plan');
 
-  // A bigger change: new numbers, one tap to use them.
-  await form.getByLabel('Weight (kg)').fill('86');
-  await form.getByRole('button', { name: 'Log weight' }).click();
-  await expect(take).toContainText('New weight, new numbers. Using 86 kg (your latest weigh-in)');
-  await page.screenshot({ path: 'e2e/screenshots/393-weigh-in-take.png', fullPage: true });
+  // A bigger change: Story 27: the targets renew by themselves, from today, with Undo.
   const status = page.getByRole('region', { name: 'Weight log' }).getByRole('status');
   const before = await status.textContent();
-  await take.getByRole('button', { name: 'Update my targets' }).click();
-  await expect(page.getByText('Targets updated from today.')).toBeVisible();
-  await expect(take).toHaveCount(0);
+  await form.getByLabel('Weight (kg)').fill('86');
+  await form.getByRole('button', { name: 'Log weight' }).click();
+  await expect(take).toContainText('New weight, new numbers. Updated from today:');
+  await expect(take.getByTestId('weighin-auto')).toBeVisible();
+  await page.screenshot({ path: 'e2e/screenshots/393-weigh-in-take.png', fullPage: true });
   // The plan line did not restart from 86 kg.
   await expect(status).toHaveText(before ?? '');
   await expect(page.getByRole('region', { name: 'Weight log' }).locator('.pm-row', { hasText: 'Plan today' })).toContainText('90 kg');
@@ -53,6 +51,21 @@ test('OBS-3037F2: after a weigh-in Philip checks the targets and offers new ones
   await form.getByLabel('Weight (kg)').fill('86');
   await form.getByRole('button', { name: 'Log weight' }).click();
   await expect(take).toContainText('Your targets still fit this weight.');
+});
+
+test('Story 27: Undo after a weigh-in renewed the targets puts the old ones back', async ({ page }) => {
+  await fresh(page);
+  await markBackedUp(page);
+  await calculatedTargets(page);
+  await tab(page, 'Progress').click();
+  const form = page.getByRole('region', { name: 'Log weight' });
+  const take = page.getByRole('region', { name: 'Philip’s take' });
+  await form.getByLabel('Weight (kg)').fill('86');
+  await form.getByRole('button', { name: 'Log weight' }).click();
+  await expect(take).toContainText('Updated from today:');
+  await take.getByRole('button', { name: 'Undo, keep my old targets' }).click();
+  await expect(page.getByText('Old targets are back from today.')).toBeVisible();
+  await expect(take).toContainText('Targets kept.');
 });
 
 test('OBS-3037F2: no calculated targets → Philip points to Targets', async ({ page }) => {

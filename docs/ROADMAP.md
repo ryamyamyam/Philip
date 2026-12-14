@@ -71,6 +71,10 @@ Training engine correction from the 2026-12-10 scientific audit: main-lift loads
 
 Calorie learning loop from the 2026-12-10 audit (G2): one smoothed weight trend used everywhere (PB-6.1 update), measured maintenance from intake and the trend's slope (PB-2.4), and the automated weekly PB-2.4 check that offers ±150–200 kcal (protein unchanged, carbs:fat ratio kept) on Home, applied only on Yes. See DECISIONS.md D-049 and ARCHITECTURE.md "Story 26". Precache 1375.7/1435 KB with the push settings. WebKit and a real-iPhone pass still to run.
 
+## Story 27 (D-050, 0.27.1)
+
+QA batch on 0.26.1: the QA tool shares the screenshots again (read from the prompt, not the selection), real load choices only and the lightest-weight case, "Too heavy" asks the reps, a first-time estimate is re-set from the first set, notes answered at once (a weight in a note is applied), the why line follows the exercise, "I need more time" when rest runs out, the push subscription is checked and renewed on every open (test says if it arrived), "Were you away?" after 2 days with a missed training day (PB-9.1, owner approved), a weigh-in renews the targets with Undo, an "Enter yourself" page with suggestions from past foods, and readable Big 4 charts on Home. See DECISIONS.md D-050 and ARCHITECTURE.md "Story 27". WebKit and a real-iPhone pass still to run.
+
 ## Dependencies and technical prerequisites
 
 - Anything that changes persisted data needs: a new Dexie version + upgrade + migration test, and optional backup fields (schemaVersion stays 1 unless approved).

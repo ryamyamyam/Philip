@@ -93,7 +93,10 @@ export default function ProgressView() {
   const entries = useWeightEntries();
   const { navigate } = useUI();
   // OBS-3037F2: after a weigh-in, Philip reacts (targets check + training note + Ask Philip).
-  const [justLogged, setJustLogged] = useState(false);
+  // Story 27: each weigh-in gets its own take (the targets renew once per weigh-in), shown once the
+  // live weight list has the new entry, so the take never reads the list from before it.
+  const [logged, setLogged] = useState<{ n: number; date: string; kg: number } | null>(null);
+  const loggedIn = !!logged && !!entries?.some((e) => e.date === logged.date && Math.abs(e.weightKg - logged.kg) < 1e-6);
   const today = todayYmd();
   const lb = profile?.unitPrefs.weight === 'lb';
   const unit = lb ? 'lb' : 'kg';
@@ -156,9 +159,9 @@ export default function ProgressView() {
               </>
             )}
           </StatPanel>
-          <WeighIn lb={lb} unit={unit} onLogged={() => setJustLogged(true)} />
-          {justLogged && latest && (
-            <WeighInTake key={`${latest.date}-${latest.weightKg}-${entries.length}`} plans={plans} profile={profile} entries={entries} today={today} unit={unit} toUnit={toUnit} latestKg={latest.weightKg} onDone={() => setJustLogged(false)} />
+          <WeighIn lb={lb} unit={unit} onLogged={(date, kg) => setLogged((cur) => ({ n: (cur?.n ?? 0) + 1, date, kg }))} />
+          {logged && loggedIn && latest && (
+            <WeighInTake key={logged.n} plans={plans} profile={profile} entries={entries} today={today} unit={unit} toUnit={toUnit} latestKg={latest.weightKg} onDone={() => setLogged(null)} />
           )}
           <Measurements entries={entries} />
           {entries.length > 0 && <WeightHistory entries={entries} fmtW={fmtW} unit={unit} />}
@@ -188,7 +191,7 @@ function signed(n: number): string {
   return n > 0 ? `+${v}` : n < 0 ? `−${v}` : v;
 }
 
-function WeighIn({ lb, unit, onLogged }: { lb: boolean; unit: string; onLogged: () => void }) {
+function WeighIn({ lb, unit, onLogged }: { lb: boolean; unit: string; onLogged: (date: string, kg: number) => void }) {
   const toast = useToast();
   const today = todayYmd();
   const [value, setValue] = useState('');
@@ -215,12 +218,12 @@ function WeighIn({ lb, unit, onLogged }: { lb: boolean; unit: string; onLogged: 
       setTapeError(w.error ?? sh.error ?? 'invalid');
       return;
     }
-    await logWeight(date, lb ? v.value * KG_PER_LB : v.value, undefined, { waistCm: w.value ?? null, shoulderCm: sh.value ?? null });
+    const saved = await logWeight(date, lb ? v.value * KG_PER_LB : v.value, undefined, { waistCm: w.value ?? null, shoulderCm: sh.value ?? null });
     setValue('');
     setWaist('');
     setShoulders('');
     toast(t('progress.logged', { value: fmtNum(v.value, 1), unit }));
-    onLogged();
+    onLogged(saved.date, saved.weightKg);
   };
 
   return (

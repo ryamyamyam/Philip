@@ -144,11 +144,12 @@ test('saved meals: save from review, reuse with adjusted quantities, delete with
 
 test('no My Foods, recents or favorites in the log sheet', async ({ page }) => {
   await addManualFood(page, { name: 'Protein shake', calories: '160', protein: '30', fat: '2', carbs: '6' });
-  await openAdd(page);
-  const dlg = addPanel(page);
-  // T-009: one photo button (iOS offers camera or library from it).
+  // T-009: one photo button on the Meal log (iOS offers camera or library from it).
   await expect(page.getByRole('main').getByText('Take photo')).toHaveCount(0);
   await expect(page.getByRole('main').getByText('Choose photo')).toBeVisible();
+  // Story 27: Enter yourself is its own page; still no My Foods, recents or favorites there.
+  await openAdd(page);
+  const dlg = addPanel(page);
   for (const gone of ['More options', 'My Foods', 'Recent', 'Frequent', 'Favorites', 'Log Protein shake']) {
     await expect(dlg.getByRole('button', { name: gone, exact: true })).toHaveCount(0);
   }

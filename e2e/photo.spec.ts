@@ -250,10 +250,12 @@ const textReply = (items: { name: string; grams: number; calories: number; p: nu
 });
 
 test('log sheet: photo buttons, text box, saved meals, manual — no Claude handoff button', async ({ page }) => {
-  await openAdd(page);
-  const dlg = addPanel(page);
+  // The photo button lives on the Meal log; Story 27: Enter yourself is its own page.
+  await openMealLog(page);
   await expect(page.getByRole('main').getByText('Take photo')).toHaveCount(0);
   await expect(page.getByRole('main').getByText('Choose photo')).toBeVisible();
+  await openAdd(page);
+  const dlg = addPanel(page);
   await expect(dlg.getByRole('textbox', { name: 'Describe what you ate' })).toBeVisible();
   await expect(dlg.getByRole('button', { name: 'Type the numbers' })).toBeVisible();
   // The Claude handoff stays as a fallback only when photo analysis fails.

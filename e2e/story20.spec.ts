@@ -57,7 +57,8 @@ async function setUp(page: Page) {
   await fresh(page, { at: 'home' });
   await seed(page, {
     trainingProgram: [{ id: 'me', startedAt: ms('2026-11-02'), bar: { barKg: 20, plateUnit: 'kg', plates: [25, 20, 15, 10, 5, 2.5, 1.25] }, weightUnit: 'kg', unavailableEquipment: [], currentCycle: 1, trainingDays: [1, 2, 4, 5], createdAt: ms('2026-11-02'), updatedAt: ms('2026-11-02') }],
-    cycles: [{ index: 1, block: 'A', startedAt: new Date('2026-11-02T08:00:00').getTime(), phase: 'gain', tms: TMS, goal: { startWeightKg: 73, startBfPct: 15, endWeightKg: 74, weeklyRatePct: 0.3, bfLinePct: 16, source: 'philip', targetPlanId: null, deadline: '2026-12-06' } }],
+    // Story 27 (PB-9.1 at 2 days): he already said No to the short gap of Nov 13–15; this file is about the long one.
+    cycles: [{ index: 1, block: 'A', startedAt: new Date('2026-11-02T08:00:00').getTime(), phase: 'gain', tms: TMS, goal: { startWeightKg: 73, startBfPct: 15, endWeightKg: 74, weeklyRatePct: 0.3, bfLinePct: 16, source: 'philip', targetPlanId: null, deadline: '2026-12-06' }, breakAskDismissedAll: ['2026-11-13'] }],
     tmHistory: (['squat', 'bench', 'rdl', 'ohp'] as const).map((lift, i) => ({ id: i + 1, lift, tmKg: TMS[lift], effectiveCycle: 1, reason: 'setup', createdAt: ms('2026-11-02') })),
     workoutSessions: LOG,
     // On the goal's line (no off-track sheet in the way).
@@ -110,7 +111,7 @@ test('Story 20 §2: Tell Philip about a gap (Cycle plan) opens Time away with th
 test('PB-9.2: Skip the deload → the next cycle briefing with Undo; Undo brings the deload question back', async ({ page }) => {
   await setUp(page);
   await seed(page, {
-    cycles: [{ index: 1, block: 'A', startedAt: new Date('2026-11-02T08:00:00').getTime(), phase: 'gain', tms: TMS, goal: { startWeightKg: 73, startBfPct: 15, endWeightKg: 74, weeklyRatePct: 0.3, bfLinePct: 16, source: 'philip', targetPlanId: null, deadline: '2026-12-16' }, breaks: [{ start: '2026-11-17', end: '2026-11-26', activity: 'none', choice: 'shift', tier: 'week90', reentry: null, confessed: { back: 4 }, createdAt: Date.now(), undo: { deadline: '2026-12-06', skippedIds: [], tmBefore: [] } }] }],
+    cycles: [{ index: 1, block: 'A', startedAt: new Date('2026-11-02T08:00:00').getTime(), phase: 'gain', tms: TMS, goal: { startWeightKg: 73, startBfPct: 15, endWeightKg: 74, weeklyRatePct: 0.3, bfLinePct: 16, source: 'philip', targetPlanId: null, deadline: '2026-12-16' }, breakAskDismissedAll: ['2026-11-13'], breaks: [{ start: '2026-11-17', end: '2026-11-26', activity: 'none', choice: 'shift', tier: 'week90', reentry: null, confessed: { back: 4 }, createdAt: Date.now(), undo: { deadline: '2026-12-06', skippedIds: [], tmBefore: [] } }] }],
   });
   await page.reload();
   await openWorkout(page);

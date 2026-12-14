@@ -252,6 +252,8 @@ test.describe('Check-in and calendar (T-017)', () => {
     await firstWork.getByRole('button', { name: 'Tell Philip' }).click();
     // OBS-097D6D: one tap on the flag brings Philip's options at once (no Send).
     await firstWork.getByRole('radio', { name: 'Too heavy' }).click();
+    // Story 27 (OBS-03B5D8): Philip first asks how many reps he got (filled with what he logged).
+    await firstWork.getByTestId('heavy-reps').getByRole('button', { name: 'Tell Philip' }).click();
     await expect(squat.getByRole('checkbox', { name: /Drop to .* for the sets left/ }).first()).toHaveAttribute('aria-checked', 'true');
     await squat.getByRole('button', { name: 'Apply' }).click();
     // 85% of TM 135 → 115.3 kg; 10% lighter → about 104 kg on the + set.

@@ -1024,3 +1024,13 @@
   min-height: var(--touch);
 }
 /* Selected chip: the shared segmented selected style in components.css. */
+
+/* Story 27 (OBS-5A88D2): "I need more time" next to OK; wraps under the line on narrow phones. */
+.rest-bar.is-up {
+  flex-wrap: wrap;
+}
+.rest-up-actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-left: auto;
+}

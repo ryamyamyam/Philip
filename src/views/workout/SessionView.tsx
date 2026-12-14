@@ -68,6 +68,7 @@ import {
   lightestOptions,
   usefulLoadOptions,
   noteLoad,
+  needMoreTime,
   NO_CHANGE,
   type CheckinOption,
   type CheckinFlag,
@@ -528,7 +529,7 @@ function LiveSession({
     }
     setRestEnds(null);
   });
-  useAt(timesUp ? timesUp.shownAt + 8000 : null, () => setTimesUp(null));
+  useAt(timesUp ? timesUp.shownAt + 15000 : null, () => setTimesUp(null));
   // Leaving the session (finish, discard, back) cancels a pending alert.
   const cancelRef = useRef(cancelAlert);
   cancelRef.current = cancelAlert;
@@ -556,7 +557,18 @@ function LiveSession({
   // Story 24 (PB-5.7): supersets. The first of a pair goes straight to its partner; the round's rest
   // (the longer of the two) runs after the second. Split pairs stay apart for the rest of the cycle.
   const split = splitPairs(sessions, session.cycle);
+  // Story 27 (OBS-5A88D2): which exercise's rest is running, for "I need more time".
+  const restOf = useRef<number | null>(null);
+  const moreTime = () => {
+    setTimesUp(null);
+    const i = restOf.current;
+    const ex = i === null ? undefined : session.exercises[i];
+    if (i === null || !ex) return;
+    save(withEx(i, needMoreTime(ex, bar, program.weightUnit)));
+    setCalNote({ index: i, text: t27('rest.more') });
+  };
   const restAfter = (i: number, sec: number) => {
+    restOf.current = i;
     const p = partnerOf(session, i);
     const other = p ? session.exercises[p.j] : undefined;
     const open = !!other && !other.skipped && remainingWork(other).length > 0;
@@ -969,9 +981,14 @@ function LiveSession({
               return next ? t('session.timesUpNext', { name: next.name, n: next.n }) : t('session.timesUp');
             })()}
           </span>
-          <button type="button" className="btn btn-sm" onClick={() => setTimesUp(null)}>
-            {t('session.timesUpDismiss')}
-          </button>
+          <span className="row rest-up-actions">
+            <button type="button" className="btn btn-sm" onClick={moreTime} data-testid="rest-more">
+              {t27('rest.moreBtn')}
+            </button>
+            <button type="button" className="btn btn-sm" onClick={() => setTimesUp(null)}>
+              {t('session.timesUpDismiss')}
+            </button>
+          </span>
         </div>
       )}
     </div>

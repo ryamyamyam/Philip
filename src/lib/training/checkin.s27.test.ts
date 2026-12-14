@@ -98,3 +98,15 @@ describe('Story 27 (OBS-42E6EF): a note that names the weight he used', () => {
     expect(remainingWork(next).every((p) => fmtLb(p.kg!) === '5 lb')).toBe(true);
   });
 });
+
+describe('Story 27 (OBS-5A88D2): "I need more time"', () => {
+  it('adds 30 s to the sets left and makes the review propose longer rest', async () => {
+    const { needMoreTime, reviewSession } = await import('./checkin');
+    const ex = logSet(accessory(lb(20)), 0, lb(20), 17);
+    const next = needMoreTime(ex, DEFAULT_BAR_SETUP, 'lb');
+    expect(remainingWork(next).every((p) => p.restSec === 105)).toBe(true);
+    expect(next.restMore).toBe(1);
+    const items = reviewSession({ exercises: [next] } as never);
+    expect(items).toContainEqual({ kind: 'rest', extraSec: 30 });
+  });
+});

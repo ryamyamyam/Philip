@@ -16,6 +16,7 @@ import { useLongPress } from './longPress';
 import { t17 } from '../../i18n/s17';
 import { SwapMore } from './SwapMore';
 import { t22 } from '../../i18n/s22';
+import { t27 } from '../../i18n/s27';
 import { t19 } from '../../i18n/s19';
 import { PB_BODYWEIGHT } from '../../lib/playbook/rules';
 
@@ -76,7 +77,7 @@ export interface ExerciseCardProps {
   swapPreviewKg?: (to: ExerciseId) => number | null;
   /** Owner tells Philip how a set went (owner feedback, Nov 5). */
   /** `ask` = the owner wants Philip (Gemini) to read the note too. */
-  onCheckin: (order: number, flag: CheckinFlag | null, note: string, ask: boolean) => void;
+  onCheckin: (order: number, flag: CheckinFlag | null, note: string, ask: boolean, reps?: number) => void;
   /** OBS-2C086C: a set was just ticked; the card hands the updated exercise for the miss check. */
   onMissed?: (order: number, next: SessionExercise) => void;
   /** Philip's options for the rest of today, waiting for the owner's pick (OBS-097D6D). */
@@ -268,7 +269,7 @@ export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, 
                 locked={stopped && !a.done && !a.pain}
                 rate={p.order === rateOrder}
                 onChange={(next, rest) => setActual(p.order, next, rest)}
-                onCheckin={(flag, note, ask) => onCheckin(p.order, flag, note, ask)}
+                onCheckin={(flag, note, ask, reps) => onCheckin(p.order, flag, note, ask, reps)}
                 after={optionsAtSet && proposalOrder === p.order ? options : null}
               />
             );
@@ -493,7 +494,7 @@ function SetRow({
   bodyweight: boolean;
   locked: boolean;
   onChange: (next: ActualSet, restSec?: number) => void;
-  onCheckin: (flag: CheckinFlag | null, note: string, ask: boolean) => void;
+  onCheckin: (flag: CheckinFlag | null, note: string, ask: boolean, reps?: number) => void;
 }) {
   const [talk, setTalk] = useState(false);
   const [kg, setKg] = useState(inputValue(a.kg, unit));
@@ -616,9 +617,11 @@ function SetRow({
           n={n}
           initialFlag={a.flag ?? null}
           initialNote={a.note ?? ''}
-          onSend={(flag, note, ask) => {
+          initialReps={a.reps}
+          timed={!!p.timed}
+          onSend={(flag, note, ask, reps) => {
             setTalk(false);
-            onCheckin(flag, note, ask);
+            onCheckin(flag, note, ask, reps);
           }}
         />
       )}
@@ -644,15 +647,24 @@ function CheckinPanel({
   n,
   initialFlag,
   initialNote,
+  initialReps,
+  timed,
   onSend,
 }: {
   n: number;
   initialFlag: CheckinFlag | null;
   initialNote: string;
-  onSend: (flag: CheckinFlag | null, note: string, ask: boolean) => void;
+  initialReps: number | null;
+  timed: boolean;
+  onSend: (flag: CheckinFlag | null, note: string, ask: boolean, reps?: number) => void;
 }) {
   const [flag, setFlag] = useState<CheckinFlag | null>(initialFlag);
   const [note, setNote] = useState(initialNote);
+  // Story 27 (OBS-03B5D8): "Too heavy" first asks how many reps he got, then Philip decides from that.
+  const [askReps, setAskReps] = useState(false);
+  const [reps, setReps] = useState(initialReps !== null && initialReps > 0 ? String(initialReps) : '');
+  const repsN = Number(reps);
+  const repsOk = reps.trim() !== '' && Number.isInteger(repsN) && repsN >= 0 && repsN <= 100;
   return (
     <div className="checkin" role="group" aria-label={t('checkin.title', { n })}>
       <div className="checkin-flags" role="radiogroup" aria-label={t('checkin.how')}>
@@ -665,6 +677,11 @@ function CheckinPanel({
             className="btn btn-sm btn-secondary"
             onClick={() => {
               setFlag(f);
+              if (f === 'heavy' && !timed) {
+                setAskReps(true);
+                return;
+              }
+              setAskReps(false);
               onSend(f, note.trim(), false);
             }}
           >
@@ -672,6 +689,24 @@ function CheckinPanel({
           </button>
         ))}
       </div>
+      {askReps && (
+        <div className="checkin-reps row" data-testid="heavy-reps">
+          <label className="field">
+            <span className="field-label">{t27('heavy.ask')}</span>
+            <input
+              className="input num"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              autoFocus
+              value={reps}
+              onChange={(e) => setReps(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))}
+            />
+          </label>
+          <button type="button" className="btn btn-sm btn-primary" disabled={!repsOk} onClick={() => onSend('heavy', note.trim(), false, repsN)}>
+            {t27('heavy.send')}
+          </button>
+        </div>
+      )}
       <label className="field">
         <span className="field-label">{t('checkin.noteLabel')}</span>
         <textarea className="input" rows={2} value={note} maxLength={400} onChange={(e) => setNote(e.target.value)} />
@@ -709,7 +744,10 @@ function optionText(o: CheckinOption & { previewKg?: number }, unit: PlateUnit, 
     if (o.previewKg !== undefined) return t(dir < 0 ? 'checkin.opt.drop' : 'checkin.opt.up', { w: w(o.previewKg) });
     return tp(dir < 0 ? 'checkin.change.rirLighter' : 'checkin.change.rirHeavier', { n: Math.abs(c.rirDelta ?? 0) || 1 });
   }
-  if (c.targetReps !== undefined) return t(o.id === 'repsDown' ? 'checkin.opt.repsDown' : 'checkin.opt.repsUp', { n: c.targetReps });
+  if (o.id === 'swapEasier') return t27('opt.swapEasier');
+  if (o.id === 'noteLoad' && o.previewKg !== undefined) return t27('opt.noteLoad', { w: w(o.previewKg) });
+  if (o.id === 'holdLight' && c.targetReps !== undefined && o.previewKg !== undefined) return t27('opt.holdLight', { w: w(o.previewKg), n: c.targetReps });
+  if (c.targetReps !== undefined) return t(o.id === 'repsDown' || o.id === 'holdLight' ? 'checkin.opt.repsDown' : 'checkin.opt.repsUp', { n: c.targetReps });
   if (c.dropSets > 0) return t('checkin.opt.oneLess');
   if (c.restExtraSec < 0) return t('checkin.opt.restLess', { s: -c.restExtraSec });
   return t('checkin.opt.rest', { s: c.restExtraSec });

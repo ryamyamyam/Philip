@@ -14,8 +14,8 @@ import type { Slot } from './exercises';
 import type { Prescribed } from './session';
 import { liftOf } from './sessionLog';
 import { mainAfterWork } from './order';
-import { rirShift, shortSetLoad } from '../playbook/effort';
-import { PB_LOADS } from '../playbook/rules';
+import { rirShift, setRir, shortSetLoad } from '../playbook/effort';
+import { loadForEffort, PB_LOADS } from '../playbook/rules';
 
 /** Story 22 (OBS-C76DE3): 'stop' = "Done for this one": he has no more sets in him for this exercise. */
 export type CheckinFlag = 'breath' | 'heavy' | 'easy' | 'stop' | 'pain';
@@ -32,6 +32,13 @@ export interface TodayChange {
   rirDelta?: number;
   /** Story 16 (PB-8.4): re-derive the open sets from this logged set (taken as near failure). */
   fromSet?: { kg: number; reps: number };
+  /**
+   * Story 27 (OBS-62FA80): `fromSet` is the first set on a first-time estimate. It is read at the RIR it
+   * most likely had (the order's, less reps beyond it), not as near failure, and may move the load up too.
+   */
+  calibrate?: boolean;
+  /** Story 27 (OBS-42E6EF): he said the weight he really used (from a note); the sets left use it. */
+  setKg?: number;
   /** Seconds added to the rest of every set not yet done. */
   restExtraSec: number;
   /** Sets removed from the end (only sets not yet done, at most all but one). */
@@ -47,6 +54,7 @@ export interface TodayChange {
 
 /** Which way a change moves the load: −1 lighter, 1 heavier, 0 unchanged. */
 export function loadDirection(c: TodayChange): -1 | 0 | 1 {
+  if (c.calibrate || c.setKg !== undefined) return 0;
   if (c.fromSet || (c.rirDelta ?? 0) > 0 || c.loadFactor < 1) return -1;
   if ((c.rirDelta ?? 0) < 0 || c.loadFactor > 1) return 1;
   return 0;
@@ -55,7 +63,7 @@ export function loadDirection(c: TodayChange): -1 | 0 | 1 {
 export const NO_CHANGE: TodayChange = { loadFactor: 1, restExtraSec: 0, dropSets: 0 };
 
 export const isNoChange = (c: TodayChange): boolean =>
-  c.loadFactor === 1 && !c.rirDelta && !c.fromSet && c.restExtraSec === 0 && c.dropSets === 0 && c.targetReps === undefined && !c.endAll;
+  c.loadFactor === 1 && !c.rirDelta && !c.fromSet && !c.calibrate && c.setKg === undefined && c.restExtraSec === 0 && c.dropSets === 0 && c.targetReps === undefined && !c.endAll;
 
 /** Philip's rule for a flag (used without a Gemini key, or when Gemini fails). */
 export function ruleChange(flag: CheckinFlag, ex: SessionExercise): TodayChange {
@@ -149,7 +157,11 @@ function wantedKg(p: Prescribed, c: TodayChange): number | null {
   if (p.kg === null) return null;
   const reps = c.targetReps ?? p.targetReps ?? p.repMin;
   let kg = p.kg;
-  if (c.fromSet) kg = shortSetLoad(c.fromSet.kg, c.fromSet.reps, reps, p.rir);
+  if (c.setKg !== undefined) return c.setKg;
+  if (c.fromSet && c.calibrate) {
+    const done = Math.max(1, c.fromSet.reps);
+    kg = loadForEffort(c.fromSet.kg * (1 + (done + setRir(p, done)) / 30), reps, p.rir);
+  } else if (c.fromSet) kg = shortSetLoad(c.fromSet.kg, c.fromSet.reps, reps, p.rir);
   if (c.rirDelta) kg = rirShift(kg, reps, p.rir, c.rirDelta);
   if (c.loadFactor !== 1) kg *= c.loadFactor;
   return kg;
@@ -274,6 +286,7 @@ export function mergeOptions(picked: readonly CheckinOption[]): { exercise: Toda
       loadFactor: round3(exercise.loadFactor * o.change.loadFactor),
       ...(rir ? { rirDelta: rir } : {}),
       ...(fromSet ? { fromSet } : {}),
+      ...(o.change.setKg !== undefined ? { setKg: o.change.setKg } : exercise.setKg !== undefined ? { setKg: exercise.setKg } : {}),
       restExtraSec: exercise.restExtraSec + o.change.restExtraSec,
       dropSets: exercise.dropSets + o.change.dropSets,
       ...(o.change.endAll || exercise.endAll ? { endAll: true } : {}),
@@ -412,3 +425,98 @@ export function reviewSession(session: WorkoutSession): ReviewItem[] {
 // Story 16: these live in program.ts so the data layer (repo.ts) doesn't pull the whole check-in engine
 // into the first screen's bundle.
 export { adjustedTm, MAX_REST_BONUS_SEC } from './program';
+
+/* ---------------- Story 27 ---------------- */
+
+/** Work sets (not warm-ups) logged as done, in order. */
+const doneWork = (ex: SessionExercise) =>
+  ex.prescription.filter((p) => p.kind !== 'warmup' && ex.actual.find((a) => a.order === p.order)?.done);
+
+/**
+ * Story 27 (OBS-62FA80): the set just ticked is the first work set on a first-time estimate (or the feeler
+ * set on a new machine, PB-8.6). Philip sets the rest from it instead of calling it a miss.
+ */
+export function isFirstEstimateSet(ex: SessionExercise, order: number): boolean {
+  const done = doneWork(ex);
+  if (done.length !== 1 || done[0]!.order !== order) return false;
+  const uncalibratedMachine = !!ex.machineId && ex.machineRatio === undefined;
+  return uncalibratedMachine || ex.prescription.some((p) => p.kind !== 'warmup' && p.estimate);
+}
+
+/**
+ * Story 27 (OBS-62FA80): the change that re-sets the open sets of a first-time estimate from the first
+ * set he logged (either way, heavier or lighter). Null when the set matched the order (nothing to fix),
+ * nothing was lifted, or a new machine is calibrating itself (PB-8.6 already does that).
+ */
+export function estimateCalibration(ex: SessionExercise, order: number): TodayChange | null {
+  if (!isFirstEstimateSet(ex, order) || (ex.machineId && ex.machineRatio === undefined)) return null;
+  if (remainingWork(ex).length === 0) return null;
+  const p = ex.prescription.find((x) => x.order === order);
+  const a = ex.actual.find((x) => x.order === order);
+  if (!p || !a || p.kg === null || a.kg === null || !(a.kg > 0) || a.reps === null || a.reps < 1) return null;
+  const target = p.targetReps ?? p.repMin;
+  if (Math.abs(a.kg - p.kg) < 1e-6 && a.reps >= p.repMin && a.reps <= p.repMax && Math.abs(a.reps - target) <= 1) return null;
+  return { ...NO_CHANGE, fromSet: { kg: a.kg, reps: a.reps }, calibrate: true };
+}
+
+/**
+ * Story 27 (OBS-6CDF91, OBS-03B5D8): only real choices. A load option must land on a different weight
+ * than today's in the unit he reads (`fmt`), in its own direction, and on a weight no earlier option
+ * already offers. "Drop to 100 lb" from 100 lb (45.0 vs 45.4 kg, both shown as 100 lb) is gone.
+ */
+export function usefulLoadOptions<T extends CheckinOption & { previewKg?: number }>(opts: readonly T[], nowKg: number | null, fmt: (kg: number) => string): T[] {
+  const now = nowKg === null ? null : fmt(nowKg);
+  const seen = new Set<string>();
+  return opts.filter((o) => {
+    if (o.previewKg === undefined || o.id === 'ai') return true;
+    if (nowKg !== null && nowKg > 0 && !(o.previewKg > 0)) return false;
+    const shown = fmt(o.previewKg);
+    const dir = loadDirection(o.change);
+    if (shown === now || seen.has(shown)) return false;
+    if (nowKg !== null && dir !== 0 && Math.sign(o.previewKg - nowKg) !== dir) return false;
+    seen.add(shown);
+    return true;
+  });
+}
+
+/**
+ * Story 27 (OBS-03B5D8): "Too heavy" when no lighter weight is left to offer (the lightest dumbbell).
+ * Philip keeps the weight and lowers the rep target to the bottom of the range, and offers an easier
+ * exercise from the approved swaps. Added in front of the options only when no load option survived.
+ */
+export function lightestOptions(ex: SessionExercise, opts: readonly CheckinOption[]): CheckinOption[] {
+  if (opts.some((o) => o.group === 'load')) return [];
+  const first = remainingWork(ex)[0];
+  if (!first || first.kg === null || !(first.kg > 0) || first.assist) return [];
+  if (exerciseInfo(ex.exerciseId as ExerciseId)?.noLoad) return [];
+  const out: CheckinOption[] = [];
+  const target = first.targetReps ?? first.repMin;
+  if (first.repMin < first.repMax && target > first.repMin && !opts.some((o) => o.group === 'reps'))
+    out.push({ id: 'holdLight', group: 'reps', scope: 'exercise', change: only({ targetReps: first.repMin }) });
+  if (ex.slot !== 'main') out.push({ id: 'swapEasier', group: 'sets', scope: 'exercise', change: NO_CHANGE });
+  return out;
+}
+
+/**
+ * Story 27 (OBS-42E6EF): the weight a note says he used, in kg per hand/side as orders are stored.
+ * "I did each side 5lbs", "2*5lb", "2 x 12.5 kg", "used 20 lb". A bare number without a unit is read in
+ * his plate unit only in the "2 x N" form. Null when the note names no weight (or more than one).
+ */
+export function noteLoad(note: string, unit: PlateUnit): { kg: number; perHand: boolean } | null {
+  const n = note.toLowerCase().replace(/(\d),(\d)/g, '$1.$2');
+  const kgOf = (v: number, u: string | undefined): number => {
+    const isKg = u ? /^k/.test(u) : unit === 'kg';
+    return isKg ? v : fromUnit(v, 'lb');
+  };
+  const pair = /\b2\s*[x*×]\s*(\d+(?:\.\d+)?)\s*(lbs?|pounds?|kgs?|kilos?)?/.exec(n);
+  if (pair) {
+    const v = Number(pair[1]);
+    return v > 0 && v <= 250 ? { kg: kgOf(v, pair[2]), perHand: true } : null;
+  }
+  const all = [...n.matchAll(/(\d+(?:\.\d+)?)\s*(lbs?|pounds?|kgs?|kilos?)\b/g)];
+  if (all.length !== 1) return null;
+  const v = Number(all[0]![1]);
+  if (!(v > 0) || v > 500) return null;
+  const perHand = /\b(each|per)\s+(side|hand|arm|leg|dumbbell|db)\b|\beach\b/.test(n);
+  return { kg: kgOf(v, all[0]![2]), perHand };
+}

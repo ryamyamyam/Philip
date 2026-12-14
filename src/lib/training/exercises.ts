@@ -64,7 +64,7 @@ export const EXERCISES = {
   'incline-db-press': db2, 'incline-bb-press': bb, 'incline-machine-press': {}, 'machine-chest-press': {}, 'db-bench-press': db2,
   'weighted-push-up': bw, 'dips': bw, 'close-grip-bench': bb, 'db-fly': db2, 'cable-fly': {}, 'low-to-high-cable-fly': {}, 'pec-deck': {},
   'face-pull': {}, 'cable-rear-delt-fly': {}, 'band-face-pull': bw, 'rear-delt-fly': db2, 'reverse-pec-deck': {},
-  'band-pull-apart': bw, 'prone-y-raise': db2, 'triceps-pushdown': {}, 'overhead-cable-extension': {}, 'db-kickback': ps,
+  'band-pull-apart': bw, 'prone-y-raise': db2, 'triceps-pushdown': {}, 'overhead-cable-extension': {}, 'db-kickback': db2,
   // Day 3
   'hip-thrust': bb, 'bb-glute-bridge': bb, 'machine-glute-bridge': {}, 'back-extension': bw, 'reverse-hyper': {},
   // Story 19 (OBS-51786D): no-machine fallbacks for the hip-extension row

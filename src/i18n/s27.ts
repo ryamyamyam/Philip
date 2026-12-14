@@ -47,6 +47,11 @@ export const s27Strings = {
   'weighIn.auto': 'New weight, new numbers. Updated from today: {fromKcal} to {toKcal} kcal, protein {fromP} to {toP} g.',
   'weighIn.undo': 'Undo, keep my old targets',
   'weighIn.undone': 'Old targets are back from today.',
+  // Story 27: Enter yourself page
+  'type.back': 'Back to the Meal log',
+  'type.backShort': '‹ Meal log',
+  'type.for': 'For {meal}, {date}. Type what you ate; your past foods pop up as you type.',
+  'type.today': 'today',
 } as const;
 
 export type S27Key = keyof typeof s27Strings;

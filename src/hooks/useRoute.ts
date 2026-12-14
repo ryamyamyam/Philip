@@ -4,12 +4,13 @@ import { useEffect, useState } from 'react';
  * Routes (Story 5, T-011): Home is where the app opens; Meal log (`meals`, the former Today screen)
  * and Workout (`workout`, `workout/plan`) are entered from Home; `targets` is a sub-page of Settings.
  */
-export type Tab = 'home' | 'meals' | 'workout' | 'workoutPlan' | 'progress' | 'settings' | 'targets' | 'ask';
+export type Tab = 'home' | 'meals' | 'mealsType' | 'workout' | 'workoutPlan' | 'progress' | 'settings' | 'targets' | 'ask';
 /** Tabs shown in the tab bar: Home · Progress · Settings. */
 export const TABS: readonly Tab[] = ['home', 'progress', 'settings'];
 const PATHS: Readonly<Record<Tab, string>> = {
   home: 'home',
   meals: 'meals',
+  mealsType: 'meals/type',
   workout: 'workout',
   workoutPlan: 'workout/plan',
   progress: 'progress',
@@ -22,6 +23,7 @@ const BY_PATH: Readonly<Record<string, Tab>> = Object.fromEntries(Object.entries
 export const TAB_FOR: Readonly<Record<Tab, Tab>> = {
   home: 'home',
   meals: 'home',
+  mealsType: 'home',
   workout: 'home',
   workoutPlan: 'home',
   progress: 'progress',

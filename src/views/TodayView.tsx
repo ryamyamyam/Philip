@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { BackupReminder } from '../components/BackupReminder';
 import { DateNav } from '../components/DateNav';
 import { ActionButton, ActionFileButton } from '../components/ActionButton';
+import { primeKeyboard } from '../components/FoodTextBox';
 import { AmbientScene } from '../components/AmbientScene';
 import { DeckActions } from '../components/ControlDeck';
 import { TodayCard } from '../components/TodayCard';
@@ -19,7 +20,6 @@ import { groupByMeal, planForDate, sumMacros, targetForDate } from '../lib/nutri
 import { adherenceScore } from '../lib/adherence';
 import { phaseFor } from '../lib/remaining';
 import { useUI } from '../ui';
-import { AddPanel } from './AddSheet';
 import { MealCard } from './MealsView';
 
 /**
@@ -49,7 +49,6 @@ export function TodayView() {
     [entries, savedMeals, byMeal],
   );
   const meal = defaultMealFor();
-  const [typing, setTyping] = useState(false);
 
   const slide = useDaySlide<HTMLDivElement>(date);
   const swipe = useSwipe(
@@ -87,18 +86,15 @@ export function TodayView() {
             icon="pencil"
             className="log-type"
             data-tour="type"
-            aria-expanded={typing}
-            aria-controls="today-type"
-            onClick={() => setTyping((v) => !v)}
+            onClick={() => {
+              // Story 27: its own page, keyboard up (the focus has to start inside this tap on iPhone).
+              primeKeyboard();
+              navigate('mealsType');
+            }}
           >
             {t('today.enterYourself')}
           </ActionButton>
         </DeckActions>
-        {typing && (
-          <section id="today-type" className="card add-inline" aria-label={t('add.title')}>
-            <AddPanel date={date} meal={meal} autoFocus />
-          </section>
-        )}
         {!isToday && <p className="subtle log-date-note">{t('today.loggingPast')}</p>}
 
         {usual.length > 0 && (

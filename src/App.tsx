@@ -22,6 +22,8 @@ const SettingsView = lazy(() => import('./views/SettingsView'));
 const TargetsPage = lazy(() => import('./views/TargetsPage'));
 const WorkoutView = lazy(() => import('./views/WorkoutView'));
 const AskView = lazy(() => import('./views/AskView'));
+// Story 27: "Enter yourself" page.
+const TypeFoodView = lazy(() => import('./views/TypeFoodView'));
 // Story 11: loads right after the first screen; it only watches for goal events.
 const GoalWatcher = lazy(() => import('./components/GoalWatcher'));
 // Story 16: the one-time playbook update sheet (0.16.1).
@@ -128,6 +130,7 @@ export function App() {
               {tab === 'settings' && <SettingsView />}
               {tab === 'targets' && <TargetsPage />}
               {tab === 'ask' && <AskView />}
+              {tab === 'mealsType' && <TypeFoodView />}
             </Suspense>
           </main>
           <TabBar tab={tab} onTab={onTab} />

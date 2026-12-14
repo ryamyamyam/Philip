@@ -103,6 +103,7 @@ const SCREENS: Screen[] = [
   { name: 'Workout calendar', open: toRoute('#/workout'), scope: main },
   { name: 'Workout plan', open: toRoute('#/workout/plan'), scope: main },
   { name: 'Ask Philip', open: toRoute('#/ask'), scope: main },
+  { name: 'Enter yourself', open: toRoute('#/meals/type'), scope: main },
   {
     name: 'Workout preview',
     open: toRoute('#/workout', async (p) => main(p).getByRole('button', { name: /(?:Today’s workout|Train today anyway)/ }).click()),

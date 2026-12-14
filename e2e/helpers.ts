@@ -41,15 +41,15 @@ export async function skipTour(page: Page) {
   await expect(tour(page)).toHaveCount(0);
 }
 
-/** Opens the inline "Enter yourself" panel on Today (owner feedback, Nov 2026). Keeps the selected date. */
+/** Opens the "Enter yourself" page (Story 27: its own page, #/meals/type). Keeps the selected date. */
 export async function openAdd(page: Page) {
+  if (await addPanel(page).isVisible()) return;
   if (!(await page.locator('.view-today').isVisible())) await openMealLog(page);
-  const btn = page.getByRole('main').getByRole('button', { name: 'Enter yourself' });
-  if ((await btn.getAttribute('aria-expanded')) !== 'true') await btn.click();
+  await page.getByRole('main').getByRole('button', { name: 'Enter yourself' }).click();
   await expect(addPanel(page)).toBeVisible();
 }
 
-/** The inline add panel on Today. */
+/** The add panel on the Enter yourself page. */
 export function addPanel(page: Page) {
   return page.getByRole('region', { name: 'Add food' });
 }

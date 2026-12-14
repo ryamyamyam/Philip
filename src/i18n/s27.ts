@@ -19,6 +19,19 @@ export const s27Strings = {
   'opt.noteLoad': 'Use {w} for this set and the sets left',
   'note.heard': 'Heard you. I read every note and answer it in your report when you finish.',
   'note.offline': 'I cannot reach my notes right now. Your note is saved and I answer it in your report when you finish.',
+  // OBS-3E7166: the why line follows the exercise
+  'why.upperChest': 'Upper chest. The incline puts the work where flat pressing misses.',
+  'why.chest': 'Chest. More muscle here, bigger bench.',
+  'why.lats': 'Lats. Pulling from overhead trains them best, and strong lats keep the bar steady.',
+  'why.midBack': 'Mid back. Rows pull your shoulder blades back and give every press a solid base.',
+  'why.shoulders': 'Side delts. Pressing hits the front; these balance it.',
+  'why.rearDelts': 'Rear delts. Small muscles, big job for healthy shoulders. Do not skip it.',
+  'why.biceps': 'Biceps. Every pull you do gets stronger with them.',
+  'why.triceps': 'Triceps. They finish every press you make.',
+  'why.core': 'Core. A braced trunk moves more weight.',
+  'why.quads': 'Quads. The squat needs them, and so do stairs.',
+  'why.hamsGlutes': 'Hamstrings and glutes. They carry your hinge and protect your knees.',
+  'why.calves': 'Calves. Small, stubborn, worth the effort.',
 } as const;
 
 export type S27Key = keyof typeof s27Strings;

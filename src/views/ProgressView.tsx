@@ -10,7 +10,8 @@ import { addTargetPlan, deleteWeight, logWeight, restoreWeight } from '../db/rep
 import { DialogBar } from '../components/DialogBar';
 import { GymCharacter } from '../components/GymCharacter';
 import { setAskDraft } from '../lib/coach/askDraft';
-import { refreshPlan, reviewWeighIn } from '../lib/weighIn';
+import { refreshPlan, reviewWeighIn, type TargetRefresh as TargetRefreshT } from '../lib/weighIn';
+import { t27 } from '../i18n/s27';
 import type { Profile, TargetPlan, WeightEntry } from '../db/types';
 import { useProfile, useTargetPlans, useTrainingProgram, useWeightEntries } from '../hooks/useData';
 import { overridesFor } from '../lib/goal/carbDays';
@@ -157,7 +158,7 @@ export default function ProgressView() {
           </StatPanel>
           <WeighIn lb={lb} unit={unit} onLogged={() => setJustLogged(true)} />
           {justLogged && latest && (
-            <WeighInTake plans={plans} profile={profile} entries={entries} today={today} unit={unit} toUnit={toUnit} latestKg={latest.weightKg} onDone={() => setJustLogged(false)} />
+            <WeighInTake key={`${latest.date}-${latest.weightKg}-${entries.length}`} plans={plans} profile={profile} entries={entries} today={today} unit={unit} toUnit={toUnit} latestKg={latest.weightKg} onDone={() => setJustLogged(false)} />
           )}
           <Measurements entries={entries} />
           {entries.length > 0 && <WeightHistory entries={entries} fmtW={fmtW} unit={unit} />}
@@ -363,14 +364,34 @@ function WeighInTake({
     ref.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
   }, []);
 
-  const apply = async () => {
-    if (!r) return;
+  // Story 27: a weigh-in renews the targets by itself, from today (append-only), with Undo. Same safety
+  // rules as before: never a plan set by hand, never one the calculator flags for review, only a real change.
+  const [auto, setAuto] = useState<{ from: TargetRefreshT['from']; to: TargetRefreshT['to']; prev: TargetPlan | null; undone: boolean } | null>(null);
+  const applied = useRef(false);
+  const apply = async (refresh: TargetRefreshT) => {
     setBusy(true);
     // Story 12 update: a plan with carb days keeps them, re-split on the new numbers.
-    const carry = planForDate(plans, today)?.inputsSnapshot?.carbDays === true && program?.carbDays !== false;
-    await addTargetPlan(refreshPlan(r, today, carry ? overridesFor(r.to, trainingDaysOrDefault(program?.trainingDays), r.inputs.sex, true, referenceWeightKg(r.inputs.weightKg, r.inputs.heightCm)) : null));
-    toast(t('weighIn.applied'));
-    onDone();
+    const prev = planForDate(plans, today);
+    const carry = prev?.inputsSnapshot?.carbDays === true && program?.carbDays !== false;
+    await addTargetPlan(refreshPlan(refresh, today, carry ? overridesFor(refresh.to, trainingDaysOrDefault(program?.trainingDays), refresh.inputs.sex, true, referenceWeightKg(refresh.inputs.weightKg, refresh.inputs.heightCm)) : null));
+    setBusy(false);
+    setAuto({ from: refresh.from, to: refresh.to, prev, undone: false });
+  };
+  useEffect(() => {
+    if (applied.current || !r || review.progress.status === 'reached') return;
+    applied.current = true;
+    void apply(r);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, for the weigh-in just logged
+  }, [r]);
+  /** Undo: the plan before goes back on top, effective today (plans stay append-only). */
+  const undo = async () => {
+    if (!auto?.prev) return;
+    const { id: _id, createdAt: _c, ...back } = auto.prev;
+    void _id;
+    void _c;
+    await addTargetPlan({ ...back, effectiveFrom: today });
+    setAuto({ ...auto, undone: true });
+    toast(t27('weighIn.undone'));
   };
   const ask = () => {
     setAskDraft(t('weighIn.askQuestion', { weight: fmtW(latestKg), unit }));
@@ -378,7 +399,15 @@ function WeighInTake({
   };
 
   let line: string;
-  if (review.progress.status === 'reached') line = t('weighIn.reached');
+  if (auto && !auto.undone)
+    line = t27('weighIn.auto', {
+      fromKcal: fmtNum(auto.from.calories, 0),
+      toKcal: fmtNum(auto.to.calories, 0),
+      fromP: fmtNum(auto.from.proteinG, 0),
+      toP: fmtNum(auto.to.proteinG, 0),
+    });
+  else if (auto?.undone) line = t('weighIn.kept');
+  else if (review.progress.status === 'reached') line = t('weighIn.reached');
   else if (review.noPlan) line = t('weighIn.noPlan');
   else if (r)
     line = t('weighIn.refresh', {
@@ -408,24 +437,16 @@ function WeighInTake({
             <Icon name="sparkle" /> {tg('replan.weighIn')}
           </button>
         )}
-        {r && review.progress.status !== 'reached' && (
+        {auto && !auto.undone && (
           <>
-            <p className="small num">
-              {t('weighIn.newMacros', { kcal: fmtNum(r.to.calories, 0), p: fmtNum(r.to.proteinG, 0), f: fmtNum(r.to.fatG, 0), c: fmtNum(r.to.carbsG, 0) })}
+            <p className="small num" data-testid="weighin-auto">
+              {t('weighIn.newMacros', { kcal: fmtNum(auto.to.calories, 0), p: fmtNum(auto.to.proteinG, 0), f: fmtNum(auto.to.fatG, 0), c: fmtNum(auto.to.carbsG, 0) })}
             </p>
-            <button type="button" className={`btn ${canReplan ? 'btn-secondary' : 'btn-primary'} btn-block`} disabled={busy} onClick={() => void apply()}>
-              {t('weighIn.apply')}
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary btn-block"
-              onClick={() => {
-                toast(t('weighIn.kept'));
-                onDone();
-              }}
-            >
-              {t('weighIn.keep')}
-            </button>
+            {auto.prev && (
+              <button type="button" className="btn btn-secondary btn-block" disabled={busy} onClick={() => void undo()}>
+                {t27('weighIn.undo')}
+              </button>
+            )}
           </>
         )}
         {(review.noPlan || review.needsReview || review.progress.status === 'reached') && (

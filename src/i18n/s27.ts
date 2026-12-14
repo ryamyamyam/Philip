@@ -43,6 +43,10 @@ export const s27Strings = {
   'push.blocked': 'Notifications are blocked for Philip. Allow them in iPhone Settings › Notifications › Philip.',
   'push.reconnect': 'Reconnect',
   'push.reconnected': 'Reconnected. Send a test to check.',
+  // Story 27: a weigh-in renews the targets by itself
+  'weighIn.auto': 'New weight, new numbers. Updated from today: {fromKcal} to {toKcal} kcal, protein {fromP} to {toP} g.',
+  'weighIn.undo': 'Undo, keep my old targets',
+  'weighIn.undone': 'Old targets are back from today.',
 } as const;
 
 export type S27Key = keyof typeof s27Strings;

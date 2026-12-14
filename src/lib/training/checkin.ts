@@ -416,7 +416,8 @@ export function reviewSession(session: WorkoutSession): ReviewItem[] {
     else if (missed) items.push({ kind: 'tm', lift, factor: 0.95, why: 'miss' });
     else if (f.includes('easy')) items.push({ kind: 'note', note: 'strong' });
   }
-  if (session.exercises.some((e) => flags(e).includes('breath'))) items.push({ kind: 'rest', extraSec: 30 });
+  // Story 27 (OBS-5A88D2): "I need more time" when rest ran out tells Philip the rest is too short.
+  if (session.exercises.some((e) => flags(e).includes('breath') || (e.restMore ?? 0) > 0)) items.push({ kind: 'rest', extraSec: 30 });
   if (session.exercises.some((e) => e.slot !== 'main' && flags(e).includes('heavy'))) items.push({ kind: 'note', note: 'accessoryHold' });
   if (session.exercises.some((e) => e.actual.some((a) => a.pain))) items.push({ kind: 'note', note: 'pain' });
   return items;
@@ -519,4 +520,11 @@ export function noteLoad(note: string, unit: PlateUnit): { kg: number; perHand: 
   if (!(v > 0) || v > 500) return null;
   const perHand = /\b(each|per)\s+(side|hand|arm|leg|dumbbell|db)\b|\beach\b/.test(n);
   return { kg: kgOf(v, all[0]![2]), perHand };
+}
+
+/** Story 27 (OBS-5A88D2): "I need more time": 30 s more rest on this exercise's sets left, remembered for the review. */
+export const MORE_TIME_SEC = 30;
+export function needMoreTime(ex: SessionExercise, bar: BarSetup, unit: PlateUnit): SessionExercise {
+  const next = remainingWork(ex).length ? applyTodayChange(ex, only({ restExtraSec: MORE_TIME_SEC }), bar, unit) : ex;
+  return { ...next, restMore: (ex.restMore ?? 0) + 1 };
 }

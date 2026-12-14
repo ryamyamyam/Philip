@@ -32,6 +32,9 @@ export const s27Strings = {
   'why.quads': 'Quads. The squat needs them, and so do stairs.',
   'why.hamsGlutes': 'Hamstrings and glutes. They carry your hinge and protect your knees.',
   'why.calves': 'Calves. Small, stubborn, worth the effort.',
+  // OBS-5A88D2: rest ran out
+  'rest.moreBtn': 'I need more time',
+  'rest.more': 'Noted. 30 seconds more rest on the sets left here, and I will look at your rest after the workout.',
 } as const;
 
 export type S27Key = keyof typeof s27Strings;

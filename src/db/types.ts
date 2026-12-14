@@ -374,6 +374,8 @@ export interface SessionExercise {
   pairWith?: SessionSlot;
   /** Story 24: he split this pair for today; it stays single. */
   single?: boolean;
+  /** Story 27 (OBS-5A88D2): times he tapped "I need more time" when rest ran out (each added 30 s). */
+  restMore?: number;
 }
 
 export type SessionStatus = 'in_progress' | 'done' | 'skipped';

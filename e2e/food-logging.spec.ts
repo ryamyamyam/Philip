@@ -209,6 +209,8 @@ test('OBS-A0308B: an everyday breakfast is offered while breakfast is empty, log
   await page.getByRole('button', { name: 'Next day' }).click();
   await openAdd(page);
   await expect(addPanel(page).getByText('Every day · Breakfast')).toBeVisible();
+  // Story 27: Enter yourself is its own page; the usual-breakfast offer is on the Meal log.
+  await page.getByRole('button', { name: 'Back to the Meal log' }).click();
   await usual.click();
   await page.getByRole('dialog', { name: 'Oats' }).getByLabel('My usual breakfast. Offer it every day.').uncheck();
   await page.getByRole('dialog', { name: 'Oats' }).getByRole('button', { name: 'Save to Breakfast' }).click();

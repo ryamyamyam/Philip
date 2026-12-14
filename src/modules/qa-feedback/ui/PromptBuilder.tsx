@@ -4,7 +4,6 @@ import { analyzeBatch, type BatchAnalysis } from '../ai/analysis';
 import { AiError } from '../ai/provider';
 import { copyText, promptFileName, saveTextFile, shareFiles } from '../browser';
 import { shortRef } from '../db';
-import { screenshotNames } from '../prompt/files';
 import { moveObservation, planFromAi, planFromFeatures, resolveGroups, type GroupPlan } from '../prompt/grouping';
 import { buildDevelopmentPrompt } from '../prompt/template';
 import {
@@ -12,8 +11,8 @@ import {
   unarchiveObservations,
   getObservationsByIds,
   getPrompt,
-  getAttachmentBlob,
   listAttachments,
+  loadPromptScreenshots,
   markPromptExported,
   recentPrompts,
   regeneratePrompt,
@@ -71,30 +70,28 @@ export function PromptBuilder() {
 
   // Story 19: the screenshots travel with the prompt in one share sheet. They are loaded as files as
   // soon as the prompt exists, so the tap can call the share sheet with no await before it (iOS rule).
+  // Story 27: read from the prompt's own observation list, never from the Inbox selection (archiving
+  // after Generate empties the selection, which used to drop every image from the share).
   const [shots, setShots] = useState<File[]>([]);
+  const [shotsMissing, setShotsMissing] = useState(0);
   const promptKey = prompt ? prompt.observationIds.join(',') : '';
   useEffect(() => {
     let live = true;
-    void (async () => {
-      const ids = promptKey ? promptKey.split(',') : [];
-      const inPrompt = (observations ?? []).filter((o) => ids.includes(o.id) && o.attachmentCount);
-      const lists: Record<string, ScreenshotAttachment[]> = {};
-      for (const o of inPrompt) lists[o.id] = await listAttachments(db, projectId, o.id);
-      // Same order and names as the prompt text (template.ts uses the observation order too).
-      const names = screenshotNames((observations ?? []).map((o) => o.id), lists);
-      const files: File[] = [];
-      for (const o of inPrompt) {
-        for (const a of lists[o.id] ?? []) {
-          const blob = await getAttachmentBlob(db, projectId, a.id);
-          if (blob) files.push(new File([blob], names.get(a.id) ?? a.id, { type: a.mimeType }));
-        }
-      }
-      if (live) setShots(files);
-    })();
+    const ids = promptKey ? promptKey.split(',') : [];
+    void loadPromptScreenshots(db, projectId, ids).then(
+      (r) => {
+        if (!live) return;
+        setShots(r.files);
+        setShotsMissing(r.missing);
+      },
+      () => {
+        if (live) setShotsMissing(-1);
+      },
+    );
     return () => {
       live = false;
     };
-  }, [db, projectId, observations, promptKey]);
+  }, [db, projectId, promptKey]);
 
   /** One share sheet with the prompt (.md) and every screenshot. Nothing is awaited before the share. */
   const shareBundle = async () => {
@@ -362,6 +359,13 @@ export function PromptBuilder() {
               Save .md
             </button>
           </div>
+          {shotsMissing !== 0 && (
+            <p className="qa-banner qa-banner-warning" role="alert">
+              {shotsMissing < 0
+                ? 'The screenshots could not be loaded, so only the prompt will be shared. Attach them in Claude yourself.'
+                : `${shotsMissing} screenshot${shotsMissing === 1 ? '' : 's'} could not be loaded and will be missing from the share.`}
+            </p>
+          )}
           {exportMsg && (
             <p className={`qa-banner ${exportMsg.ok ? 'qa-banner-success' : 'qa-banner-danger'}`} role="status">
               {exportMsg.text}

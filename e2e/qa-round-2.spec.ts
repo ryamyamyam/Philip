@@ -86,7 +86,6 @@ test.describe('393×793 (iPhone 15 Pro, default text)', () => {
       await openAdd(page);
       await page.waitForTimeout(300);
       await page.screenshot({ path: `e2e/screenshots/${width}-s3-log.png` });
-      await page.getByRole('main').getByRole('button', { name: 'Enter yourself' }).click();
       await tab(page, 'Progress').click();
       await page.getByRole('button', { name: 'Log weight' }).waitFor();
       await page.waitForTimeout(300);

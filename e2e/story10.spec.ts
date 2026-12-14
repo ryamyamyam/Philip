@@ -62,11 +62,14 @@ test('OBS-DD5F16: long-press a title bar, drag an exercise, Save; the order stic
 
 test('OBS-2C086C + OBS-097D6D: a big miss gets lighter options at once; a flag tap answers without Send', async ({ page }) => {
   const a1 = main(page).getByRole('region', { name: 'Bulgarian split squat', exact: true });
-  const set1 = a1.getByRole('listitem').first();
+  // Story 27 (OBS-62FA80): set 1 of a first-time estimate is a reading, not a miss; done as ordered, Philip keeps it.
+  await a1.getByRole('listitem').first().getByRole('button', { name: 'Set 1: as ordered' }).click();
+  await expect(a1).toContainText('Right on my guess.');
+  const set1 = a1.getByRole('listitem').nth(1);
   // Log 4 reps where Philip ordered more: Philip offers to drop the weight, not just the reps.
-  await set1.getByRole('textbox', { name: /Set 1: (your weight|weight per hand)/ }).fill('10');
-  await set1.getByRole('textbox', { name: 'Set 1: your reps' }).fill('4');
-  await set1.getByRole('button', { name: 'Set 1: mark done' }).click();
+  await set1.getByRole('textbox', { name: /Set 2: (your weight|weight per hand)/ }).fill('35');
+  await set1.getByRole('textbox', { name: 'Set 2: your reps' }).fill('4');
+  await set1.getByRole('button', { name: 'Set 2: mark done' }).click();
   await expect(a1).toContainText(/Short by \d+ reps/);
   const pick = a1.getByRole('checkbox', { name: /Drop to .* for the sets left/ }).first();
   await expect(pick).toHaveAttribute('aria-checked', 'true');
@@ -75,9 +78,9 @@ test('OBS-2C086C + OBS-097D6D: a big miss gets lighter options at once; a flag t
   await a1.getByRole('button', { name: 'Apply' }).click();
   await expect(a1.getByRole('checkbox')).toHaveCount(0);
 
-  // Out of breath on set 2: options appear on the tap.
-  const set2 = a1.getByRole('listitem').nth(1);
-  await set2.getByRole('button', { name: 'Set 2: as ordered' }).click();
+  // Out of breath on set 3: options appear on the tap.
+  const set2 = a1.getByRole('listitem').nth(2);
+  await set2.getByRole('button', { name: 'Set 3: as ordered' }).click();
   await set2.getByRole('button', { name: 'Tell Philip' }).click();
   await set2.getByRole('radio', { name: 'Out of breath' }).click();
   await expect(a1.getByRole('checkbox', { name: '60 s more rest between sets · Philip’s pick' })).toBeVisible();

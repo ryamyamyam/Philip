@@ -160,5 +160,7 @@ test('no key: ask Philip in Claude by pasting his reply; "Later" leaves a remind
   await expect(s).toHaveCount(0);
   await tab(page, 'Home').click();
   await expect(main(page)).not.toContainText('You hit your goal.');
-  await expect(main(page).getByRole('button', { name: 'Ask Philip' })).toBeVisible();
+  // Story 27 (PB-9.1 at 2 days): 16 days with no workout logged, so Philip's Home line asks about it.
+  await expect(main(page)).toContainText('16 days without a workout. Were you away?');
+  await expect(main(page).getByRole('button', { name: 'Tell Philip' })).toBeVisible();
 });

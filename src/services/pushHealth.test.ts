@@ -28,6 +28,7 @@ describe('Story 27 (OBS-7E4681): the push subscription is checked on every open'
   });
   it('blocked when iPhone settings deny it; lost when it cannot be renewed; off when alerts are off', async () => {
     expect((await checkPush(cfg, stored, deps({ permission: () => 'denied' }))).health).toBe('blocked');
+    expect((await checkPush(cfg, stored, deps({ permission: () => 'default' }))).health).toBe('lost');
     expect((await checkPush(cfg, stored, deps({}))).health).toBe('lost');
     expect((await checkPush(cfg, null, deps({}))).health).toBe('off');
   });

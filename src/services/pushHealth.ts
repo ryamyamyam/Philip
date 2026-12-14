@@ -41,7 +41,9 @@ export async function checkPush(cfg: PushConfig | null, stored: StoredSubscripti
   if (!cfg || !stored) return { health: 'off', sub: stored };
   const perm = deps.permission();
   if (perm === 'unsupported') return { health: 'off', sub: stored };
-  if (perm !== 'granted') return { health: 'blocked', sub: stored };
+  if (perm === 'denied') return { health: 'blocked', sub: stored };
+  // Not decided any more (iOS can reset it): only a tap can ask again, so Reconnect.
+  if (perm !== 'granted') return { health: 'lost', sub: stored };
   try {
     let live = await deps.current();
     // Made with an older VAPID key: Apple refuses every push signed with the new one.

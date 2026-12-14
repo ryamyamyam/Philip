@@ -41,7 +41,9 @@ const FinishTime = lazy(() => S23().then((m) => ({ default: m.FinishTime })));
 const MachinePicker = lazy(() => S23().then((m) => ({ default: m.MachinePicker })));
 const MachineLine = lazy(() => S23().then((m) => ({ default: m.MachineLine })));
 import { CARDIO_MINUTES, plannedCardio } from '../../lib/training/cardio';
-import { CardioCard, cardioValue } from './CardioCard';
+import { cardioValue } from './cardioValue';
+// Story 27 (D-050): the cardio card loads on its own (workout chunk budget); it sits below the exercises.
+const CardioCard = lazy(() => import('./CardioCard').then((m) => ({ default: m.CardioCard })));
 import { CoachReport } from './CoachReportLazy';
 import { startingWeight } from '../../lib/training/cycleGoal';
 import { useUI } from '../../ui';
@@ -63,12 +65,6 @@ import {
   mergeOptions,
   repsShort,
   noteIntent,
-  estimateCalibration,
-  isFirstEstimateSet,
-  lightestOptions,
-  usefulLoadOptions,
-  noteLoad,
-  needMoreTime,
   NO_CHANGE,
   type CheckinOption,
   type CheckinFlag,
@@ -78,7 +74,7 @@ import { UnitSwitch } from './SetupView';
 import { fmtBoth, fmtIn, fromDisplay, fmtRest } from './units';
 import { useCloudPaired } from '../../hooks/useCoach';
 import { t22 } from '../../i18n/s22';
-import { t27 } from '../../i18n/s27';
+import { useS27 } from './useS27';
 
 const LIFT_KEY: Record<LiftId, StringKey> = { squat: 'exercise.squat', bench: 'exercise.bench', rdl: 'exercise.rdl', ohp: 'exercise.ohp' };
 
@@ -462,6 +458,8 @@ function LiveSession({
   const [swapNudge, setSwapNudge] = useState<number | null>(null);
   /** Story 27 (OBS-62FA80): Philip's line after a first-time estimate was re-set from the first set. */
   const [calNote, setCalNote] = useState<{ index: number; text: string } | null>(null);
+  // Story 27 (D-050): its fixes load with the session (own lazy chunk); null only for the first moment.
+  const s27 = useS27();
   const [restEnds, setRestEnds] = useState<number | null>(null);
   // Story 8: the header only shows whole minutes, so the session itself ticks once a minute.
   const now = useNow(60_000);
@@ -563,9 +561,9 @@ function LiveSession({
     setTimesUp(null);
     const i = restOf.current;
     const ex = i === null ? undefined : session.exercises[i];
-    if (i === null || !ex) return;
-    save(withEx(i, needMoreTime(ex, bar, program.weightUnit)));
-    setCalNote({ index: i, text: t27('rest.more') });
+    if (i === null || !ex || !s27) return;
+    save(withEx(i, s27.needMoreTime(ex, bar, program.weightUnit)));
+    setCalNote({ index: i, text: s27.t27w('rest.more') });
   };
   const restAfter = (i: number, sec: number) => {
     restOf.current = i;
@@ -623,10 +621,10 @@ function LiveSession({
     let options = usefulOptions(checkinOptions(flag, ex, order, laterCount(index), unitStep).map((o) => withPreview(o, ex)), ex);
     // Story 27 (OBS-03B5D8): already on the lightest weight: keep it, trim the reps, or swap.
     const nowKg = remainingWork(ex)[0]?.kg ?? undefined;
-    const lightest = (flag === 'heavy' ? lightestOptions(ex, options) : []).map((o) => (o.id === 'holdLight' && nowKg !== null ? { ...o, previewKg: nowKg } : o));
+    const lightest = (flag === 'heavy' && s27 ? s27.lightestOptions(ex, options) : []).map((o) => (o.id === 'holdLight' && nowKg !== null ? { ...o, previewKg: nowKg } : o));
     if (lightest.length) {
       options = [...lightest, ...options];
-      if (message === t('checkin.miss', { n: repsShort(ex, order) }) || message === t('checkin.rule.heavy') || message === t('checkin.rule.heavyMain')) message = t27('miss.light');
+      if (message === t('checkin.miss', { n: repsShort(ex, order) }) || message === t('checkin.rule.heavy') || message === t('checkin.rule.heavyMain')) message = s27 ? s27.t27w('miss.light') : message;
     }
     setPending(options.length ? { index, order, proposal: { message, options, source: 'rules' } } : null);
   };
@@ -638,8 +636,11 @@ function LiveSession({
   };
   // A load option that rounds back to today's weight (or to another option's weight) isn't a choice.
   // Story 27 (OBS-6CDF91): compared as he reads them (45.0 and 45.4 kg are both "100 lb").
-  const usefulOptions = (opts: (CheckinOption & { previewKg?: number })[], ex: SessionExercise) =>
-    usefulLoadOptions(opts, remainingWork(ex)[0]?.kg ?? null, (kg) => fmtIn(kg, unit));
+  const usefulOptions = (opts: (CheckinOption & { previewKg?: number })[], ex: SessionExercise) => {
+    const now = remainingWork(ex)[0]?.kg ?? null;
+    if (s27) return s27.usefulLoadOptions(opts, now, (kg) => fmtIn(kg, unit));
+    return opts.filter((o) => o.previewKg === undefined || o.id === 'ai' || o.previewKg !== now);
+  };
   const checkin = async (index: number, order: number, flag: CheckinFlag | null, note: string, ask: boolean, reps?: number) => {
     const ex = session.exercises[index];
     if (!ex) return;
@@ -671,7 +672,7 @@ function LiveSession({
     }
     // Story 27 (OBS-42E6EF): a note that names the weight he really used ("each side 5 lb", "2*5lb") gets
     // that weight as Philip's pick, on this set's log and the sets left. Answered on the phone, at once.
-    const said = !flag && note ? noteLoad(note, unit) : null;
+    const said = !flag && note && s27 ? s27.noteLoad(note, unit) : null;
     const info = infoFor(updated.exerciseId);
     const loaded = !info.noLoad && updated.prescription.some((x) => x.kind !== 'warmup' && x.kg !== null && x.kg > 0 && !x.assist);
     if (said && loaded && (!said.perHand || info.pair || updated.prescription.some((x) => x.perSide))) {
@@ -679,13 +680,13 @@ function LiveSession({
       setPending({
         index,
         order,
-        proposal: { message: t27('note.load', { w: fmtIn(setKg, unit) }), options: [{ id: 'noteLoad', group: 'load', scope: 'exercise', change: { ...NO_CHANGE, setKg }, previewKg: setKg }], source: 'rules' },
+        proposal: { message: s27!.t27w('note.load', { w: fmtIn(setKg, unit) }), options: [{ id: 'noteLoad', group: 'load', scope: 'exercise', change: { ...NO_CHANGE, setKg }, previewKg: setKg }], source: 'rules' },
       });
       return;
     }
     // Every note gets an answer right away: Gemini's when it is set up, otherwise Philip says when he answers.
-    if (ask && note && !flag && !(profile?.geminiKey || cloud)) {
-      setPending({ index, order, proposal: { message: t27('note.heard'), options: [], source: 'rules' } });
+    if (ask && note && !flag && !(profile?.geminiKey || cloud) && s27) {
+      setPending({ index, order, proposal: { message: s27.t27w('note.heard'), options: [], source: 'rules' } });
       return;
     }
     if (!(ask && note && (profile?.geminiKey || cloud))) return;
@@ -727,7 +728,7 @@ function LiveSession({
       }
     } catch {
       // No connection or a bad reply: Philip's rule options (if any) stay up; a plain note still gets an answer.
-      if (!flag) setPending({ index, order, proposal: { message: t27('note.offline'), options: [], source: 'rules' } });
+      if (!flag && s27) setPending({ index, order, proposal: { message: s27.t27w('note.offline'), options: [], source: 'rules' } });
     } finally {
       setThinking(null);
     }
@@ -736,16 +737,16 @@ function LiveSession({
   const missed = (index: number, order: number, ex: SessionExercise) => {
     // Story 27 (OBS-62FA80): the first set on a first-time estimate is a reading, not a miss. Philip re-sets
     // the sets left from it (heavier or lighter); a new machine calibrates itself (PB-8.6).
-    if (isFirstEstimateSet(ex, order)) {
-      const c = estimateCalibration(ex, order);
+    if (s27?.isFirstEstimateSet(ex, order)) {
+      const c = s27.estimateCalibration(ex, order);
       if (!c) {
-        if (!(ex.machineId && ex.machineRatio === undefined)) setCalNote({ index, text: t27('cal.same') });
+        if (!(ex.machineId && ex.machineRatio === undefined)) setCalNote({ index, text: s27.t27w('cal.same') });
         return;
       }
       const next = applyTodayChange(ex, c, bar, program.weightUnit);
       const p = remainingWork(next)[0];
       save(withEx(index, next));
-      if (p && p.kg !== null) setCalNote({ index, text: t27('cal.reset', { w: fmtIn(p.kg, unit), reps: p.targetReps ?? p.repMin }) });
+      if (p && p.kg !== null) setCalNote({ index, text: s27.t27w('cal.reset', { w: fmtIn(p.kg, unit), reps: p.targetReps ?? p.repMin }) });
       return;
     }
     const short = repsShort(ex, order);
@@ -945,7 +946,9 @@ function LiveSession({
           onAddLoad={(kg, reps) => setNextLoad(ex.exerciseId, session.id, kg, reps)}
         />
       ))}
-      <CardioCard cardio={cardio} cut={cycle.phase === 'lose'} treadmill={program.treadmill} budgetMin={program.availability?.strengthMin ?? SESSION_BUDGET_MIN} onChange={(next) => save({ ...session, cardio: next })} onTreadmill={(m) => updateTrainingProgram({ treadmill: m })} />
+      <Suspense fallback={null}>
+        <CardioCard cardio={cardio} cut={cycle.phase === 'lose'} treadmill={program.treadmill} budgetMin={program.availability?.strengthMin ?? SESSION_BUDGET_MIN} onChange={(next) => save({ ...session, cardio: next })} onTreadmill={(m) => updateTrainingProgram({ treadmill: m })} />
+      </Suspense>
       <section className="card stack-sm" aria-label={tp('session.dayNote')}>
         <NoteField label={tp('session.dayNote')} value={session.note ?? ''} savedAt={session.noteSavedAt ?? null} testId="day-note" onSave={(note) => save({ ...session, note, noteSavedAt: Date.now() })} />
       </section>
@@ -982,9 +985,11 @@ function LiveSession({
             })()}
           </span>
           <span className="row rest-up-actions">
-            <button type="button" className="btn btn-sm" onClick={moreTime} data-testid="rest-more">
-              {t27('rest.moreBtn')}
-            </button>
+            {s27 && (
+              <button type="button" className="btn btn-sm" onClick={moreTime} data-testid="rest-more">
+                {s27.t27w('rest.moreBtn')}
+              </button>
+            )}
             <button type="button" className="btn btn-sm" onClick={() => setTimesUp(null)}>
               {t('session.timesUpDismiss')}
             </button>

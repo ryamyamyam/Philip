@@ -2,7 +2,8 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { QaFeedbackDB } from './db';
-import { addAttachments, archiveForPrompt, createObservation, ensureDefaultProject, loadPromptScreenshots, savePrompt } from './repository';
+import { addAttachments, archiveForPrompt, createObservation, ensureDefaultProject, savePrompt } from './repository';
+import { loadPromptScreenshots } from './prompt/shareFiles';
 
 const png = (bytes = 10) => new Blob([new Uint8Array(bytes)], { type: 'image/png' });
 

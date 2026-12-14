@@ -14,8 +14,8 @@ import { historyFor, loadProfileFrom, roundingFor, sessionLoadCheck, traitsOf } 
 import { pushback } from '../../lib/playbook/loads';
 import { beep, cancelRestAlert, pushConfig, type StoredSubscription } from '../../services/restPush';
 import { newId } from '../../db/db';
-import type { CycleRecord, SessionExercise, TmRecord, TrainingProgram, WorkoutSession } from '../../db/types';
-import { incrementKg } from '../../lib/training/plates';
+import type { ActualSet, CycleRecord, SessionExercise, TmRecord, TrainingProgram, WorkoutSession } from '../../db/types';
+import { incrementKg, roundToStep } from '../../lib/training/plates';
 import { barAt, defaultGymId, LEAVE_ASK_MIN, memoryKey, shouldAskLeave } from '../../lib/training/machines';
 import { t, type StringKey } from '../../i18n';
 import { tp, type PlaybookKey } from '../../i18n/playbook';
@@ -63,6 +63,12 @@ import {
   mergeOptions,
   repsShort,
   noteIntent,
+  estimateCalibration,
+  isFirstEstimateSet,
+  lightestOptions,
+  usefulLoadOptions,
+  noteLoad,
+  NO_CHANGE,
   type CheckinOption,
   type CheckinFlag,
   type ReviewItem,
@@ -71,6 +77,7 @@ import { UnitSwitch } from './SetupView';
 import { fmtBoth, fmtIn, fromDisplay, fmtRest } from './units';
 import { useCloudPaired } from '../../hooks/useCoach';
 import { t22 } from '../../i18n/s22';
+import { t27 } from '../../i18n/s27';
 
 const LIFT_KEY: Record<LiftId, StringKey> = { squat: 'exercise.squat', bench: 'exercise.bench', rdl: 'exercise.rdl', ohp: 'exercise.ohp' };
 
@@ -452,6 +459,8 @@ function LiveSession({
   const [thinking, setThinking] = useState<number | null>(null);
   /** Story 22 (OBS-E46BD9): the exercise whose note named another machine (its swap list opens). */
   const [swapNudge, setSwapNudge] = useState<number | null>(null);
+  /** Story 27 (OBS-62FA80): Philip's line after a first-time estimate was re-set from the first set. */
+  const [calNote, setCalNote] = useState<{ index: number; text: string } | null>(null);
   const [restEnds, setRestEnds] = useState<number | null>(null);
   // Story 8: the header only shows whole minutes, so the session itself ticks once a minute.
   const now = useNow(60_000);
@@ -599,7 +608,14 @@ function LiveSession({
   const unitStep = incrementKg(program.weightUnit);
   const laterCount = (index: number) => session.exercises.filter((e, i) => i > index && !e.skipped && remainingWork(e).length > 0).length;
   const offer = (index: number, order: number, ex: SessionExercise, flag: CheckinFlag, message: string) => {
-    const options = usefulOptions(checkinOptions(flag, ex, order, laterCount(index), unitStep).map((o) => withPreview(o, ex)), ex);
+    let options = usefulOptions(checkinOptions(flag, ex, order, laterCount(index), unitStep).map((o) => withPreview(o, ex)), ex);
+    // Story 27 (OBS-03B5D8): already on the lightest weight: keep it, trim the reps, or swap.
+    const nowKg = remainingWork(ex)[0]?.kg ?? undefined;
+    const lightest = (flag === 'heavy' ? lightestOptions(ex, options) : []).map((o) => (o.id === 'holdLight' && nowKg !== null ? { ...o, previewKg: nowKg } : o));
+    if (lightest.length) {
+      options = [...lightest, ...options];
+      if (message === t('checkin.miss', { n: repsShort(ex, order) }) || message === t('checkin.rule.heavy') || message === t('checkin.rule.heavyMain')) message = t27('miss.light');
+    }
     setPending(options.length ? { index, order, proposal: { message, options, source: 'rules' } } : null);
   };
   const withPreview = (o: CheckinOption, ex: SessionExercise): CheckinOption & { previewKg?: number } => {
@@ -609,27 +625,26 @@ function LiveSession({
     return kg !== null && kg !== undefined ? { ...o, previewKg: kg } : o;
   };
   // A load option that rounds back to today's weight (or to another option's weight) isn't a choice.
-  const usefulOptions = (opts: (CheckinOption & { previewKg?: number })[], ex: SessionExercise) => {
-    const now = remainingWork(ex)[0]?.kg ?? null;
-    const seen = new Set<number>();
-    return opts.filter((o) => {
-      if (o.previewKg === undefined || o.id === 'ai') return true;
-      if (o.previewKg === now || seen.has(o.previewKg)) return false;
-      seen.add(o.previewKg);
-      return true;
-    });
-  };
-  const checkin = async (index: number, order: number, flag: CheckinFlag | null, note: string, ask: boolean) => {
+  // Story 27 (OBS-6CDF91): compared as he reads them (45.0 and 45.4 kg are both "100 lb").
+  const usefulOptions = (opts: (CheckinOption & { previewKg?: number })[], ex: SessionExercise) =>
+    usefulLoadOptions(opts, remainingWork(ex)[0]?.kg ?? null, (kg) => fmtIn(kg, unit));
+  const checkin = async (index: number, order: number, flag: CheckinFlag | null, note: string, ask: boolean, reps?: number) => {
     const ex = session.exercises[index];
     if (!ex) return;
-    const logged = ex.actual.map((a) => (a.order === order ? { ...a, flag: flag ?? undefined, note: note || undefined, pain: a.pain || flag === 'pain' } : a));
+    // Story 27 (OBS-03B5D8): "Too heavy" brings the reps he got; the set's weight is the order's unless he typed one.
+    const ordered = ex.prescription.find((x) => x.order === order);
+    const withReps = (a: ActualSet): ActualSet => (reps === undefined ? a : { ...a, reps, kg: a.kg ?? ordered?.kg ?? null });
+    const logged = ex.actual.map((a) => (a.order === order ? { ...withReps(a), flag: flag ?? undefined, note: note || undefined, pain: a.pain || flag === 'pain' } : a));
     const updated = { ...ex, actual: logged };
     save({ ...session, exercises: session.exercises.map((e, i) => (i === index ? updated : e)) });
     if (flag === 'pain') {
       setPending(null);
       return; // Hurts: the exercise stops with plain text, no proposal.
     }
-    if (flag) offer(index, order, updated, flag, flag === 'stop' ? t22(updated.slot === 'main' ? 'rule.stopMain' : 'rule.stop') : t(`checkin.rule.${flag}${updated.slot === 'main' ? 'Main' : ''}` as StringKey));
+    if (flag) {
+      const shortBy = flag === 'heavy' && reps !== undefined ? repsShort(updated, order) : 0;
+      offer(index, order, updated, flag, flag === 'stop' ? t22(updated.slot === 'main' ? 'rule.stopMain' : 'rule.stop') : shortBy >= 2 ? t('checkin.miss', { n: shortBy }) : t(`checkin.rule.${flag}${updated.slot === 'main' ? 'Main' : ''}` as StringKey));
+    }
     // Story 22: a typed note is read on the phone first. "No more sets" ends the exercise as Philip's pick
     // (OBS-C76DE3); "I'm on another machine" opens the swap list (OBS-E46BD9). Neither waits for Gemini.
     const intent = !flag && note ? noteIntent(note) : null;
@@ -640,6 +655,25 @@ function LiveSession({
     if (intent === 'machine' && updated.slot !== 'main') {
       setPending(null);
       setSwapNudge(index);
+      return;
+    }
+    // Story 27 (OBS-42E6EF): a note that names the weight he really used ("each side 5 lb", "2*5lb") gets
+    // that weight as Philip's pick, on this set's log and the sets left. Answered on the phone, at once.
+    const said = !flag && note ? noteLoad(note, unit) : null;
+    const info = infoFor(updated.exerciseId);
+    const loaded = !info.noLoad && updated.prescription.some((x) => x.kind !== 'warmup' && x.kg !== null && x.kg > 0 && !x.assist);
+    if (said && loaded && (!said.perHand || info.pair || updated.prescription.some((x) => x.perSide))) {
+      const setKg = info.barbell ? said.kg : roundToStep(said.kg, program.weightUnit) || said.kg;
+      setPending({
+        index,
+        order,
+        proposal: { message: t27('note.load', { w: fmtIn(setKg, unit) }), options: [{ id: 'noteLoad', group: 'load', scope: 'exercise', change: { ...NO_CHANGE, setKg }, previewKg: setKg }], source: 'rules' },
+      });
+      return;
+    }
+    // Every note gets an answer right away: Gemini's when it is set up, otherwise Philip says when he answers.
+    if (ask && note && !flag && !(profile?.geminiKey || cloud)) {
+      setPending({ index, order, proposal: { message: t27('note.heard'), options: [], source: 'rules' } });
       return;
     }
     if (!(ask && note && (profile?.geminiKey || cloud))) return;
@@ -680,13 +714,28 @@ function LiveSession({
         setPending(options.length || reply.message ? { index, order, proposal: { message: reply.message || t('checkin.geminiFallbackLine'), options, source: 'gemini' } } : null);
       }
     } catch {
-      // No connection or a bad reply: Philip's rule options (if any) stay up.
+      // No connection or a bad reply: Philip's rule options (if any) stay up; a plain note still gets an answer.
+      if (!flag) setPending({ index, order, proposal: { message: t27('note.offline'), options: [], source: 'rules' } });
     } finally {
       setThinking(null);
     }
   };
   // OBS-2C086C: a set logged 2+ reps under the order gets Philip's fixes straight away, unasked.
   const missed = (index: number, order: number, ex: SessionExercise) => {
+    // Story 27 (OBS-62FA80): the first set on a first-time estimate is a reading, not a miss. Philip re-sets
+    // the sets left from it (heavier or lighter); a new machine calibrates itself (PB-8.6).
+    if (isFirstEstimateSet(ex, order)) {
+      const c = estimateCalibration(ex, order);
+      if (!c) {
+        if (!(ex.machineId && ex.machineRatio === undefined)) setCalNote({ index, text: t27('cal.same') });
+        return;
+      }
+      const next = applyTodayChange(ex, c, bar, program.weightUnit);
+      const p = remainingWork(next)[0];
+      save(withEx(index, next));
+      if (p && p.kg !== null) setCalNote({ index, text: t27('cal.reset', { w: fmtIn(p.kg, unit), reps: p.targetReps ?? p.repMin }) });
+      return;
+    }
     const short = repsShort(ex, order);
     if (short < 2 || remainingWork(ex).length === 0) return;
     // Story 22 (OBS-C76DE3): he already said he's done on this set: end it, don't ask for lighter sets.
@@ -704,7 +753,18 @@ function LiveSession({
     if (!pending) return;
     const ex = session.exercises[pending.index];
     if (!ex) return;
-    const { exercise, laterRestSec } = mergeOptions(picked);
+    // Story 27 (OBS-03B5D8): "Swap to an easier exercise" opens the swap list for this exercise.
+    if (picked.some((o) => o.id === 'swapEasier')) setSwapNudge(pending.index);
+    const { exercise, laterRestSec } = mergeOptions(picked.filter((o) => o.id !== 'swapEasier'));
+    // Story 27 (OBS-42E6EF): the weight from his note is also what this set's log says.
+    const said = picked.find((o) => o.id === 'noteLoad')?.change.setKg;
+    if (said !== undefined) {
+      const fixed = { ...ex, actual: ex.actual.map((a) => (a.order === pending.order ? { ...a, kg: said } : a)) };
+      const next = applyTodayChange(fixed, exercise, bar, program.weightUnit);
+      void applyCheckin({ ...session, exercises: session.exercises.map((e, i) => (i === pending.index ? next : e)) });
+      setPending(null);
+      return;
+    }
     const next = isNoChange(exercise) ? ex : applyTodayChange(ex, exercise, bar, program.weightUnit);
     const exercises = addLaterRest(
       session.exercises.map((e, i) => (i === pending.index ? next : e)),
@@ -859,9 +919,9 @@ function LiveSession({
           extra={pairLine(i, ex)}
           onSwap={(to, keep) => swap(i, to, keep)}
           swapNudge={swapNudge === i}
-          notice={ex.slot === 'main' && mainLater ? t22('order.afterWork') : null}
+          notice={calNote?.index === i ? calNote.text : ex.slot === 'main' && mainLater ? t22('order.afterWork') : null}
           swapPreviewKg={(to) => swapPreview(i, to)}
-          onCheckin={(order, flag, note, ask) => void checkin(i, order, flag, note, ask)}
+          onCheckin={(order, flag, note, ask, reps) => void checkin(i, order, flag, note, ask, reps)}
           onMissed={(order, next) => missed(i, order, next)}
           proposal={pending?.index === i ? pending.proposal : null}
           proposalOrder={pending?.index === i ? pending.order : null}

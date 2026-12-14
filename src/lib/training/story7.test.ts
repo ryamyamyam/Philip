@@ -66,10 +66,11 @@ describe('cardio finisher (OBS-93A8C0)', () => {
 });
 
 describe('dumbbell pairs (OBS-C94181)', () => {
+  // Story 27 (OBS-42E6EF): kickbacks are done with a dumbbell in each hand ("2 × 5 lb").
   it('marks two-dumbbell exercises, not single-dumbbell or machine ones', () => {
     const info = EXERCISES as Record<string, { pair?: boolean }>;
-    for (const id of ['incline-db-press', 'db-curl', 'db-lateral-raise', 'cs-db-row', 'bulgarian-split-squat']) expect(info[id]?.pair).toBe(true);
-    for (const id of ['single-arm-db-row', 'goblet-squat', 'db-kickback', 'cable-curl', 'bench', 'single-leg-db-calf-raise']) expect(info[id]?.pair).toBeUndefined();
+    for (const id of ['incline-db-press', 'db-curl', 'db-lateral-raise', 'cs-db-row', 'bulgarian-split-squat', 'db-kickback']) expect(info[id]?.pair).toBe(true);
+    for (const id of ['single-arm-db-row', 'goblet-squat', 'cable-curl', 'bench', 'single-leg-db-calf-raise']) expect(info[id]?.pair).toBeUndefined();
   });
 
   it('keeps the stored weight per hand (incline DB press at bench TM 90 is 25 kg per hand)', () => {

@@ -1065,3 +1065,45 @@
 .food-suggest-item:active {
   background: var(--color-surface-2);
 }
+
+/* Story 27: the Big 4 charts are drawn at their real size, as smooth lines (no pixel steps). */
+.tl-tile .tl-chart-box {
+  order: 1;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: block;
+  height: 32px;
+}
+.tl-tile .tl-tile-nums {
+  order: 2;
+}
+.tl-chart-box .tl-chart {
+  display: block;
+  overflow: visible;
+}
+.tl-plan {
+  fill: none;
+  stroke: var(--color-text-3);
+  stroke-width: 1.5;
+  stroke-dasharray: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.7;
+}
+.tl-actual {
+  fill: none;
+  stroke: var(--color-label);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tl-actual-dot {
+  fill: var(--color-label);
+  stroke: var(--color-surface);
+  stroke-width: 1.5;
+}
+.tl-today {
+  stroke: var(--color-notable);
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+}

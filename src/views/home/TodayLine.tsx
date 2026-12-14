@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { setMeta } from '../../db/repo';
 import type { CycleRecord, WorkoutSession, YMD } from '../../db/types';
 import { useMeta } from '../../hooks/useData';
@@ -121,49 +121,79 @@ function strengthAria(rows: readonly LiftRow[], wl: (kg: number) => string): str
 
 /* ---------------- Charts (inline SVG, design tokens, no library) ---------------- */
 
-const W = 320;
+/*
+ * Story 27: drawn at the size it shows. The old charts drew 320 units wide and were squeezed sideways
+ * into ~90 px (preserveAspectRatio none): dots became slivers, the today mark went under a pixel and
+ * the dashed plan broke into noise. Now the SVG's units are screen pixels (ResizeObserver), and the
+ * owner chose smooth lines over pixel steps: faint plan line, bold actual line, one dot for the latest lift.
+ */
 
 interface Scale {
   x: (d: YMD) => number;
   y: (v: number) => number;
 }
 
-function scale(win: { from: YMD; to: YMD }, lo: number, hi: number, h: number, pad = 3): Scale {
+export function scale(win: { from: YMD; to: YMD }, lo: number, hi: number, w: number, h: number, pad = 3): Scale {
   const days = Math.max(1, daysBetween(win.from, win.to));
   const span = hi - lo || 1;
   return {
-    x: (d) => Math.round((Math.min(days, Math.max(0, daysBetween(win.from, d))) / days) * (W - 2 * pad) + pad),
-    y: (v) => Math.round(h - pad - ((v - lo) / span) * (h - 2 * pad)),
+    x: (d) => (Math.min(days, Math.max(0, daysBetween(win.from, d))) / days) * (w - 2 * pad) + pad,
+    y: (v) => h - pad - ((v - lo) / span) * (h - 2 * pad),
   };
 }
 
-const path = (pts: readonly [number, number][]) => pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join(' ');
+const r1 = (n: number) => Math.round(n * 10) / 10;
+export const path = (pts: readonly [number, number][]) => pts.map(([x, y], i) => `${i ? 'L' : 'M'}${r1(x)} ${r1(y)}`).join(' ');
 
-function Frame({ h, children, label }: { h: number; children: ReactNode; label: string }) {
+/** Width of an element in CSS pixels, kept up to date (0 until measured). */
+function useWidth(): [(el: HTMLElement | null) => void, number] {
+  const [w, setW] = useState(0);
+  const obs = useRef<ResizeObserver | null>(null);
+  const ref = useCallback((el: HTMLElement | null) => {
+    obs.current?.disconnect();
+    if (!el) return;
+    setW(Math.floor(el.getBoundingClientRect().width));
+    if (typeof ResizeObserver === 'undefined') return;
+    obs.current = new ResizeObserver((entries) => {
+      const next = Math.floor(entries[0]?.contentRect.width ?? 0);
+      setW((cur) => (cur === next ? cur : next));
+    });
+    obs.current.observe(el);
+  }, []);
+  useEffect(() => () => obs.current?.disconnect(), []);
+  return [ref, w];
+}
+
+function Frame({ w, h, children, label }: { w: number; h: number; children: ReactNode; label: string }) {
   return (
-    <svg className="tl-chart" viewBox={`0 0 ${W} ${h}`} width="100%" height={h} role="img" aria-label={label} preserveAspectRatio="none">
+    <svg className="tl-chart" viewBox={`0 0 ${w} ${h}`} width={w} height={h} role="img" aria-label={label}>
       {children}
     </svg>
   );
 }
 
-function TodayMark({ x, h }: { x: number; h: number }) {
-  return <rect className="tl-today" x={x} y={0} width={2} height={h} shapeRendering="crispEdges" />;
+export function LiftChart({ row, win, today, w, h }: { row: LiftRow; win: { from: YMD; to: YMD }; today: YMD; w: number; h: number }) {
+  const vals = [...row.plan.map((p) => p[1]), ...row.points.map((p) => p[1])];
+  if (!vals.length || w < 24) return null;
+  const lo = Math.min(...vals);
+  const hi = Math.max(...vals);
+  const padV = Math.max((hi - lo) * 0.12, hi * 0.01, 0.5);
+  const s = scale(win, lo - padV, hi + padV, w, h, 4);
+  const plan = row.plan.map(([d, v]) => [s.x(d), s.y(v)] as [number, number]);
+  const pts = row.points.map(([d, v]) => [s.x(d), s.y(v)] as [number, number]);
+  const last = pts[pts.length - 1];
+  return (
+    <Frame w={w} h={h} label={t(LIFT_KEY[row.lift])}>
+      {today >= win.from && today <= win.to && <line className="tl-today" x1={r1(s.x(today))} x2={r1(s.x(today))} y1={0} y2={h} />}
+      {plan.length > 1 && <path className="tl-plan" d={path(plan)} />}
+      {pts.length > 1 && <path className="tl-actual" d={path(pts)} />}
+      {last && <circle className="tl-actual-dot" cx={r1(last[0])} cy={r1(last[1])} r={3} />}
+    </Frame>
+  );
 }
 
 function LiftTile({ row, win, today, wl }: { row: LiftRow; win: { from: YMD; to: YMD }; today: YMD; wl: (kg: number) => string }) {
-  const h = 30;
-  const vals = [...row.plan.map((p) => p[1]), ...row.points.map((p) => p[1])];
-  const lo = vals.length ? Math.min(...vals) * 0.97 : 0;
-  const hi = vals.length ? Math.max(...vals) * 1.03 : 1;
-  const s = scale(win, lo, hi, h, 2);
-  // Weekly steps: horizontal to the next week, then up.
-  const steps: [number, number][] = [];
-  row.plan.forEach(([d, v], i) => {
-    const x = s.x(d);
-    if (i > 0) steps.push([x, steps[steps.length - 1]?.[1] ?? s.y(v)]);
-    steps.push([x, s.y(v)]);
-  });
+  const [ref, w] = useWidth();
   return (
     <span className="tl-tile">
       <span className="tl-tile-head">
@@ -171,17 +201,12 @@ function LiftTile({ row, win, today, wl }: { row: LiftRow; win: { from: YMD; to:
         <Pill status={row.status} />
       </span>
       <span className="tl-chart-wrap">
-      <span className="tl-tile-nums num small" aria-hidden="true">
-        {t17('line.tileNums', { exp: row.expected !== null ? wl(row.expected) : '–', now: row.actual !== null ? wl(row.actual) : '–' })}
-      </span>
-      {vals.length > 0 && (
-        <Frame h={h} label={t(LIFT_KEY[row.lift])}>
-          {steps.length > 1 && <path className="tl-plan" d={path(steps)} vectorEffect="non-scaling-stroke" />}
-          {row.points.map(([d, v]) => <rect key={d} className="tl-actual-dot" x={s.x(d) - 2} y={s.y(v) - 2} width={5} height={5} shapeRendering="crispEdges" />)}
-          {row.points.length > 1 && <path className="tl-actual" d={path(row.points.map(([d, v]) => [s.x(d), s.y(v)]))} vectorEffect="non-scaling-stroke" />}
-          {today >= win.from && today <= win.to && <TodayMark x={s.x(today)} h={h} />}
-        </Frame>
-      )}
+        <span className="tl-tile-nums num small" aria-hidden="true">
+          {t17('line.tileNums', { exp: row.expected !== null ? wl(row.expected) : '–', now: row.actual !== null ? wl(row.actual) : '–' })}
+        </span>
+        <span className="tl-chart-box" ref={ref}>
+          <LiftChart row={row} win={win} today={today} w={w} h={32} />
+        </span>
       </span>
     </span>
   );

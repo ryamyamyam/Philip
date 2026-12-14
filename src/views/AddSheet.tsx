@@ -15,6 +15,7 @@ import { sumMacros } from '../lib/nutrition';
 import { useUI, type SheetState } from '../ui';
 import { fromSavedMeal, manualItem } from './photo/reviewModel';
 import { useTextFood } from './photo/useTextFood';
+import { applySuggestion, type FoodSuggestion } from '../lib/foodSuggest';
 
 type ReviewState = Extract<SheetState, { kind: 'review' }>;
 
@@ -23,7 +24,23 @@ type ReviewState = Extract<SheetState, { kind: 'review' }>;
  * behind "Enter yourself", and inside the Add food sheet (Meals). Every path ends in the review
  * sheet, where the meal is chosen and the save is confirmed.
  */
-export function AddPanel({ date, meal, autoFocus = false }: { date: YMD; meal: Meal; autoFocus?: boolean }) {
+export function AddPanel({
+  date,
+  meal,
+  autoFocus = false,
+  rows,
+  suggest,
+  onReview,
+}: {
+  date: YMD;
+  meal: Meal;
+  autoFocus?: boolean;
+  rows?: number;
+  /** Story 27: suggestions from his history while he types (the "Enter yourself" page). */
+  suggest?: (text: string) => FoodSuggestion[];
+  /** Story 27: called right before the review sheet opens (the page goes back to the Meal log). */
+  onReview?: () => void;
+}) {
   const { openSheet } = useUI();
   const toast = useToast();
   const meals = useSavedMeals();
@@ -31,8 +48,14 @@ export function AddPanel({ date, meal, autoFocus = false }: { date: YMD; meal: M
   const [deleting, setDeleting] = useState<SavedMeal | null>(null);
   const textFood = useTextFood();
 
-  const review = (extra: Partial<ReviewState> & Pick<ReviewState, 'items'>) =>
+  const review = (extra: Partial<ReviewState> & Pick<ReviewState, 'items'>) => {
+    onReview?.();
     openSheet({ kind: 'review', date, meal, provider: 'gemini', model: '', notes: [], analyzedAt: Date.now(), ...extra });
+  };
+  const pickSaved = (id: string) => {
+    const m = meals?.find((x) => x.id === id);
+    if (m) review({ items: fromSavedMeal(m.items), savedMealId: m.id, title: m.name });
+  };
 
   // Typed text → review list. AI optional: falls back to a local parse, never blocks saving.
   const onText = async (text: string) => {
@@ -53,7 +76,7 @@ export function AddPanel({ date, meal, autoFocus = false }: { date: YMD; meal: M
 
   return (
     <div className="stack">
-      <FoodTextBox onSend={onText} busy={busy} autoFocus={autoFocus} />
+      <FoodTextBox onSend={onText} busy={busy} autoFocus={autoFocus} rows={rows} suggest={suggest} apply={suggest ? applySuggestion : undefined} onPickSaved={pickSaved} />
 
       {meals && meals.length > 0 && (
         <section className="stack-sm" aria-labelledby="saved-meals-h">

@@ -164,6 +164,7 @@ export const en = {
   'add.textLabel': 'Describe what you ate',
   'add.textPlaceholder': '2 eggs, 150 g rice, 1 tbsp olive oil',
   'add.textSend': 'Send',
+  'add.suggestions': 'From your past meals',
   'add.textLocal': 'No Gemini key, so I split it into rows. Fill in what’s missing.',
   'add.textNothing': 'Gemini found no food in that. I split it into rows. Fill in what’s missing.',
   'add.textFallback': '{reason} I split it into rows instead. Fill in what’s missing.',

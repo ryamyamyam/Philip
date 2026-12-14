@@ -1019,3 +1019,49 @@
 .tl-empty {
   cursor: default;
 }
+
+/* Story 27: "Enter yourself" page (#/meals/type): the box at the top, suggestions right under it. */
+.view-type-food {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.type-food-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.type-food-head .btn {
+  align-self: flex-start;
+  min-height: var(--touch);
+}
+.food-text {
+  flex-wrap: wrap;
+}
+.food-suggest {
+  flex: 1 0 100%;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: var(--border-frame) solid var(--color-border);
+  background: var(--color-surface);
+}
+.food-suggest li + li {
+  border-top: 1px solid var(--color-border);
+}
+.food-suggest-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--touch);
+  padding: var(--space-2) var(--space-3);
+  background: none;
+  border: 0;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+}
+.food-suggest-item:active {
+  background: var(--color-surface-2);
+}

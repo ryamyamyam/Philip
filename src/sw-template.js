@@ -62,6 +62,10 @@ self.addEventListener('push', (event) => {
   } catch {
     data = {};
   }
+  // Story 27 (OBS-7E4681): tell an open Philip a push arrived, so Settings › Send a test can say it reached the phone.
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((wins) => wins.forEach((w) => w.postMessage({ type: 'push-seen', kind: data.type || '' }))),
+  );
   // Story 11: "Philip has your plan." when a queued goal plan is ready (opens Home, which shows it).
   if (data.type === 'coach') {
     event.waitUntil(

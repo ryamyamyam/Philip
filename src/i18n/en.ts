@@ -871,6 +871,8 @@ export const en = {
   'home.line.goalOfftrack': 'We drifted off the plan a little. Give me a minute and I’ll steer us back.',
   'home.line.goalReady': 'Your next plan is ready. Have a look, then we go.',
   'home.line.goalWaiting': 'I’m working on your plan. You’ll get a ping when it’s ready.',
+  'home.line.away': '{n} days without a workout. Were you away? Tell me and I fix the schedule.',
+  'home.awayAction': 'Tell Philip',
   'home.line.weighIn': 'A week without a weigh-in. Hop on the scale, I miss the data.',
   'home.goalAction': 'Next goal',
   'home.line.calib': 'Two weeks off the planned pace. I have a small calorie fix ready.',

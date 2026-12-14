@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { DialogBar } from '../components/DialogBar';
 import { GymCharacter } from '../components/GymCharacter';
 import { Icon } from '../components/Icon';
@@ -88,6 +88,31 @@ export function HomeView() {
 
   const cycle = cycles?.find((c) => c.index === program?.currentCycle) ?? null;
   const card: WorkoutCardState | null = program === undefined || !sessions ? null : workoutCardState(program, sessions, today, cycle?.breaks);
+  // Story 27 (OBS-999EE1, PB-9.1): a missed training day and 2+ days without a workout: Philip asks on Home
+  // too, and the answer is on the Workout screen. The gap check loads after the first paint (D-030).
+  const [awayDays, setAwayDays] = useState<number | null>(null);
+  useEffect(() => {
+    if (!program || !cycle || !sessions || card?.kind !== 'next') {
+      setAwayDays(null);
+      return;
+    }
+    let live = true;
+    void import('../lib/training/breaks').then((m) => {
+      const gap = m.gapToAsk({
+        today,
+        sessions,
+        cycleStart: fmtYmd(cycle.startedAt),
+        trainingDays: program.trainingDays,
+        weekDays: program.weekDays ?? null,
+        breaks: cycle.breaks,
+        dismissedFrom: cycle.breakAskDismissed ?? null,
+      });
+      if (live) setAwayDays(gap ? m.breakDays(gap) : null);
+    });
+    return () => {
+      live = false;
+    };
+  }, [program, cycle, sessions, today, card?.kind]);
   const calibAsk = !!calib && !goalAsk(goal) && card?.kind !== 'resume';
 
   const goToMeals = () => {
@@ -178,10 +203,14 @@ export function HomeView() {
               ? { label: t(goal?.pending?.kind === 'offtrack' && goal.open?.status !== 'ready' ? 'home.goalActionOff' : 'home.goalAction'), onClick: () => openSheet({ kind: 'goal' }) }
               : calibAsk
                 ? { label: t('home.calibAction'), onClick: () => openSheet({ kind: 'calibrate' }) }
-                : { label: t('home.ask'), onClick: () => navigate('ask') }
+                : awayDays !== null
+                  ? { label: t('home.awayAction'), onClick: () => navigate('workout') }
+                  : { label: t('home.ask'), onClick: () => navigate('ask') }
           }
         >
-          {t(goalLineKey(goal) ?? (calibAsk ? 'home.line.calib' : null) ?? weighInLine(weights ?? [], today, card) ?? homeLine(card, rem))}
+          {goalLineKey(goal) || calibAsk || awayDays === null
+            ? t(goalLineKey(goal) ?? (calibAsk ? 'home.line.calib' : null) ?? weighInLine(weights ?? [], today, card) ?? homeLine(card, rem))
+            : t('home.line.away', { n: awayDays })}
         </DialogBar>
       </div>
     </div>

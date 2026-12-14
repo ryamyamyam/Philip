@@ -62,12 +62,13 @@ const gapInput = (sessions: readonly WorkoutSession[], extra: object = {}) => ({
 
 describe('Story 20 §2: Philip asks about past gaps by himself', () => {
   it('finds the owner’s gap; today’s check sees nothing right before today', () => {
-    expect(pastGaps(gapInput(LOG))).toEqual([GAP]);
+    // Story 27 (PB-9.1 at 2 days): the 3-day gap with a missed training day before it counts too.
+    expect(pastGaps(gapInput(LOG))).toEqual([GAP, { start: '2026-11-13', end: '2026-11-15' }]);
     expect(gapToAsk(gapInput(LOG))).toBeNull();
   });
   it('asks once per gap, and never for gaps a break touches or short ones', () => {
-    expect(pastGaps(gapInput(LOG, { dismissed: [GAP.start] }))).toEqual([]);
-    expect(pastGaps(gapInput(LOG, { breaks: [{ start: '2026-11-20', end: '2026-11-22' }] }))).toEqual([]);
+    expect(pastGaps(gapInput(LOG, { dismissed: [GAP.start, '2026-11-13'] }))).toEqual([]);
+    expect(pastGaps(gapInput(LOG, { dismissed: ['2026-11-13'], breaks: [{ start: '2026-11-20', end: '2026-11-22' }] }))).toEqual([]);
     expect(pastGaps(gapInput(LOG.filter((s) => s.date !== '2026-11-16')))).toEqual([{ start: '2026-11-13', end: '2026-11-26' }]);
   });
   it('"No" is remembered for every gap (breakAskDismissedAll)', async () => {

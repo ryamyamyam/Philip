@@ -17,6 +17,7 @@ export function watchMeals(): void {
     // After the write's transaction; a network call never runs inside it.
     setTimeout(() => void import('../services/reminders').then((m) => m.mealLogged(entry.date, entry.meal)), 0);
   });
-  // Each app open: settings (time zone, wording) and meals already logged today (offline logs).
-  setTimeout(() => void import('../services/reminders').then((m) => m.resyncReminders()), 3000);
+  // Each app open: the push subscription is checked and renewed if iOS dropped it (Story 27), then the
+  // settings (time zone, wording) and meals already logged today (offline logs) go to the Worker.
+  setTimeout(() => void import('../services/reminders').then((m) => m.healAndResync()), 3000);
 }

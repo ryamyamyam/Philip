@@ -281,8 +281,11 @@ export const isHardRir = (rir: number): boolean => rir <= PB_EFFORT.hardMaxRir;
  * training max to 90 %. Light activity or training elsewhere counts one tier softer. `practice`
  */
 export const PB_BREAK = {
-  /** Ask "Were you away?" once the gap since the last workout is at least this many days. */
-  askAfterDays: 5,
+  /**
+   * Ask "Were you away?" once the gap since the last workout is at least this many days (and a planned
+   * training day was missed). Story 27 (owner 2026-12-14, OBS-999EE1): 2, was 5.
+   */
+  askAfterDays: 2,
   /** Tiers by days away (From–To inclusive), first match wins. */
   tiers: [
     { id: 'deload', maxDays: 7, loadPct: 1, volume: 1, weeks: 0, tmPct: null },

@@ -10,10 +10,11 @@ import { t } from '../i18n';
 import { t27 } from '../i18n/s27';
 import { todayYmd } from '../lib/date';
 import { fmtDate } from '../lib/format';
-import { buildFoodIndex, suggestFoods, type SuggestSource } from '../lib/foodSuggest';
+import { applySuggestion, buildFoodIndex, suggestFoods, type SuggestSource } from '../lib/foodSuggest';
 import { defaultMealFor } from '../lib/meals';
 import { useUI } from '../ui';
 import { AddPanel } from './AddSheet';
+import { SuggestBox } from './SuggestBox';
 
 export default function TypeFoodView() {
   const { date, navigate } = useUI();
@@ -47,7 +48,12 @@ export default function TypeFoodView() {
         <p className="small muted">{t27('type.for', { meal: t(`meal.${meal}`), date: date === todayYmd() ? t27('type.today') : fmtDate(date, 'weekday') })}</p>
       </header>
       <section className="card add-inline" aria-label={t('add.title')}>
-        <AddPanel date={date} meal={meal} autoFocus rows={4} suggest={suggest} onReview={() => navigate('meals')} />
+        <AddPanel
+          date={date}
+          meal={meal}
+          onReview={() => navigate('meals')}
+          renderBox={(onSend, busy, onPickSaved) => <SuggestBox onSend={onSend} busy={busy} autoFocus rows={4} suggest={suggest} apply={applySuggestion} onPickSaved={onPickSaved} />}
+        />
       </section>
     </div>
   );

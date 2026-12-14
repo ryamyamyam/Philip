@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { CategoryChip } from '../components/CategoryChip';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { FoodTextBox } from '../components/FoodTextBox';
@@ -15,7 +15,6 @@ import { sumMacros } from '../lib/nutrition';
 import { useUI, type SheetState } from '../ui';
 import { fromSavedMeal, manualItem } from './photo/reviewModel';
 import { useTextFood } from './photo/useTextFood';
-import { applySuggestion, type FoodSuggestion } from '../lib/foodSuggest';
 
 type ReviewState = Extract<SheetState, { kind: 'review' }>;
 
@@ -28,16 +27,15 @@ export function AddPanel({
   date,
   meal,
   autoFocus = false,
-  rows,
-  suggest,
+  renderBox,
   onReview,
 }: {
   date: YMD;
   meal: Meal;
   autoFocus?: boolean;
-  rows?: number;
   /** Story 27: suggestions from his history while he types (the "Enter yourself" page). */
-  suggest?: (text: string) => FoodSuggestion[];
+  /** Story 27: the page's own text box (with suggestions) in place of the plain one. */
+  renderBox?: (onSend: (text: string) => Promise<void>, busy: boolean, onPickSaved: (id: string) => void) => ReactNode;
   /** Story 27: called right before the review sheet opens (the page goes back to the Meal log). */
   onReview?: () => void;
 }) {
@@ -76,7 +74,7 @@ export function AddPanel({
 
   return (
     <div className="stack">
-      <FoodTextBox onSend={onText} busy={busy} autoFocus={autoFocus} rows={rows} suggest={suggest} apply={suggest ? applySuggestion : undefined} onPickSaved={pickSaved} />
+      {renderBox ? renderBox(onText, busy, pickSaved) : <FoodTextBox onSend={onText} busy={busy} autoFocus={autoFocus} />}
 
       {meals && meals.length > 0 && (
         <section className="stack-sm" aria-labelledby="saved-meals-h">

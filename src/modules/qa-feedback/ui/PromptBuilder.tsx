@@ -6,13 +6,13 @@ import { copyText, promptFileName, saveTextFile, shareFiles } from '../browser';
 import { shortRef } from '../db';
 import { moveObservation, planFromAi, planFromFeatures, resolveGroups, type GroupPlan } from '../prompt/grouping';
 import { buildDevelopmentPrompt } from '../prompt/template';
+import { loadPromptScreenshots } from '../prompt/shareFiles';
 import {
   archiveForPrompt,
   unarchiveObservations,
   getObservationsByIds,
   getPrompt,
   listAttachments,
-  loadPromptScreenshots,
   markPromptExported,
   recentPrompts,
   regeneratePrompt,

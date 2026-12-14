@@ -25,7 +25,7 @@ import { buildSession } from '../../lib/training/session';
 import { fmtIn } from './units';
 import { infoFor } from '../../lib/training/sessionLog';
 import { useCycles } from '../../hooks/useData';
-import { cardioValue } from './CardioCard';
+import { cardioValue } from './cardioValue';
 import { CoachReport } from './CoachReportLazy';
 import { MoveWorkout } from './MoveWorkout';
 

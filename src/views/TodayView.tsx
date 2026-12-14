@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { BackupReminder } from '../components/BackupReminder';
 import { DateNav } from '../components/DateNav';
 import { ActionButton, ActionFileButton } from '../components/ActionButton';
-import { primeKeyboard } from '../components/FoodTextBox';
+import { primeKeyboard } from '../lib/keyboard';
 import { AmbientScene } from '../components/AmbientScene';
 import { DeckActions } from '../components/ControlDeck';
 import { TodayCard } from '../components/TodayCard';

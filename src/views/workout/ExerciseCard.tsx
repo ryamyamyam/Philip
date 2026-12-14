@@ -16,8 +16,7 @@ import { useLongPress } from './longPress';
 import { t17 } from '../../i18n/s17';
 import { SwapMore } from './SwapMore';
 import { t22 } from '../../i18n/s22';
-import { t27 } from '../../i18n/s27';
-import { whyMuscle } from '../../lib/training/whyLine';
+import { useS27, type S27 } from './useS27';
 import { t19 } from '../../i18n/s19';
 import { PB_BODYWEIGHT } from '../../lib/playbook/rules';
 
@@ -106,6 +105,7 @@ export interface ExerciseCardProps {
  * numbers, empty until he types or taps "As ordered"). The two never overwrite each other.
  */
 export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, onRest, onSwap, swapPreviewKg, swapNudge, notice, onCheckin, onMissed, proposal, proposalOrder, thinking, onAccept, onDecline, onReorder, strength, onAddLoad, onMachine, machinePanel, extra }: ExerciseCardProps) {
+  const s27 = useS27();
   const longPress = useLongPress(onReorder);
   const info = infoFor(stored.exerciseId);
   // Story 22 (OBS-70CF9A): a no-load move shows no added load, whatever an older order or log says.
@@ -199,7 +199,7 @@ export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, 
       <div className="ex-orders" aria-label={t('session.orders')}>
         <p className="ex-label">{t('session.orders')}</p>
         {cue && <p className="small ex-cue">{cue}</p>}
-        {slot && <p className="small muted ex-why">{whyText(ex.exerciseId, slot, day)}</p>}
+        {slot && <p className="small muted ex-why">{whyText(ex.exerciseId, slot, day, s27)}</p>}
         {slot && summaryLine(ex, { kind: loadKindOf(ex.exerciseId), pair }, unit) && <p className="ex-summary num">{summaryLine(ex, { kind: loadKindOf(ex.exerciseId), pair }, unit)}</p>}
         <BodyweightNote ex={ex} unit={unit} onAddLoad={onAddLoad} />
         {ex.prescription.some((p) => p.estimate) && (
@@ -632,10 +632,10 @@ function SetRow({
 }
 
 /** Story 27 (OBS-3E7166): the line follows the exercise; the slot's line only when no rule names its muscle. */
-function whyText(exerciseId: string, slot: Slot, day: Day): string {
+function whyText(exerciseId: string, slot: Slot, day: Day, s27: S27 | null): string {
   if (isExtraSlot(slot)) return t('why.extra');
-  const m = whyMuscle(exerciseId);
-  return m ? t27(`why.${m}`) : t(`why.D${day}-${slot}` as StringKey);
+  const m = s27?.whyMuscle(exerciseId);
+  return m && s27 ? s27.t27w(`why.${m}`) : t(`why.D${day}-${slot}` as StringKey);
 }
 
 const FLAG_KEY: Record<Exclude<CheckinFlag, 'stop'>, StringKey> = {
@@ -666,6 +666,7 @@ function CheckinPanel({
   timed: boolean;
   onSend: (flag: CheckinFlag | null, note: string, ask: boolean, reps?: number) => void;
 }) {
+  const s27 = useS27();
   const [flag, setFlag] = useState<CheckinFlag | null>(initialFlag);
   const [note, setNote] = useState(initialNote);
   // Story 27 (OBS-03B5D8): "Too heavy" first asks how many reps he got, then Philip decides from that.
@@ -700,7 +701,7 @@ function CheckinPanel({
       {askReps && (
         <div className="checkin-reps row" data-testid="heavy-reps">
           <label className="field">
-            <span className="field-label">{t27('heavy.ask')}</span>
+            <span className="field-label">{s27?.t27w('heavy.ask')}</span>
             <input
               className="input num"
               inputMode="numeric"
@@ -711,7 +712,7 @@ function CheckinPanel({
             />
           </label>
           <button type="button" className="btn btn-sm btn-primary" disabled={!repsOk} onClick={() => onSend('heavy', note.trim(), false, repsN)}>
-            {t27('heavy.send')}
+            {s27?.t27w('heavy.send')}
           </button>
         </div>
       )}
@@ -733,7 +734,7 @@ export interface CheckinProposal {
 }
 
 /** One option in words. Loads show the new weight; dumbbell pairs per hand. */
-function optionText(o: CheckinOption & { previewKg?: number }, unit: PlateUnit, pair: boolean): string {
+function optionText(o: CheckinOption & { previewKg?: number }, unit: PlateUnit, pair: boolean, s27: S27 | null): string {
   const c = o.change;
   const w = (kg: number) => (pair ? t('session.pair', { w: fmtIn(kg, unit) }) : fmtIn(kg, unit));
   if (o.id === 'ai') {
@@ -752,9 +753,9 @@ function optionText(o: CheckinOption & { previewKg?: number }, unit: PlateUnit, 
     if (o.previewKg !== undefined) return t(dir < 0 ? 'checkin.opt.drop' : 'checkin.opt.up', { w: w(o.previewKg) });
     return tp(dir < 0 ? 'checkin.change.rirLighter' : 'checkin.change.rirHeavier', { n: Math.abs(c.rirDelta ?? 0) || 1 });
   }
-  if (o.id === 'swapEasier') return t27('opt.swapEasier');
-  if (o.id === 'noteLoad' && o.previewKg !== undefined) return t27('opt.noteLoad', { w: w(o.previewKg) });
-  if (o.id === 'holdLight' && c.targetReps !== undefined && o.previewKg !== undefined) return t27('opt.holdLight', { w: w(o.previewKg), n: c.targetReps });
+  if (s27 && o.id === 'swapEasier') return s27.t27w('opt.swapEasier');
+  if (s27 && o.id === 'noteLoad' && o.previewKg !== undefined) return s27.t27w('opt.noteLoad', { w: w(o.previewKg) });
+  if (s27 && o.id === 'holdLight' && c.targetReps !== undefined && o.previewKg !== undefined) return s27.t27w('opt.holdLight', { w: w(o.previewKg), n: c.targetReps });
   if (c.targetReps !== undefined) return t(o.id === 'repsDown' || o.id === 'holdLight' ? 'checkin.opt.repsDown' : 'checkin.opt.repsUp', { n: c.targetReps });
   if (c.dropSets > 0) return t('checkin.opt.oneLess');
   if (c.restExtraSec < 0) return t('checkin.opt.restLess', { s: -c.restExtraSec });
@@ -779,6 +780,7 @@ function ProposalCard({
   onAccept?: (picked: readonly CheckinOption[]) => void;
   onDecline?: () => void;
 }) {
+  const s27 = useS27();
   const [picked, setPicked] = useState<string[]>(() => (proposal.options[0] ? [proposal.options[0].id] : []));
   const toggle = (o: CheckinOption) =>
     setPicked((cur) => {
@@ -803,7 +805,7 @@ function ProposalCard({
                   {picked.includes(o.id) ? '✓' : ''}
                 </span>
                 <span>
-                  {optionText(o, unit, pair)}
+                  {optionText(o, unit, pair, s27)}
                   {i === 0 ? <span className="small muted"> · {t('session.philipsPick')}</span> : null}
                 </span>
               </button>

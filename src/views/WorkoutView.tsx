@@ -21,7 +21,6 @@ import { useUI } from '../ui';
 import { SessionView } from './workout/SessionView';
 import { SetupView } from './workout/SetupView';
 import { WorkoutCalendar } from './workout/WorkoutCalendar';
-import { PlanView } from './workout/PlanView';
 import { gapToAsk, pastGaps } from '../lib/training/breaks';
 import { deloadQuestion } from '../lib/training/deload';
 import { canUndoSkip } from '../db/deloadRepo';
@@ -32,6 +31,8 @@ const AwayPrompt = lazy(() => import('./workout/TimeAway').then((m) => ({ defaul
 const TimeAwayPanel = lazy(() => import('./workout/TimeAway').then((m) => ({ default: m.TimeAwayPanel })));
 // Story 20 (PB-9.2): the deload question and its Undo load only when they show.
 const DeloadAsk = lazy(() => import('./workout/DeloadAsk'));
+// Story 27 (D-050): the Cycle plan screen loads on its own (workout chunk budget).
+const PlanView = lazy(() => import('./workout/PlanView').then((m) => ({ default: m.PlanView })));
 // Story 22: lazy, so the workout chunk has room (D-030 budgets).
 const StartCycleView = lazy(() => import('./workout/StartCycleView').then((m) => ({ default: m.StartCycleView })));
 const DeloadUndo = lazy(() => import('./workout/DeloadAsk').then((m) => ({ default: m.DeloadUndo })));
@@ -64,7 +65,9 @@ export default function WorkoutView({ plan = false }: { plan?: boolean }) {
     const choiceMap = loaded ? (Object.fromEntries(choices.map((c) => [c.slotKey, c.exerciseId])) as Record<string, ExerciseId>) : {};
     body =
       loaded && program && cycle ? (
-        <PlanView program={program} cycle={cycle} sessions={sessions} tmHistory={tmHistory} choices={choiceMap} />
+        <Suspense fallback={null}>
+          <PlanView program={program} cycle={cycle} sessions={sessions} tmHistory={tmHistory} choices={choiceMap} />
+        </Suspense>
       ) : loaded ? (
         <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose="phone" framing="bust" scale={2} className="pm-dialog-portrait" />}>
           {t('plan.noCycle')}

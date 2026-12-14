@@ -35,6 +35,14 @@ export const s27Strings = {
   // OBS-5A88D2: rest ran out
   'rest.moreBtn': 'I need more time',
   'rest.more': 'Noted. 30 seconds more rest on the sets left here, and I will look at your rest after the workout.',
+  // OBS-7E4681: notifications (plain words: settings and errors)
+  'push.waiting': 'Waiting for the test to reach this phone…',
+  'push.arrived': 'It reached this phone. Notifications work.',
+  'push.missing': 'Sent, but this phone did not receive it. Tap Reconnect to renew the connection, then test again.',
+  'push.lost': 'This phone lost its notification connection. Tap Reconnect to renew it.',
+  'push.blocked': 'Notifications are blocked for Philip. Allow them in iPhone Settings › Notifications › Philip.',
+  'push.reconnect': 'Reconnect',
+  'push.reconnected': 'Reconnected. Send a test to check.',
 } as const;
 
 export type S27Key = keyof typeof s27Strings;

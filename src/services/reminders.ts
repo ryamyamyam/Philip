@@ -99,6 +99,29 @@ export async function resyncReminders(): Promise<boolean> {
   return true;
 }
 
+/** Story 27 (OBS-7E4681): the last check of this phone's push subscription (Settings shows it). */
+export const PUSH_HEALTH_KEY = 'pushHealth';
+
+/**
+ * Story 27 (OBS-7E4681): each app open checks the phone's live push subscription against the stored one
+ * and renews it when iOS dropped or replaced it, then sends the settings again. Before, a dead
+ * subscription was re-sent forever while Settings still said "on".
+ */
+export async function healAndResync(): Promise<boolean> {
+  const stored = await getMeta<StoredSubscription>(SUB_KEY);
+  const cfg = pushConfig();
+  if (stored && cfg) {
+    const { checkPush, browserPush } = await import('./pushHealth');
+    const r = await checkPush(cfg, stored, browserPush);
+    await db.meta.put({ key: PUSH_HEALTH_KEY, value: { health: r.health, at: Date.now() } });
+    if (r.health === 'renewed' && r.sub) {
+      await stopReminders(stored);
+      await db.meta.put({ key: SUB_KEY, value: r.sub });
+    }
+  }
+  return resyncReminders();
+}
+
 /** A meal was logged (any entry for that meal on that date). Snacks don't count. */
 export async function mealLogged(date: string, meal: string): Promise<void> {
   if (!(MEALS as readonly string[]).includes(meal)) return;

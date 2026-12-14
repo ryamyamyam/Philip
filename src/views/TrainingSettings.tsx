@@ -16,6 +16,7 @@ import { t24 } from '../i18n/s24';
 import { extraSlotsFor, focusSlotFor } from '../lib/training/focusSlots';
 import { focusSummary, muscleName } from './workout/focusCopy';
 import { isStandalone } from '../lib/pwa';
+import { t27 } from '../i18n/s27';
 import { pushConfig, pushSupported, scheduleRestAlert, subscribeRestAlerts, unsubscribeRestAlerts, type StoredSubscription } from '../services/restPush';
 import { t, type StringKey } from '../i18n';
 import { tp, type PlaybookKey } from '../i18n/playbook';
@@ -169,10 +170,49 @@ function RestSettings() {
     await setMeta(META.restAlertSub, null);
     toast(t('training.restAlertsOff'));
   };
+  // Story 27 (OBS-7E4681): the test says whether the push reached this phone, not only that it was sent.
+  const health = useMeta<{ health: string; at: number }>('pushHealth')?.health ?? null;
+  const [testState, setTestState] = useState<'idle' | 'waiting' | 'arrived' | 'missing'>('idle');
   const test = async () => {
     if (!cfg || !sub) return;
     const ok = await scheduleRestAlert(cfg, sub, Date.now() + 5000, t('session.timesUp'), t('training.restAlertsTestBody'));
-    toast(t(ok ? 'training.restAlertsTestSent' : 'training.restAlertsOffline'));
+    if (!ok) {
+      toast(t('training.restAlertsOffline'));
+      return;
+    }
+    toast(t('training.restAlertsTestSent'));
+    setTestState('waiting');
+    const sw = navigator.serviceWorker;
+    let done = false;
+    const onMsg = (e: MessageEvent) => {
+      if ((e.data as { type?: string } | null)?.type !== 'push-seen' || done) return;
+      done = true;
+      setTestState('arrived');
+      sw?.removeEventListener('message', onMsg);
+    };
+    sw?.addEventListener('message', onMsg);
+    window.setTimeout(() => {
+      sw?.removeEventListener('message', onMsg);
+      if (!done) setTestState('missing');
+    }, 25_000);
+  };
+  /** A fresh subscription from a tap (iOS asks nothing when already allowed), then settings to the Worker. */
+  const reconnect = async () => {
+    if (!cfg) return;
+    setBusy(true);
+    if (sub) void import('../services/reminders').then((m) => m.stopReminders(sub));
+    await unsubscribeRestAlerts();
+    const r = await subscribeRestAlerts(cfg);
+    setBusy(false);
+    if (!r.ok) {
+      toast(t(r.reason === 'denied' ? 'training.restAlertsDenied' : 'training.restAlertsError'));
+      return;
+    }
+    await setMeta(META.restAlertSub, r.sub);
+    await setMeta('pushHealth', { health: 'ok', at: Date.now() });
+    setTestState('idle');
+    void import('../services/reminders').then((m) => m.resyncReminders());
+    toast(t27('push.reconnected'));
   };
   return (
     <div className="stack-sm" role="group" aria-labelledby="rest-h">
@@ -200,10 +240,27 @@ function RestSettings() {
             <span>{t('training.restAlerts')}</span>
           </label>
           <p className="small muted">{installed || sub ? t('training.restAlertsHint') : t('training.restAlertsInstall')}</p>
+          {sub && (health === 'blocked' || health === 'lost') && (
+            <p className="small" role="status" data-testid="push-health">
+              {t27(health === 'blocked' ? 'push.blocked' : 'push.lost')}
+            </p>
+          )}
+          {sub && testState !== 'idle' && (
+            <p className="small" role="status" aria-live="polite" data-testid="push-test">
+              {t27(testState === 'waiting' ? 'push.waiting' : testState === 'arrived' ? 'push.arrived' : 'push.missing')}
+            </p>
+          )}
           {sub && (
-            <button type="button" className="btn btn-secondary" onClick={() => void test()}>
-              {t('training.restAlertsTest')}
-            </button>
+            <div className="row">
+              <button type="button" className="btn btn-secondary" onClick={() => void test()}>
+                {t('training.restAlertsTest')}
+              </button>
+              {(health === 'lost' || testState === 'missing') && (
+                <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void reconnect()}>
+                  {t27('push.reconnect')}
+                </button>
+              )}
+            </div>
           )}
         </div>
       )}

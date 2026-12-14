@@ -42,14 +42,17 @@ describe('"Were you away?"', () => {
     expect(gapToAsk({ ...base, today: '2026-11-20' })).toEqual(AWAY);
   });
   it('does not ask for a short gap, after "No", or when a break already covers it', () => {
-    expect(gapToAsk({ ...base, today: '2026-11-13' })).toBeNull(); // 2 days
+    expect(gapToAsk({ ...base, today: '2026-11-12' })).toBeNull(); // 1 day
     expect(gapToAsk({ ...base, today: '2026-11-20', dismissedFrom: '2026-11-11' })).toBeNull();
     expect(gapToAsk({ ...base, today: '2026-11-20', breaks: [AWAY] })).toBeNull();
     expect(gapToAsk({ ...base, today: '2026-11-20', cycleStart: null })).toBeNull();
   });
   it(`threshold is PB_BREAK.askAfterDays (${PB_BREAK.askAfterDays})`, () => {
-    expect(gapToAsk({ ...base, today: '2026-11-16' })).toEqual({ start: '2026-11-11', end: '2026-11-15' });
-    expect(gapToAsk({ ...base, today: '2026-11-15' })).toBeNull();
+    // Story 27 (OBS-999EE1): 2 days with a missed training day (Thu) is enough now (was 5).
+    expect(gapToAsk({ ...base, today: '2026-11-13' })).toEqual({ start: '2026-11-11', end: '2026-11-12' });
+    expect(gapToAsk({ ...base, today: '2026-11-12' })).toBeNull();
+    // A weekend off is not a gap: no training day was missed.
+    expect(gapToAsk({ ...base, sessions: LOG.slice(0, 4), today: '2026-11-09' })).toBeNull();
   });
 });
 

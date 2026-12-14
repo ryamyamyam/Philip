@@ -17,6 +17,7 @@ import { t17 } from '../../i18n/s17';
 import { SwapMore } from './SwapMore';
 import { t22 } from '../../i18n/s22';
 import { t27 } from '../../i18n/s27';
+import { whyMuscle } from '../../lib/training/whyLine';
 import { t19 } from '../../i18n/s19';
 import { PB_BODYWEIGHT } from '../../lib/playbook/rules';
 
@@ -198,7 +199,7 @@ export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, 
       <div className="ex-orders" aria-label={t('session.orders')}>
         <p className="ex-label">{t('session.orders')}</p>
         {cue && <p className="small ex-cue">{cue}</p>}
-        {slot && <p className="small muted ex-why">{t(isExtraSlot(slot) ? 'why.extra' : (`why.D${day}-${slot}` as StringKey))}</p>}
+        {slot && <p className="small muted ex-why">{whyText(ex.exerciseId, slot, day)}</p>}
         {slot && summaryLine(ex, { kind: loadKindOf(ex.exerciseId), pair }, unit) && <p className="ex-summary num">{summaryLine(ex, { kind: loadKindOf(ex.exerciseId), pair }, unit)}</p>}
         <BodyweightNote ex={ex} unit={unit} onAddLoad={onAddLoad} />
         {ex.prescription.some((p) => p.estimate) && (
@@ -628,6 +629,13 @@ function SetRow({
       {after}
     </li>
   );
+}
+
+/** Story 27 (OBS-3E7166): the line follows the exercise; the slot's line only when no rule names its muscle. */
+function whyText(exerciseId: string, slot: Slot, day: Day): string {
+  if (isExtraSlot(slot)) return t('why.extra');
+  const m = whyMuscle(exerciseId);
+  return m ? t27(`why.${m}`) : t(`why.D${day}-${slot}` as StringKey);
 }
 
 const FLAG_KEY: Record<Exclude<CheckinFlag, 'stop'>, StringKey> = {

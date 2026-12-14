@@ -340,3 +340,15 @@ These are the seams that keep parallel work safe. Changing any of them is an arc
 - **Calibration:** `goal/calibrate.ts` (pure), `db/calibrateRepo.ts`, `components/calibrationHook.ts` (in `GoalWatcher`), `views/goal/CalibrateSheet.tsx` (sheet kind `calibrate` in `ui.tsx` / `SheetHost`), `i18n/calibrate.ts` (`tc`). Home: `useMeta(META.calibrationOffer)` → line `home.line.calib`, action `home.calibAction`.
 - **Data:** meta `calibrationOffer`, `calibrationState` (device-only). `TargetPlan.inputsSnapshot` may carry `source: 'calibrate'`, `calibrationKcal`, `calibration` (free-form, already accepted by backups; `schemaVersion` 1). `weighIn.TargetRefresh.calibrationKcal` carries the offset.
 - **Rules:** `PB_CALIBRATE` in `rules.ts` (PB-2.4).
+
+## Story 27 (D-050)
+- **QA share:** `modules/qa-feedback/prompt/shareFiles.ts#loadPromptScreenshots` (loaded with the prompt builder) reads a prompt's screenshots from `prompt.observationIds`, never the Inbox selection.
+- **Check-in additions:** `lib/training/checkin27.ts` (`usefulLoadOptions`, `lightestOptions`, `isFirstEstimateSet`, `estimateCalibration`, `noteLoad`, `needMoreTime`), `lib/training/whyLine.ts`, words in `i18n/s27w.ts`; loaded together as `views/workout/story27.ts` through `useS27()` (own lazy chunk). `TodayChange` gains `calibrate` and `setKg`; `SessionExercise.restMore`; `reviewSession` reads it.
+- **Workout chunks:** `PlanView` and `CardioCard` are lazy (`cardioValue` moved to `views/workout/cardioValue.ts`).
+- **Push health:** `services/pushHealth.ts` (`checkPush`, `browserPush`), `reminders.ts#healAndResync` (from `components/reminderHook.ts`), meta `pushHealth`; the service worker posts `{ type: 'push-seen' }` to open windows on each push; Settings › Rest alerts shows the test result and Reconnect.
+- **Time away:** `PB_BREAK.askAfterDays` 2; Home's Philip line `home.line.away` / `home.awayAction` (gap check imported after the first paint).
+- **Weigh-in:** `ProgressView#WeighInTake` applies `refreshPlan` on mount once per weigh-in (keyed by a counter, shown when the live list has the new entry), Undo appends the previous plan effective today.
+- **Enter yourself:** route `mealsType` (`#/meals/type`, lazy `views/TypeFoodView.tsx`, `views/SuggestBox.tsx`), `lib/foodSuggest.ts`, `lib/keyboard.ts`. `AddPanel` takes `renderBox` and `onReview`.
+- **Home Strength board:** `views/home/TodayLine.tsx#LiftChart` draws at the measured width (`useWidth`, ResizeObserver).
+- **Words:** `i18n/s27.ts` (Settings, Progress, Enter yourself), `i18n/s27w.ts` (workout).
+

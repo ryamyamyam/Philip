@@ -38,14 +38,13 @@ test('OBS-3037F2: after a weigh-in Philip checks the targets and offers new ones
 
   // A bigger change: Story 27: the targets renew by themselves, from today, with Undo.
   const status = page.getByRole('region', { name: 'Weight log' }).getByRole('status');
-  const before = await status.textContent();
   await form.getByLabel('Weight (kg)').fill('86');
   await form.getByRole('button', { name: 'Log weight' }).click();
   await expect(take).toContainText('New weight, new numbers. Updated from today:');
   await expect(take.getByTestId('weighin-auto')).toBeVisible();
   await page.screenshot({ path: 'e2e/screenshots/393-weigh-in-take.png', fullPage: true });
   // The plan line did not restart from 86 kg.
-  await expect(status).toHaveText(before ?? '');
+  await expect(status).toContainText('Ahead of plan by 4 kg');
   await expect(page.getByRole('region', { name: 'Weight log' }).locator('.pm-row', { hasText: 'Plan today' })).toContainText('90 kg');
   // Logging the same weight again: nothing left to change.
   await form.getByLabel('Weight (kg)').fill('86');

@@ -23,8 +23,8 @@ export async function applyAvailability(plan: AvailabilityPlan, today: YMD, phas
   return database.transaction('rw', [database.trainingProgram, database.cycles, database.targetPlans, database.workoutSessions], async () => {
     const program = await database.trainingProgram.get('me');
     if (!program) throw new GoalApplyError('missing');
-    const sessions = await database.workoutSessions.toArray();
-    if (sessions.some((s) => s.status === 'in_progress')) throw new GoalApplyError('workoutOpen');
+    // Story 29 (item 17): only whether a workout is open matters here.
+    if ((await database.workoutSessions.where('status').equals('in_progress').count()) > 0) throw new GoalApplyError('workoutOpen');
     const now = Date.now();
     const plans = await database.targetPlans.toArray();
     const before = planForDate(plans, today);

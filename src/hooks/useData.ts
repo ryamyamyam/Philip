@@ -16,7 +16,7 @@ import type {
 } from '../db/types';
 import { allSavedMeals, getMeta, META } from '../db/repo';
 import type { GymContext } from '../lib/goal/gymDays';
-import { todayYmd } from '../lib/date';
+import { addDays, todayYmd } from '../lib/date';
 
 export function useEntriesForDate(date: YMD): FoodEntry[] | undefined {
   return useLiveQuery(() => db.foodEntries.where('date').equals(date).toArray(), [date]);
@@ -90,8 +90,11 @@ export function useGymContext(): GymContext | null | undefined {
   return useLiveQuery(async () => {
     const program = await db.trainingProgram.get('me');
     if (!program) return null;
-    const sessions = (await db.workoutSessions.toArray()).map((s) => ({ date: s.date, status: s.status }));
-    return { today: todayYmd(), trainingDays: program.trainingDays ?? null, weekDays: program.weekDays ?? null, sessions };
+    // Story 29 (D-052, item 17): only this week's gym days matter (history keeps its stored split), so read
+    // the last week through the date index instead of every workout ever logged.
+    const today = todayYmd();
+    const sessions = (await db.workoutSessions.where('date').aboveOrEqual(addDays(today, -7)).toArray()).map((s) => ({ date: s.date, status: s.status }));
+    return { today, trainingDays: program.trainingDays ?? null, weekDays: program.weekDays ?? null, sessions };
   }, []);
 }
 

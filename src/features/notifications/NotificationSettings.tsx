@@ -16,6 +16,7 @@ import { IPHONE_TIMER_KEY, SHORTCUT_NAME, startIphoneTimer } from './iphoneTimer
 import { PUSH_HEALTH_KEY, resyncReminders, stopReminders } from './reminders';
 import { pushConfig, pushSupported, subscribeRestAlerts, unsubscribeRestAlerts, type StoredSubscription } from './restPush';
 import { lazyRetry } from '../../lib/lazyRetry';
+import '../../i18n/lazyEn';
 
 const ReminderSettings = lazyRetry(() => import('./ReminderSettings'));
 

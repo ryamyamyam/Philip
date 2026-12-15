@@ -8,7 +8,7 @@ import { LOAD_RULE } from '../training/exercises';
 import { LIFTS, type LiftId } from '../training/program';
 import { tmFromSet } from '../training/setupEstimate';
 import { PLAYBOOK_PROMPT, splitOutside } from '../playbook/prompt';
-import { tg } from '../../i18n/goal';
+import { REPLAN_LABEL } from '../../i18n/labels';
 
 const EMOJI = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu;
 
@@ -52,7 +52,7 @@ export function askPrompt(brief: string, history: readonly CoachChatMessage[], q
     "Answer in the lifter's unit (the brief says which). If the lifter gives a number in this message, your answer must use it.",
     'When they ask why, teach like a coach who explains: the principle in plain words, then how it applies to their plan. Say clearly which parts are established research, which are common practice, and which are your own judgment. Name a study only when you are sure it exists (authors and year); never invent studies, numbers or citations.',
     LOAD_RULE,
-    `You cannot change the plan from this chat. If they ask for new targets, calories, macros, lift weights, cardio or training days, give at most one line of take and tell them to tap "${tg('replan.button')}" just above this chat: there you propose each change and they say yes or no. Rest and next-session tweaks also come from the report after a workout.`,
+    `You cannot change the plan from this chat. If they ask for new targets, calories, macros, lift weights, cardio or training days, give at most one line of take and tell them to tap "${REPLAN_LABEL}" just above this chat: there you propose each change and they say yes or no. Rest and next-session tweaks also come from the report after a workout.`,
     // Story 29 (D-052, item 8): the one plan change this chat can offer. The app computes the number.
     'One exception: a lift the brief lists as "not set yet" can get its starting training max from this chat. Only when the lifter typed a recent hard set for that lift in THIS message (weight and reps), add "setTm": [{"lift": "squat" | "bench" | "rdl" | "ohp", "kg": number (the weight in kilograms; convert from lb if they typed lb), "reps": number}]. Never for a lift that is already set, never from older messages, never a number you estimated. The app works out the training max and asks them; your message can say you have put it up for them to confirm.',
     REMEMBER_RULE,

@@ -5,6 +5,7 @@
  * errors, safety and Undo.
  */
 import type { Vars } from './index';
+import { REPLAN_LABEL } from './labels';
 
 export const goalStrings = {
   'goal.title.reached': 'Goal reached',
@@ -131,7 +132,7 @@ export const goalStrings = {
   'time.row.foodKeep': 'Food stays as it is. Your calories do not hang on these numbers.',
   'time.saved': 'Your time is saved. The plan follows.',
   'time.undone': 'Back to how it was.',
-  'replan.button': 'Update goals',
+  'replan.button': REPLAN_LABEL,
   'replan.see': 'See Philip’s plan',
   'upd.title': 'Update goals',
   'upd.line': 'Tell me where you are and where you want to be. I’ll read your logs and build the plan to get you there.',

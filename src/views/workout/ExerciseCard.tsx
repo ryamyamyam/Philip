@@ -20,6 +20,7 @@ import { useCheckinChunk, type CheckinChunk } from './useCheckinChunk';
 import { t19 } from '../../i18n/s19';
 import { PB_BODYWEIGHT } from '../../lib/playbook/rules';
 import { lazyRetry } from '../../lib/lazyRetry';
+import '../../i18n/lazyEn';
 
 /** Story 25 (PB-4.12): the reps-left ask, lazy (workout chunk budget). */
 const RirAsk = lazyRetry(() => import('./RirAsk'));

@@ -14,6 +14,7 @@ import { tg } from '../../i18n/goal';
 import { LIFTS, type LiftId } from '../../lib/training/program';
 import { tmFromOneRmKg, tmFromSet, type TmEstimate } from '../../lib/training/setupEstimate';
 import { fmtIn, fromDisplay } from './units';
+import '../../i18n/lazyEn';
 
 const LIFT_KEY: Record<LiftId, StringKey> = { squat: 'exercise.squat', bench: 'exercise.bench', rdl: 'exercise.rdl', ohp: 'exercise.ohp' };
 

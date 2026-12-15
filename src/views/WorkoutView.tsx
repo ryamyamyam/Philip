@@ -21,19 +21,21 @@ import { todayYmd } from '../lib/date';
 import { useUI } from '../ui';
 import { SessionView } from './workout/SessionView';
 import { SetupView } from './workout/SetupView';
-import { WorkoutCalendar } from './workout/WorkoutCalendar';
 import { gapToAsk, pastGaps } from '../lib/training/breaks';
 import { deloadQuestion } from '../lib/training/deload';
 import { canUndoSkip } from '../db/deloadRepo';
 import { toYmd } from '../lib/date';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { lazyRetry } from '../lib/lazyRetry';
+import '../i18n/lazyEn';
 
 // Story 19: the Time away panel and its prompt load only when a gap needs them.
 const AwayPrompt = lazyRetry(() => import('./workout/TimeAway').then((m) => ({ default: m.AwayPrompt })));
 const TimeAwayPanel = lazyRetry(() => import('./workout/TimeAway').then((m) => ({ default: m.TimeAwayPanel })));
 // Story 20 (PB-9.2): the deload question and its Undo load only when they show.
 const DeloadAsk = lazyRetry(() => import('./workout/DeloadAsk'));
+// Story 29 (D-052, item 16): its own chunk, so the workout chunk stays inside its budget with the story's code.
+const WorkoutCalendar = lazyRetry(() => import('./workout/WorkoutCalendar').then((m) => ({ default: m.WorkoutCalendar })));
 // Story 27 (D-050): the Cycle plan screen loads on its own (workout chunk budget).
 const PlanView = lazyRetry(() => import('./workout/PlanView').then((m) => ({ default: m.PlanView })));
 // Story 22: lazy, so the workout chunk has room (D-030 budgets).
@@ -133,6 +135,7 @@ export default function WorkoutView({ plan = false }: { plan?: boolean }) {
             <DeloadAsk q={deload} cycle={cycle.index} />
           ) : null}
         </Suspense>
+        <Suspense fallback={null}>
         <WorkoutCalendar
           sessions={sessions}
           state={state}
@@ -150,6 +153,7 @@ export default function WorkoutView({ plan = false }: { plan?: boolean }) {
             else setInSession(true);
           }}
         />
+        </Suspense>
         </>
       );
     } else {

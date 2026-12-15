@@ -28,6 +28,7 @@ import { useCycles } from '../../hooks/useData';
 import { cardioValue } from './cardioValue';
 import { CoachReport } from './CoachReportLazy';
 import { MoveWorkout } from './MoveWorkout';
+import '../../i18n/lazyEn';
 
 const LIFT_KEY: Record<LiftId, StringKey> = { squat: 'exercise.squat', bench: 'exercise.bench', rdl: 'exercise.rdl', ohp: 'exercise.ohp' };
 const TAG_KEY: Record<LiftId, StringKey> = { squat: 'cal.tag.squat', bench: 'cal.tag.bench', rdl: 'cal.tag.rdl', ohp: 'cal.tag.ohp' };

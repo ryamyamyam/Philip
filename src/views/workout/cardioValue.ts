@@ -1,5 +1,6 @@
 import type { CardioLog } from '../../db/types';
 import { t } from '../../i18n';
+import '../../i18n/lazyEn';
 
 /** "15 min at 12%" / "Skipped" / "Not logged" for summaries and the calendar log. */
 export function cardioValue(c: CardioLog): string {

@@ -7,6 +7,7 @@ import { infoFor } from '../../lib/training/sessionLog';
 import type { Prescribed } from '../../lib/training/session';
 import { fmtIn } from './units';
 import { forProgress } from '../../lib/training/sessionLog';
+import '../../i18n/lazyEn';
 
 const STATUS_KEY: Record<StrengthStatus, 'strip.ahead' | 'strip.onTrack' | 'strip.behind'> = { ahead: 'strip.ahead', onTrack: 'strip.onTrack', behind: 'strip.behind' };
 

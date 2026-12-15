@@ -8,6 +8,7 @@ import { parseDecimal } from '../lib/numbers';
 import { defaultTreadmill, parseTreadmillEstimate, settingToMph, TREADMILL_LIMITS, treadmillPrompt, validTreadmill } from '../lib/training/treadmill';
 import { useCoachReady } from '../hooks/useCoach';
 import { OpenBrainButton } from '../components/OpenBrainButton';
+import '../i18n/lazyEn';
 
 const SCALES: Treadmill['scale'][] = ['mph', 'kmh', 'level'];
 const SCALE_KEY: Record<Treadmill['scale'], StringKey> = { mph: 'treadmill.scale.mph', kmh: 'treadmill.scale.kmh', level: 'treadmill.scale.level' };

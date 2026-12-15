@@ -25,6 +25,7 @@ import { beep, cancelRestAlert, pushConfig, type StoredSubscription } from '../n
 import { to } from './internal/i18n';
 import './internal/own.css';
 import { addSet, canTick, doneSets, finishOwn, infoOf, lastLog, newOwnSession, ownExercise, ownRange, recentExercises, removeSet, type NextStep } from './ownSession';
+import '../../i18n/lazyEn';
 
 export const exName = (id: string): string => customById(id)?.name ?? t(`exercise.${id}` as StringKey);
 

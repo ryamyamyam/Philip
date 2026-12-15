@@ -565,3 +565,25 @@ Format: **Decision · Reason · Alternatives · Consequences · Date · Decided 
 - **Tests:** unit 846 passed; Worker 25 passed; Chromium e2e: every spec passes except `food-logging › works offline after first load`, which fails the same way on 0.27.1 in this environment (pre-existing; to check on the Mac and a real iPhone). WebKit and a real-iPhone pass still to run. Older e2e specs switch the extras on (`helpers.ts#fresh`); `story28.spec.ts` checks the defaults.
 - **Date:** 2026-12-15 · **By:** Ryan (owner asks and answers) · **Status:** Implemented, 0.28.1
 
+## D-052 — Story 29: optimizations from the 0.28.1 code review (0.29.1)
+- **Context:** code review of 0.28.1 (`1c516a0`), 17 findings ranked by the owner on 2026-12-15, built as one story on `story-29-optimizations`.
+- **Items (by rank):**
+  1. Training max no longer freezes when the last-set effort is skipped: unrated sets are asked for at Finish and in the cycle briefing, RirAsk shows once reps are typed (no clear on second tap), `TmReason` gains `'unrated'`.
+  2. Training can start without nutrition setup: weigh-in field in the cycle briefing, "Food targets later" switch (`targetPlanId: null`).
+  3. Never lose a workout to a crash: `ErrorBoundary` (routes and session screen), `lazyRetry` for every lazy screen, service-worker update only on request (`SKIP_WAITING`), "New version ready" bar during a workout (roadmap M3).
+  4. Set saves are transactional: `repo.updateWorkoutSession(id, change)`; SetRow writes on blur, Done or 400 ms idle.
+  5. Bar weight in the plate unit with a field error.
+  6. One "Philip's brain" card in Settings (cloud pairing + device key), `coachReady()`, no-key messages open it.
+  7. Prompts name buttons by their current labels ("Update goals").
+  8. Philip can propose a starting training max from lifts the lifter names in chat (`setTm`); the app computes the number.
+  9. Setup asks days per week and minutes per session (`YourTime`).
+  10. Off-playbook replies carry an `outside` flag and a muted tag instead of the "Outside my core playbook:" prefix (updates D-039's labelling rule; owner approved in the Story 29 brief).
+  11. Strength board on for new lifters (setup writes the extras row only when none exists).
+  12. Screen stays on during workouts (Wake Lock, Settings switch, on by default).
+  13. Training-first tour (first step asks Training or Food).
+  14. Philip's brief and answers in the lifter's unit; a number typed in the message must be used.
+  15. Set fields follow outside changes; WebKit key-by-key typing spec.
+  16. Budget headroom (precache list change needs the owner's approval first).
+  17. Indexed session reads instead of reading every workout.
+- **Date:** 2026-12-15 · **By:** Ryan (owner scope) · **Status:** In progress
+

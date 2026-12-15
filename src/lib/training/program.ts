@@ -200,7 +200,8 @@ export const TM_INCREMENT_KG: Readonly<Record<Phase, { upper: number; lower: num
 export const tmIncrement = (lift: LiftId, phase: Phase): number =>
   UPPER.has(lift) ? TM_INCREMENT_KG[phase].upper : TM_INCREMENT_KG[phase].lower;
 
-export type TmReason = 'setup' | 'cycle' | 'miss' | 'pain' | 'retest' | 'adjust' | 'undo';
+/** Story 29 (D-052, item 1): 'unrated' = held because too few rated sets carried a logged RIR. */
+export type TmReason = 'setup' | 'cycle' | 'miss' | 'pain' | 'retest' | 'adjust' | 'undo' | 'unrated';
 /**
  * Story 25 (PB-4.13): `unrated` = the block's progression rests on rated sets (B, D) and fewer than
  * `PB_PROGRESS.minRated` of them carry his logged RIR. The TM holds, and the briefing says why.
@@ -253,7 +254,8 @@ export function cycleOutcome(sets: readonly LoggedMainSet[]): CycleOutcome {
 
 /**
  * Next cycle's TM: hit → + phase increment (one step, never more); miss → hold, or 90% if the previous
- * cycle also missed; pain, no key set logged, or too few rated sets (Story 25) → hold.
+ * cycle also missed; pain, no key set logged, or too few rated sets (Story 25) → hold. A hold for too few
+ * rated sets says so (`unrated`, Story 29), so history and Philip's brief can tell it from a normal cycle.
  */
 export function nextTm(
   tmKg: number,
@@ -269,8 +271,9 @@ export function nextTm(
       return missedLastCycle ? { tmKg: roundTo(tmKg * 0.9, 0.5), reason: 'miss' } : { tmKg, reason: 'miss' };
     case 'pain':
       return { tmKg, reason: 'pain' };
-    case 'none':
     case 'unrated':
+      return { tmKg, reason: 'unrated' };
+    case 'none':
       return { tmKg, reason: 'cycle' };
   }
 }

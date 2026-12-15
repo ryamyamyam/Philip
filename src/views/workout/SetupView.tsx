@@ -6,7 +6,8 @@ import { setUpTraining } from '../../db/repo';
 import { t, type StringKey } from '../../i18n';
 import { parseDecimal } from '../../lib/numbers';
 import { KG_PLATES, LB_PLATES, type PlateUnit } from '../../lib/training/plates';
-import { epley, EPLEY_MAX_REPS, LIFTS, tmFromOneRm, type LiftId } from '../../lib/training/program';
+import { LIFTS, type LiftId } from '../../lib/training/program';
+import { tmFromOneRmKg, tmFromSet, type TmEstimate } from '../../lib/training/setupEstimate';
 import { fmtIn, fromDisplay } from './units';
 
 const LIFT_KEY: Record<LiftId, StringKey> = { squat: 'exercise.squat', bench: 'exercise.bench', rdl: 'exercise.rdl', ohp: 'exercise.ohp' };
@@ -17,15 +18,13 @@ interface Row {
   reps: string;
 }
 
-function estimate(row: Row, unit: PlateUnit): { oneRm: number; tm: number; rough: boolean } | null {
+function estimate(row: Row, unit: PlateUnit): TmEstimate | null {
   const w = parseDecimal(row.weight);
   if (w === null || !Number.isFinite(w) || w <= 0) return null;
   const kg = fromDisplay(w, unit);
-  if (row.mode === '1rm') return { oneRm: kg, tm: tmFromOneRm(kg), rough: false };
+  if (row.mode === '1rm') return tmFromOneRmKg(kg);
   const reps = parseDecimal(row.reps);
-  if (reps === null || !Number.isFinite(reps) || reps < 1 || reps > 30 || !Number.isInteger(reps)) return null;
-  const oneRm = epley(kg, reps);
-  return { oneRm, tm: tmFromOneRm(oneRm), rough: reps > EPLEY_MAX_REPS };
+  return reps === null ? null : tmFromSet(kg, reps);
 }
 
 /**

@@ -1,7 +1,9 @@
-import { useMemo, useState } from 'react';
+import { Suspense, useMemo, useState } from 'react';
 import { DialogBar } from '../../components/DialogBar';
 import { GymCharacter } from '../../components/GymCharacter';
-import { addTargetPlan, addTm, startCycle, updateProfile } from '../../db/repo';
+import { addTargetPlan, addTm, startCycle, updateProfile, updateWorkoutSession } from '../../db/repo';
+import { cycleRatedSets, ratedKey, type RatedSet } from '../../lib/training/ratedSets';
+import { lazyRetry } from '../../lib/lazyRetry';
 import type { CycleRecord, IsoWeekday, Profile, TmRecord, WeightEntry, WorkoutSession } from '../../db/types';
 import { t, type StringKey } from '../../i18n';
 import { tp } from '../../i18n/playbook';
@@ -33,6 +35,9 @@ import { progressionFor } from '../../lib/training/nextCycle';
 import { t25, type S25Key } from '../../i18n/s25';
 import { fmtIn, fromDisplay } from './units';
 import '../../i18n/lazyEn';
+
+// Story 29 (D-052, item 1): rate the sets that hold a training max, right in the briefing.
+const RirAsk = lazyRetry(() => import('./RirAsk'));
 
 const PHASES: Phase[] = ['lose', 'maintain', 'gain'];
 const PHASE_KEY: Record<Phase, StringKey> = { lose: 'home.phase.cut', maintain: 'home.phase.maintain', gain: 'home.phase.bulk' };
@@ -124,6 +129,15 @@ export function StartCycleView({
 
   // Story 25 (PB-4.13): what each lift's training max does at this start, and why.
   const tmRows = useMemo(() => (last ? progressionFor(tmHistory, sessions, last, index).rows : []), [tmHistory, sessions, last, index]);
+  // Story 29 (D-052, item 1): lifts held only for want of a logged RIR, fixed when the briefing opens so a
+  // lift's sets stay in view while he rates them; the outcome above is recomputed live from the log.
+  const [unratedLifts] = useState<LiftId[]>(() => tmRows.filter((r) => r.outcome === 'unrated').map((r) => r.lift));
+  const toRate: { lift: LiftId; sets: RatedSet[] }[] = last ? unratedLifts.map((lift) => ({ lift, sets: cycleRatedSets(sessions, last.index, lift) })) : [];
+  const rate = (u: RatedSet, rir: number) =>
+    void updateWorkoutSession(u.session.id, (s) => ({
+      ...s,
+      exercises: s.exercises.map((e) => (e.slot === u.ex.slot && e.exerciseId === u.ex.exerciseId && !!e.continues === !!u.ex.continues ? { ...e, actual: e.actual.map((a) => (a.order === u.order ? { ...a, rir } : a)) } : e)),
+    }));
 
   const confirm = async () => {
     if (!goal) return;
@@ -194,6 +208,25 @@ export function StartCycleView({
               </li>
             ))}
           </ul>
+          {toRate.some((x) => x.sets.length > 0) && (
+            <Suspense fallback={null}>
+              {toRate.map(({ lift, sets }) =>
+                sets.length ? (
+                  <div key={lift} className="stack-sm" role="group" aria-label={t(TM_LIFT[lift])} data-testid="brief-rate">
+                    <h3>{t(TM_LIFT[lift])}</h3>
+                    {sets.map((u) => (
+                      <RirAsk
+                        key={ratedKey(u)}
+                        rir={u.rir}
+                        label={t25('rir.briefLabel', { date: fmtDate(u.session.date, 'short'), n: u.order + 1, set: `${u.kg !== null ? `${fmtIn(u.kg, unit)} × ` : ''}${u.reps ?? '?'}` })}
+                        onPick={(rir) => rate(u, rir)}
+                      />
+                    ))}
+                  </div>
+                ) : null,
+              )}
+            </Suspense>
+          )}
         </section>
       )}
 

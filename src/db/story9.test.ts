@@ -155,7 +155,7 @@ describe('remember + prompts', () => {
     expect(p).toContain('Lifter: earlier q');
     expect(p.trim().endsWith('Lifter: How is my bench?')).toBe(true);
     expect(parseAskReply({ message: '' })).toBeNull();
-    expect(parseAskReply({ message: 'Bench is up.', remember: ['Wants a 100 kg bench'] })).toEqual({ message: 'Bench is up.', remember: ['Wants a 100 kg bench'] });
+    expect(parseAskReply({ message: 'Bench is up.', remember: ['Wants a 100 kg bench'] })).toEqual({ message: 'Bench is up.', remember: ['Wants a 100 kg bench'], setTm: [] });
   });
 });
 

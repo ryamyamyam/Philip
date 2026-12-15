@@ -457,7 +457,7 @@ function tmRecord(x: unknown, i: number): TmRecord {
     lift: oneOf(o, 'lift', LIFTS, p),
     tmKg: num(o, 'tmKg', p, 0, 1000),
     effectiveCycle: num(o, 'effectiveCycle', p, 0, 10000),
-    reason: oneOf(o, 'reason', ['setup', 'cycle', 'miss', 'pain', 'retest', 'adjust', 'undo'], p),
+    reason: oneOf(o, 'reason', ['setup', 'cycle', 'miss', 'pain', 'retest', 'adjust', 'undo', 'unrated'], p),
     createdAt: num(o, 'createdAt', p),
   };
 }

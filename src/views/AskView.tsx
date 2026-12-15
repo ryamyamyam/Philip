@@ -4,7 +4,7 @@ import { DialogBar } from '../components/DialogBar';
 import { GymCharacter } from '../components/GymCharacter';
 import { Icon } from '../components/Icon';
 import { loadBrief } from '../db/coachBrief';
-import { addCoachMessage, addCoachNotes, clearCoachMessages } from '../db/repo';
+import { addCoachMessage, addCoachNotes, addTm, clearCoachMessages } from '../db/repo';
 import { useCoachMessages, useProfile, useTmHistory, useTrainingProgram, useWorkoutSessions } from '../hooks/useData';
 import { loadProfileFrom, makeTextFixer } from '../lib/playbook/loadContext';
 import { tmsForCycle } from '../lib/training/progress';
@@ -12,7 +12,9 @@ import { DEFAULT_BAR_SETUP } from '../lib/training/plates';
 import type { StringKey } from '../i18n';
 import { tp } from '../i18n/playbook';
 import { t } from '../i18n';
-import { askPrompt, parseAskReply } from '../lib/coach/memory';
+import { askPrompt, parseAskReply, type SetTmProposal } from '../lib/coach/memory';
+import { LIFTS } from '../lib/training/program';
+import { fmtIn } from './workout/units';
 import { takeAskDraft } from '../lib/coach/askDraft';
 import { todayYmd } from '../lib/date';
 import { useUI } from '../ui';
@@ -48,6 +50,13 @@ export default function AskView() {
   const [error, setError] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [period, setPeriod] = useState<Period | null>(null);
+  // Story 29 (D-052, item 8): a starting training max Philip found in the message, waiting for Yes or No.
+  const [proposals, setProposals] = useState<SetTmProposal[]>([]);
+  const cycle = program?.currentCycle ?? 0;
+  const tmsNow = tmsForCycle(tmHistory ?? [], cycle);
+  // Same rule as the brief: only a started program lists lifts as "not set yet".
+  const blank = program && cycle >= 1 ? LIFTS.filter((l) => tmsNow[l] == null) : [];
+  const unit = program?.weightUnit ?? 'kg';
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -67,8 +76,9 @@ export default function AskView() {
       const brief = await loadBrief(todayYmd(), { excludeAsk: true });
       const { coachJson } = await import('../services/coachAi');
       const { raw } = await coachJson(askPrompt(brief, history, q), { apiKey: profile?.geminiKey ?? null, model: profile?.geminiModel ?? null });
-      const reply = parseAskReply(raw);
+      const reply = parseAskReply(raw, { blank, question: q });
       if (!reply) throw new Error('bad reply');
+      setProposals(reply.setTm);
       // Story 16 (PB-8.4): a load named in his answer passes the plausibility check too.
       const tms = tmsForCycle(tmHistory ?? [], program?.currentCycle ?? 0);
       const fix = makeTextFixer(loadProfileFrom(tms, profile?.weightKg ?? null), sessions ?? [], program?.weightUnit ?? 'kg', program?.bar ?? DEFAULT_BAR_SETUP, (id) => t(`exercise.${id}` as StringKey), tp('loads.correctedWord'));
@@ -145,6 +155,27 @@ export default function AskView() {
               ))}
             </ol>
           )}
+          {proposals.map((p) => (
+            <div key={p.lift} className="card stack-sm" role="group" aria-label={t('ask.setTm', { lift: t(`exercise.${p.lift}` as StringKey), tm: fmtIn(p.tmKg, unit) })} data-testid="set-tm">
+              <p>{t('ask.setTm', { lift: t(`exercise.${p.lift}` as StringKey), tm: fmtIn(p.tmKg, unit) })}</p>
+              <p className="small muted num">{t('ask.setTmFrom', { set: `${fmtIn(p.kg, unit)} × ${p.reps}` })}</p>
+              <div className="row-wrap">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => {
+                    setProposals((list) => list.filter((x) => x.lift !== p.lift));
+                    void addTm({ lift: p.lift, tmKg: p.tmKg, effectiveCycle: Math.max(1, cycle), reason: 'setup' });
+                  }}
+                >
+                  {t('ask.setTmYes')}
+                </button>
+                <button type="button" className="btn btn-secondary" onClick={() => setProposals((list) => list.filter((x) => x.lift !== p.lift))}>
+                  {t('ask.setTmNo')}
+                </button>
+              </div>
+            </div>
+          ))}
           {busy && (
             <p className="small muted" role="status">
               {t('report.thinking')}

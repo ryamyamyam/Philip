@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ActualSet, SessionExercise } from '../../db/types';
 import { t, type StringKey } from '../../i18n';
 import { tp, type PlaybookKey } from '../../i18n/playbook';
@@ -19,9 +19,10 @@ import { t22 } from '../../i18n/s22';
 import { useCheckinChunk, type CheckinChunk } from './useCheckinChunk';
 import { t19 } from '../../i18n/s19';
 import { PB_BODYWEIGHT } from '../../lib/playbook/rules';
+import { lazyRetry } from '../../lib/lazyRetry';
 
 /** Story 25 (PB-4.12): the reps-left ask, lazy (workout chunk budget). */
-const RirAsk = lazy(() => import('./RirAsk'));
+const RirAsk = lazyRetry(() => import('./RirAsk'));
 
 /** Story 19: technique cues are their own lazy chunk (D-042 size budget); loaded once, then cached. */
 let cueCache: Readonly<Record<string, string>> | null = null;

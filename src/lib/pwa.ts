@@ -1,17 +1,30 @@
 /** Service worker registration and persistent-storage request. */
 
-export function registerServiceWorker(onUpdate?: () => void): void {
+/**
+ * Story 29 (D-052, item 3; roadmap M3): a new worker waits instead of taking over on its own. `onWaiting`
+ * gets `apply`, which tells it to take over and reloads the page once it controls it. The page decides when
+ * (at once with no workout open, from the "New version ready" bar during one).
+ */
+export function registerServiceWorker(onWaiting?: (apply: () => void) => void): void {
   if (!('serviceWorker' in navigator) || import.meta.env.DEV) return;
   const register = () => {
     navigator.serviceWorker
       .register('./sw.js', { scope: './' })
       .then((reg) => {
+        const announce = (sw: ServiceWorker | null) => {
+          // Only an update: the first install has no controller and takes over without waiting.
+          if (sw && navigator.serviceWorker.controller) onWaiting?.(() => applyUpdate(sw));
+        };
+        announce(reg.waiting);
         reg.addEventListener('updatefound', () => {
           const sw = reg.installing;
           sw?.addEventListener('statechange', () => {
-            // A new worker activated while an older one controlled the page.
-            if (sw.state === 'activated' && navigator.serviceWorker.controller) onUpdate?.();
+            if (sw.state === 'installed') announce(reg.waiting ?? sw);
           });
+        });
+        // A Home Screen app can stay open for days: look for a new version when it comes back to view.
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') reg.update().catch(() => undefined);
         });
       })
       .catch(() => {
@@ -21,6 +34,34 @@ export function registerServiceWorker(onUpdate?: () => void): void {
   // boot() is async, so the load event may already have fired.
   if (document.readyState === 'complete') register();
   else window.addEventListener('load', register, { once: true });
+}
+
+let reloading = false;
+function applyUpdate(sw: ServiceWorker): void {
+  navigator.serviceWorker.addEventListener(
+    'controllerchange',
+    () => {
+      if (reloading) return;
+      reloading = true;
+      window.location.reload();
+    },
+    { once: true },
+  );
+  sw.postMessage({ type: 'SKIP_WAITING' });
+}
+
+/** Story 29: the waiting update, if any, for the "New version ready" bar. */
+type UpdateListener = (apply: (() => void) | null) => void;
+let pending: (() => void) | null = null;
+const listeners = new Set<UpdateListener>();
+export function setPendingUpdate(apply: () => void): void {
+  pending = apply;
+  listeners.forEach((l) => l(pending));
+}
+export function onPendingUpdate(listener: UpdateListener): () => void {
+  listeners.add(listener);
+  listener(pending);
+  return () => listeners.delete(listener);
 }
 
 export type PersistState = 'granted' | 'denied' | 'unsupported';

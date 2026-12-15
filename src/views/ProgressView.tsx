@@ -1,5 +1,5 @@
 import { useExtras } from '../features/extras/flags';
-import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Icon } from '../components/Icon';
 import { NamePlate } from '../components/NamePlate';
 import { StatPanel } from '../components/StatPanel';
@@ -36,10 +36,11 @@ import { MEASURE_CM } from '../db/types';
 import { CollapsibleGroup } from '../components/CollapsibleGroup';
 import { openSettingsGroups } from '../lib/settingsGroups';
 import '../i18n/lazyEn';
+import { lazyRetry } from '../lib/lazyRetry';
 
 /** Story 18: the table and its projection load only when the group is opened. */
-const ProgressEstimation = lazy(() => import('./progress/ProgressEstimation'));
-const RateCheck = lazy(() => import('./goal/RateCheck'));
+const ProgressEstimation = lazyRetry(() => import('./progress/ProgressEstimation'));
+const RateCheck = lazyRetry(() => import('./goal/RateCheck'));
 
 // Body is open the first time Progress opens in a run (like Targets on top of Settings); then he decides.
 let bodyDefaulted = false;

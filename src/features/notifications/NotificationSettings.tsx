@@ -3,7 +3,7 @@
  * Story 28, D-051). Lazy chunk. Beep, rest alerts on/off, Reconnect, the step-by-step "Check
  * notifications", the optional iPhone timer, then the reminders. All device-only (not in backups).
  */
-import { lazy, Suspense, useState } from 'react';
+import { Suspense, useState } from 'react';
 import { useToast } from '../../components/Toast';
 import { META, setMeta } from '../../db/repo';
 import { useMeta } from '../../hooks/useData';
@@ -15,8 +15,9 @@ import './internal/notifications.css';
 import { IPHONE_TIMER_KEY, SHORTCUT_NAME, startIphoneTimer } from './iphoneTimer';
 import { PUSH_HEALTH_KEY, resyncReminders, stopReminders } from './reminders';
 import { pushConfig, pushSupported, subscribeRestAlerts, unsubscribeRestAlerts, type StoredSubscription } from './restPush';
+import { lazyRetry } from '../../lib/lazyRetry';
 
-const ReminderSettings = lazy(() => import('./ReminderSettings'));
+const ReminderSettings = lazyRetry(() => import('./ReminderSettings'));
 
 /** Resolves true when the service worker reports a push within `ms`. */
 function waitForPush(ms = 25_000): Promise<boolean> {

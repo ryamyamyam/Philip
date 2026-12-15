@@ -2,6 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { addCoachMessage, addTm, sameSessionExercise, saveWorkoutSession, setUpTraining, updateTrainingProgram, updateWorkoutSession } from './repo';
 import { createBackup, parseBackup, restoreBackup } from '../lib/backup';
+import { loadBrief, recentSessions } from './coachBrief';
+import { addDays } from '../lib/date';
 import { barKgFrom, defaultBarIn, defaultUnit } from '../lib/training/plates';
 import { defaultDaysFor } from '../lib/training/schedule';
 import { buildSession } from '../lib/training/session';
@@ -139,5 +141,41 @@ describe('Story 29: backups keep the new optional fields (schemaVersion 1)', () 
     expect(thread?.messages[0]?.outside).toBe(true);
     expect((await b.trainingProgram.get('me'))?.keepScreenOn).toBe(false);
     expect((await b.tmHistory.toArray()).some((r) => r.reason === 'unrated')).toBe(true);
+  });
+});
+
+describe('Story 29 item 17: the brief reads recent sessions through the indexes', () => {
+  it('a year of sessions (about 200): same brief, far fewer rows read', async () => {
+    const db = await freshDb();
+    await setUpTraining({ bar: { barKg: 20, plateUnit: 'kg', plates: [25, 20, 15, 10, 5, 2.5, 1.25] }, weightUnit: 'kg', tms: TMS }, db);
+    const start = '2025-12-16';
+    let n = 0;
+    for (let cycle = 1; cycle <= 13; cycle++) {
+      for (const week of [1, 2, 3, 4] as const) {
+        for (const day of [1, 2, 3, 4] as const) {
+          const date = addDays(start, Math.floor(n * 1.75));
+          const plan = buildSession({ cycle, week, day, phase: 'gain', tms: TMS, weightUnit: 'kg' });
+          const s = createSession(plan, `y${n}`, date, 1_000 + n);
+          const done: WorkoutSession = {
+            ...s,
+            status: 'done',
+            finishedAt: 2_000 + n,
+            exercises: s.exercises.map((e) => ({ ...e, actual: e.actual.map((a) => { const p = e.prescription.find((x) => x.order === a.order); return { ...a, kg: p?.kg ?? null, reps: p?.repMin ?? 5, done: true }; }) })),
+          };
+          await db.workoutSessions.put(done);
+          n++;
+        }
+      }
+    }
+    expect(n).toBe(208);
+    await db.trainingProgram.update('me', { currentCycle: 13 });
+    const today = '2026-12-15';
+    const recent = await recentSessions(db, 13, today);
+    expect(recent.length).toBeLessThan(80);
+    const full = await loadBrief(today, { fullHistory: true }, db);
+    const indexed = await loadBrief(today, {}, db);
+    expect(full).toContain('Main lifts, best set per session, newest first:');
+    expect(full).toContain('Recent workouts, newest first:');
+    expect(indexed).toBe(full);
   });
 });

@@ -25,6 +25,8 @@ export default {
     const origin = request.headers.get('Origin');
     const headers = cors(origin, env.ALLOWED_ORIGIN);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
+    const url0 = new URL(request.url);
+    if (url0.pathname === '/health' && request.method === 'GET') return health(origin, env);
     if (origin !== env.ALLOWED_ORIGIN) return json(403, { error: 'origin not allowed' }, headers);
     const url = new URL(request.url);
     if (url.pathname.startsWith('/coach')) return coachRoute(request, env, url, headers);
@@ -48,6 +50,30 @@ export default {
     }
   },
 };
+
+/** Worker version (Story 28): bump when the API changes, so the app can tell an old deploy. */
+export const WORKER_VERSION = 28;
+
+/**
+ * Story 28 (D-051): GET /health for the app's "Check notifications". Any origin may read it (public
+ * facts only, no data): the version and routes this deploy has, whether the caller's origin is the
+ * allowed one, and the start of the public VAPID key (the app compares it with its own build's key;
+ * a mismatch means every push is refused by Apple). The private key is only reported as set or not.
+ */
+export function health(origin, env) {
+  const pub = typeof env.VAPID_PUBLIC_KEY === 'string' ? env.VAPID_PUBLIC_KEY.trim() : '';
+  return new Response(
+    JSON.stringify({
+      ok: true,
+      version: WORKER_VERSION,
+      routes: ['timer', 'reminders', 'coach'],
+      origin: { received: origin ?? null, allowed: env.ALLOWED_ORIGIN ?? null, match: !!origin && origin === env.ALLOWED_ORIGIN },
+      vapid: { publicStart: pub ? pub.slice(0, 12) : null, privateSet: typeof env.VAPID_PRIVATE_KEY === 'string' && env.VAPID_PRIVATE_KEY.length > 0 },
+      reminders: !!env.REMINDERS,
+    }),
+    { status: 200, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' } },
+  );
+}
 
 /** One per device (named by the endpoint hash). Holds at most one pending timer. */
 export class RestTimer {

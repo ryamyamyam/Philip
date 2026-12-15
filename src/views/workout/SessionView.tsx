@@ -13,6 +13,7 @@ import { useCycles, useMeta, useProfile, useWeightEntries, useWorkoutSessions } 
 import { historyFor, loadProfileFrom, roundingFor, sessionLoadCheck, traitsOf } from '../../lib/playbook/loadContext';
 import { pushback } from '../../lib/playbook/loads';
 import { beep, cancelRestAlert, pushConfig, type StoredSubscription } from '../../features/notifications/restPush';
+import { IPHONE_TIMER_KEY, startIphoneTimer } from '../../features/notifications/iphoneTimer';
 import { newId } from '../../db/db';
 import type { ActualSet, CycleRecord, SessionExercise, TmRecord, TrainingProgram, WorkoutSession } from '../../db/types';
 import { incrementKg, roundToStep } from '../../lib/training/plates';
@@ -508,6 +509,8 @@ function LiveSession({
   // Story 6 §8: rest end → "Time's up" banner (8 s), a beep, and a push alert scheduled at rest start.
   const soundOff = useMeta<boolean>(META.restSound) === false;
   const alertSub = useMeta<StoredSubscription>(META.restAlertSub) ?? null;
+  // Story 28 (D-051): the optional iPhone timer (a Shortcut), started inside the tap that starts the rest.
+  const iphoneTimer = useMeta<{ on: boolean }>(IPHONE_TIMER_KEY)?.on === true;
   const push = pushConfig();
   const [timesUp, setTimesUp] = useState<{ endedAt: number; shownAt: number } | null>(null);
   const alertPending = useRef(false);
@@ -539,6 +542,7 @@ function LiveSession({
     setRestDur(sec);
     setRestEnds(ends);
     setTimesUp(null);
+    if (iphoneTimer) startIphoneTimer(sec);
     if (push && alertSub) {
       const body = next ? t('session.timesUpNextBody', { name: next.name, n: next.n }) : '';
       alertPending.current = true;

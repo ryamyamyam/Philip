@@ -6,13 +6,6 @@ import type { Vars } from './index';
 
 export const s27Strings = {
   // OBS-7E4681: notifications (plain words: settings and errors)
-  'push.waiting': 'Waiting for the test to reach this phone…',
-  'push.arrived': 'It reached this phone. Notifications work.',
-  'push.missing': 'Sent, but this phone did not receive it. Tap Reconnect to renew the connection, then test again.',
-  'push.lost': 'This phone lost its notification connection. Tap Reconnect to renew it.',
-  'push.blocked': 'Notifications are blocked for Philip. Allow them in iPhone Settings › Notifications › Philip.',
-  'push.reconnect': 'Reconnect',
-  'push.reconnected': 'Reconnected. Send a test to check.',
   // Story 27: a weigh-in renews the targets by itself
   'weighIn.auto': 'New weight, new numbers. Updated from today: {fromKcal} to {toKcal} kcal, protein {fromP} to {toP} g.',
   'weighIn.undo': 'Undo, keep my old targets',

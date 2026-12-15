@@ -1,7 +1,7 @@
 /**
  * Rest alerts (Story 6 §8.2, T-021): the app side of the push Worker in `push-worker/`.
  * An installed iPhone web app can't schedule its own notification, so when a rest starts the app
- * asks our free Worker to send a push at the rest end. Fire-and-forget, 3 s timeout; offline or any
+ * asks our free Worker to send a push at the rest end. Fire-and-forget, 6 s timeout; offline or any
  * error just means no push (the in-app banner still works). Sends only the push subscription, the
  * end time and the "next set" text — no body, food or lift data.
  */
@@ -65,7 +65,7 @@ export async function unsubscribeRestAlerts(): Promise<void> {
 
 async function call(cfg: PushConfig, method: 'PUT' | 'DELETE', body: unknown): Promise<boolean> {
   const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), 3000);
+  const timer = setTimeout(() => ctl.abort(), 6000);
   try {
     const res = await fetch(`${cfg.url}/timer`, {
       method,

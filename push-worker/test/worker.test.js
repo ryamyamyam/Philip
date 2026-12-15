@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import worker, { RestTimer } from '../src/index.js';
+import worker, { RestTimer, WORKER_VERSION } from '../src/index.js';
 import { BadRequest, checkTimer, cors, deviceName, MAX_AHEAD_MS, rateLimit, RATE_LIMIT_PER_HOUR } from '../src/timer.js';
 
 const ORIGIN = 'https://ryan.github.io';
@@ -134,4 +134,18 @@ test('the alarm sends one push and clears the timer', async () => {
   assert.equal(sent.length, 1);
   assert.equal(sent[0].url, realSub.endpoint);
   assert.equal(storage.get('timer'), undefined);
+});
+
+test('GET /health: public facts for any origin, no secrets', async () => {
+  const env = { ALLOWED_ORIGIN: ORIGIN, VAPID_PUBLIC_KEY: 'BKEY-public-0123456789', VAPID_PRIVATE_KEY: 'secret', REMINDERS: {} };
+  const res = await worker.fetch(new Request('https://w/health', { headers: { Origin: 'https://other.example' } }), env);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('Access-Control-Allow-Origin'), '*');
+  const body = await res.json();
+  assert.equal(body.version, WORKER_VERSION);
+  assert.deepEqual(body.origin, { received: 'https://other.example', allowed: ORIGIN, match: false });
+  assert.deepEqual(body.vapid, { publicStart: 'BKEY-public-', privateSet: true });
+  assert.ok(!JSON.stringify(body).includes('secret'));
+  const ok = await (await worker.fetch(new Request('https://w/health', { headers: { Origin: ORIGIN } }), env)).json();
+  assert.equal(ok.origin.match, true);
 });

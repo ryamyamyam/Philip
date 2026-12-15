@@ -5,19 +5,16 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Icon } from '../components/Icon';
 import { useToast } from '../components/Toast';
 import { newId } from '../db/db';
-import { addTm, META, resetTrainingProgram, setMeta, saveWorkoutSession, setSlotChoice, setTrainingDays, updateProfile, updateTrainingProgram } from '../db/repo';
+import { addTm, resetTrainingProgram, saveWorkoutSession, setSlotChoice, setTrainingDays, updateProfile, updateTrainingProgram } from '../db/repo';
 import type { IsoWeekday, TrainingProgram, WorkoutSession } from '../db/types';
 import { t17 } from '../i18n/s17';
 import { defaultDaysFor, squatRdlTooClose, trainingDaysOrDefault } from '../lib/training/schedule';
 import { YourTime } from './goal/YourTime';
-import { useCycles, useMeta, useProfile, useSlotChoices, useTrainingProgram, useWorkoutSessions } from '../hooks/useData';
+import { useCycles, useProfile, useSlotChoices, useTrainingProgram, useWorkoutSessions } from '../hooks/useData';
 import { t20 } from '../i18n/s20';
 import { t24 } from '../i18n/s24';
 import { extraSlotsFor, focusSlotFor } from '../lib/training/focusSlots';
 import { focusSummary, muscleName } from './workout/focusCopy';
-import { isStandalone } from '../lib/pwa';
-import { t27 } from '../i18n/s27';
-import { pushConfig, pushSupported, scheduleRestAlert, subscribeRestAlerts, unsubscribeRestAlerts, type StoredSubscription } from '../features/notifications/restPush';
 import { t, type StringKey } from '../i18n';
 import { tp, type PlaybookKey } from '../i18n/playbook';
 import { todayYmd } from '../lib/date';
@@ -34,8 +31,8 @@ import { fmtIn, fromDisplay } from './workout/units';
 const FocusSettings = lazy(() => import('./workout/FocusSettings'));
 // Story 23 (D-046): gyms and their machines.
 const GymSettings = lazy(() => import('./workout/GymSettings'));
-// Story 23 (D-046 addendum): reminders (meals, workout still open, sound).
-const ReminderSettings = lazy(() => import('../features/notifications/ReminderSettings'));
+// Story 28 (D-051): rest timer, rest alerts, the notification check, iPhone timer and reminders.
+const NotificationSettings = lazy(() => import('../features/notifications/NotificationSettings'));
 
 const LIFT_KEY: Record<LiftId, StringKey> = { squat: 'exercise.squat', bench: 'exercise.bench', rdl: 'exercise.rdl', ohp: 'exercise.ohp' };
 const exName = (id: string) => t(`exercise.${id}` as StringKey);
@@ -61,7 +58,9 @@ export function TrainingSettings() {
         <>
           <YourTime program={program} />
           <TrainingDays key={trainingDaysOrDefault(program.trainingDays).join()} program={program} />
-          <RestSettings />
+          <Suspense fallback={null}>
+            <NotificationSettings />
+          </Suspense>
           <Retest program={program} />
           <BarSettings program={program} />
           <Suspense fallback={null}>
@@ -139,136 +138,6 @@ function TrainingAge() {
       <button type="button" className="btn btn-ghost btn-sm" onClick={() => openSheet({ kind: 'playbook' })}>
         {tp('training.playbookSheet')}
       </button>
-    </div>
-  );
-}
-
-/** Story 6 §8: rest-end beep and push alerts (this device only; not in backups). */
-function RestSettings() {
-  const toast = useToast();
-  const soundOff = useMeta<boolean>(META.restSound) === false;
-  const sub = useMeta<StoredSubscription>(META.restAlertSub) ?? null;
-  const cfg = pushConfig();
-  const [busy, setBusy] = useState(false);
-  const [sound, setSound] = useState<boolean | null>(null);
-  const installed = isStandalone();
-  const turnOn = async () => {
-    if (!cfg) return;
-    setBusy(true);
-    const r = await subscribeRestAlerts(cfg);
-    setBusy(false);
-    if (r.ok) {
-      await setMeta(META.restAlertSub, r.sub);
-      toast(t('training.restAlertsOn'));
-      // Story 23: reminders ride on the same subscription.
-      void import('../features/notifications/reminders').then((m) => m.resyncReminders());
-    } else toast(t(r.reason === 'denied' ? 'training.restAlertsDenied' : 'training.restAlertsError'));
-  };
-  const turnOff = async () => {
-    if (sub) void import('../features/notifications/reminders').then((m) => m.stopReminders(sub));
-    await unsubscribeRestAlerts();
-    await setMeta(META.restAlertSub, null);
-    toast(t('training.restAlertsOff'));
-  };
-  // Story 27 (OBS-7E4681): the test says whether the push reached this phone, not only that it was sent.
-  const health = useMeta<{ health: string; at: number }>('pushHealth')?.health ?? null;
-  const [testState, setTestState] = useState<'idle' | 'waiting' | 'arrived' | 'missing'>('idle');
-  const test = async () => {
-    if (!cfg || !sub) return;
-    const ok = await scheduleRestAlert(cfg, sub, Date.now() + 5000, t('session.timesUp'), t('training.restAlertsTestBody'));
-    if (!ok) {
-      toast(t('training.restAlertsOffline'));
-      return;
-    }
-    toast(t('training.restAlertsTestSent'));
-    setTestState('waiting');
-    const sw = navigator.serviceWorker;
-    let done = false;
-    const onMsg = (e: MessageEvent) => {
-      if ((e.data as { type?: string } | null)?.type !== 'push-seen' || done) return;
-      done = true;
-      setTestState('arrived');
-      sw?.removeEventListener('message', onMsg);
-    };
-    sw?.addEventListener('message', onMsg);
-    window.setTimeout(() => {
-      sw?.removeEventListener('message', onMsg);
-      if (!done) setTestState('missing');
-    }, 25_000);
-  };
-  /** A fresh subscription from a tap (iOS asks nothing when already allowed), then settings to the Worker. */
-  const reconnect = async () => {
-    if (!cfg) return;
-    setBusy(true);
-    if (sub) void import('../features/notifications/reminders').then((m) => m.stopReminders(sub));
-    await unsubscribeRestAlerts();
-    const r = await subscribeRestAlerts(cfg);
-    setBusy(false);
-    if (!r.ok) {
-      toast(t(r.reason === 'denied' ? 'training.restAlertsDenied' : 'training.restAlertsError'));
-      return;
-    }
-    await setMeta(META.restAlertSub, r.sub);
-    await setMeta('pushHealth', { health: 'ok', at: Date.now() });
-    setTestState('idle');
-    void import('../features/notifications/reminders').then((m) => m.resyncReminders());
-    toast(t27('push.reconnected'));
-  };
-  return (
-    <div className="stack-sm" role="group" aria-labelledby="rest-h">
-      <h3 id="rest-h">{t('training.rest')}</h3>
-      <label className="review-item">
-        <input
-          type="checkbox"
-          checked={sound ?? !soundOff}
-          onChange={(e) => {
-            setSound(e.target.checked);
-            void setMeta(META.restSound, e.target.checked);
-          }}
-        />
-        <span>{t('training.restSound')}</span>
-      </label>
-      {cfg && pushSupported() && (
-        <div className="stack-sm">
-          <label className="review-item">
-            <input
-              type="checkbox"
-              checked={sub !== null}
-              disabled={busy || (!installed && sub === null)}
-              onChange={(e) => void (e.target.checked ? turnOn() : turnOff())}
-            />
-            <span>{t('training.restAlerts')}</span>
-          </label>
-          <p className="small muted">{installed || sub ? t('training.restAlertsHint') : t('training.restAlertsInstall')}</p>
-          {sub && (health === 'blocked' || health === 'lost') && (
-            <p className="small" role="status" data-testid="push-health">
-              {t27(health === 'blocked' ? 'push.blocked' : 'push.lost')}
-            </p>
-          )}
-          {sub && testState !== 'idle' && (
-            <p className="small" role="status" aria-live="polite" data-testid="push-test">
-              {t27(testState === 'waiting' ? 'push.waiting' : testState === 'arrived' ? 'push.arrived' : 'push.missing')}
-            </p>
-          )}
-          {sub && (
-            <div className="row">
-              <button type="button" className="btn btn-secondary" onClick={() => void test()}>
-                {t('training.restAlertsTest')}
-              </button>
-              {(health === 'lost' || testState === 'missing') && (
-                <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void reconnect()}>
-                  {t27('push.reconnect')}
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-      {cfg && pushSupported() && (
-        <Suspense fallback={null}>
-          <ReminderSettings alertsOn={sub !== null} />
-        </Suspense>
-      )}
     </div>
   );
 }

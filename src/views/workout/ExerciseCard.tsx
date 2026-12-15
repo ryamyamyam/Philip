@@ -16,7 +16,7 @@ import { useLongPress } from './longPress';
 import { t17 } from '../../i18n/s17';
 import { SwapMore } from './SwapMore';
 import { t22 } from '../../i18n/s22';
-import { useS27, type S27 } from './useS27';
+import { useCheckinChunk, type CheckinChunk } from './useCheckinChunk';
 import { t19 } from '../../i18n/s19';
 import { PB_BODYWEIGHT } from '../../lib/playbook/rules';
 
@@ -105,7 +105,7 @@ export interface ExerciseCardProps {
  * numbers, empty until he types or taps "As ordered"). The two never overwrite each other.
  */
 export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, onRest, onSwap, swapPreviewKg, swapNudge, notice, onCheckin, onMissed, proposal, proposalOrder, thinking, onAccept, onDecline, onReorder, strength, onAddLoad, onMachine, machinePanel, extra }: ExerciseCardProps) {
-  const s27 = useS27();
+  const s27 = useCheckinChunk();
   const longPress = useLongPress(onReorder);
   const info = infoFor(stored.exerciseId);
   // Story 22 (OBS-70CF9A): a no-load move shows no added load, whatever an older order or log says.
@@ -632,7 +632,7 @@ function SetRow({
 }
 
 /** Story 27 (OBS-3E7166): the line follows the exercise; the slot's line only when no rule names its muscle. */
-function whyText(exerciseId: string, slot: Slot, day: Day, s27: S27 | null): string {
+function whyText(exerciseId: string, slot: Slot, day: Day, s27: CheckinChunk | null): string {
   if (isExtraSlot(slot)) return t('why.extra');
   const m = s27?.whyMuscle(exerciseId);
   return m && s27 ? s27.t27w(`why.${m}`) : t(`why.D${day}-${slot}` as StringKey);
@@ -666,7 +666,7 @@ function CheckinPanel({
   timed: boolean;
   onSend: (flag: CheckinFlag | null, note: string, ask: boolean, reps?: number) => void;
 }) {
-  const s27 = useS27();
+  const s27 = useCheckinChunk();
   const [flag, setFlag] = useState<CheckinFlag | null>(initialFlag);
   const [note, setNote] = useState(initialNote);
   // Story 27 (OBS-03B5D8): "Too heavy" first asks how many reps he got, then Philip decides from that.
@@ -734,7 +734,7 @@ export interface CheckinProposal {
 }
 
 /** One option in words. Loads show the new weight; dumbbell pairs per hand. */
-function optionText(o: CheckinOption & { previewKg?: number }, unit: PlateUnit, pair: boolean, s27: S27 | null): string {
+function optionText(o: CheckinOption & { previewKg?: number }, unit: PlateUnit, pair: boolean, s27: CheckinChunk | null): string {
   const c = o.change;
   const w = (kg: number) => (pair ? t('session.pair', { w: fmtIn(kg, unit) }) : fmtIn(kg, unit));
   if (o.id === 'ai') {
@@ -780,7 +780,7 @@ function ProposalCard({
   onAccept?: (picked: readonly CheckinOption[]) => void;
   onDecline?: () => void;
 }) {
-  const s27 = useS27();
+  const s27 = useCheckinChunk();
   const [picked, setPicked] = useState<string[]>(() => (proposal.options[0] ? [proposal.options[0].id] : []));
   const toggle = (o: CheckinOption) =>
     setPicked((cur) => {

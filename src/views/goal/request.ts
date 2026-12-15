@@ -28,7 +28,7 @@ import { leverRanges, parseProposal, proposalPrompt, type LeverRanges } from '..
 import type { UpdateFrame } from '../../lib/goal/update';
 import { extractJson } from '../../services/foodAnalysis/parse';
 import { askCloud, cloudJob, cloudToken, cloudUrl } from '../../services/coachCloud';
-import type { StoredSubscription } from '../../services/restPush';
+import type { StoredSubscription } from '../../features/notifications/restPush';
 
 const exName = (id: string) => t(`exercise.${id}` as StringKey);
 

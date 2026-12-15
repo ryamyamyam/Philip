@@ -4,7 +4,7 @@
  */
 import type { Vars } from './index';
 
-export const s23gymStrings = {
+export const gymStrings = {
   'gym.add': 'Add a gym',
   'gym.name': 'Gym name',
   'gym.save': 'Save',
@@ -23,9 +23,9 @@ export const s23gymStrings = {
   'gym.machineRemoveBody': 'Its photo and calibration are deleted. Past workouts keep their numbers.',
 } as const;
 
-export type S23GymKey = keyof typeof s23gymStrings;
+export type GymKey = keyof typeof gymStrings;
 
-export function t23g(key: S23GymKey, vars?: Vars): string {
-  const s: string = s23gymStrings[key];
+export function t23g(key: GymKey, vars?: Vars): string {
+  const s: string = gymStrings[key];
   return vars ? s.replace(/\{(\w+)\}/g, (m, n: string) => (n in vars ? String(vars[n]) : m)) : s;
 }

@@ -4,7 +4,7 @@
  */
 import type { Vars } from './index';
 
-export const s19AwayStrings = {
+export const awayStrings = {
   'away.ask': 'Gone a while: {from} to {to} without a workout. Were you away?',
   'away.yes': 'Yes, I was away',
   'away.no': 'No',
@@ -45,9 +45,9 @@ export const s19AwayStrings = {
   'away.undone': 'Break removed. Your plan is back as it was.',
 } as const;
 
-export type S19AwayKey = keyof typeof s19AwayStrings;
+export type AwayKey = keyof typeof awayStrings;
 
-export function ta(key: S19AwayKey, vars?: Vars): string {
-  const s: string = s19AwayStrings[key];
+export function ta(key: AwayKey, vars?: Vars): string {
+  const s: string = awayStrings[key];
   return vars ? s.replace(/\{(\w+)\}/g, (m, n: string) => (n in vars ? String(vars[n]) : m)) : s;
 }

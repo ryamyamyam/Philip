@@ -49,7 +49,7 @@ export const s19Strings = {
   'chart.estLineOne': 'Estimated 1RM now {est} ({date}).',
   'chart.oneWeek': 'One week logged so far: the line starts with your next one.',
 
-  // Time away (PB-9.1): the panel's copy is in s19away.ts (lazy)
+  // Time away (PB-9.1): the panel's copy is in away.ts (lazy)
   'away.reentryLine': 'Back from time away. Today is lighter on purpose: {pct}% loads, fewer sets. Ease in.',
   'away.calTag': 'BREAK',
   'away.calAria': 'Time away',

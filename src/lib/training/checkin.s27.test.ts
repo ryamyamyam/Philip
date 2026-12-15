@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SessionExercise } from '../../db/types';
 import { applyTodayChange, checkinOptions, remainingWork, type CheckinOption } from './checkin';
-import { estimateCalibration, isFirstEstimateSet, lightestOptions, usefulLoadOptions } from './checkin27';
+import { estimateCalibration, isFirstEstimateSet, lightestOptions, usefulLoadOptions } from './checkinLoads';
 import { DEFAULT_BAR_SETUP, KG_PER_LB } from './plates';
 import type { Prescribed } from './session';
 
@@ -86,7 +86,7 @@ describe('Story 27 (OBS-62FA80): a first-time estimate is re-set from the first 
 
 describe('Story 27 (OBS-42E6EF): a note that names the weight he used', () => {
   it('reads per-side, pair and plain weights', async () => {
-    const { noteLoad } = await import('./checkin27');
+    const { noteLoad } = await import('./checkinLoads');
     expect(noteLoad('I did each side 5lbs - could u change the listing to 2*5lsb?', 'lb')).toEqual({ kg: lb(5), perHand: true });
     expect(noteLoad('2 x 12.5 kg', 'lb')).toEqual({ kg: 12.5, perHand: true });
     expect(noteLoad('used 20 lb today', 'kg')).toEqual({ kg: lb(20), perHand: false });
@@ -102,7 +102,7 @@ describe('Story 27 (OBS-42E6EF): a note that names the weight he used', () => {
 
 describe('Story 27 (OBS-5A88D2): "I need more time"', () => {
   it('adds 30 s to the sets left and makes the review propose longer rest', async () => {
-    const { needMoreTime } = await import('./checkin27');
+    const { needMoreTime } = await import('./checkinLoads');
     const { reviewSession } = await import('./checkin');
     const ex = logSet(accessory(lb(20)), 0, lb(20), 17);
     const next = needMoreTime(ex, DEFAULT_BAR_SETUP, 'lb');

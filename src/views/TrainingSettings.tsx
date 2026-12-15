@@ -17,7 +17,7 @@ import { extraSlotsFor, focusSlotFor } from '../lib/training/focusSlots';
 import { focusSummary, muscleName } from './workout/focusCopy';
 import { isStandalone } from '../lib/pwa';
 import { t27 } from '../i18n/s27';
-import { pushConfig, pushSupported, scheduleRestAlert, subscribeRestAlerts, unsubscribeRestAlerts, type StoredSubscription } from '../services/restPush';
+import { pushConfig, pushSupported, scheduleRestAlert, subscribeRestAlerts, unsubscribeRestAlerts, type StoredSubscription } from '../features/notifications/restPush';
 import { t, type StringKey } from '../i18n';
 import { tp, type PlaybookKey } from '../i18n/playbook';
 import { todayYmd } from '../lib/date';
@@ -35,7 +35,7 @@ const FocusSettings = lazy(() => import('./workout/FocusSettings'));
 // Story 23 (D-046): gyms and their machines.
 const GymSettings = lazy(() => import('./workout/GymSettings'));
 // Story 23 (D-046 addendum): reminders (meals, workout still open, sound).
-const ReminderSettings = lazy(() => import('./ReminderSettings'));
+const ReminderSettings = lazy(() => import('../features/notifications/ReminderSettings'));
 
 const LIFT_KEY: Record<LiftId, StringKey> = { squat: 'exercise.squat', bench: 'exercise.bench', rdl: 'exercise.rdl', ohp: 'exercise.ohp' };
 const exName = (id: string) => t(`exercise.${id}` as StringKey);
@@ -161,11 +161,11 @@ function RestSettings() {
       await setMeta(META.restAlertSub, r.sub);
       toast(t('training.restAlertsOn'));
       // Story 23: reminders ride on the same subscription.
-      void import('../services/reminders').then((m) => m.resyncReminders());
+      void import('../features/notifications/reminders').then((m) => m.resyncReminders());
     } else toast(t(r.reason === 'denied' ? 'training.restAlertsDenied' : 'training.restAlertsError'));
   };
   const turnOff = async () => {
-    if (sub) void import('../services/reminders').then((m) => m.stopReminders(sub));
+    if (sub) void import('../features/notifications/reminders').then((m) => m.stopReminders(sub));
     await unsubscribeRestAlerts();
     await setMeta(META.restAlertSub, null);
     toast(t('training.restAlertsOff'));
@@ -200,7 +200,7 @@ function RestSettings() {
   const reconnect = async () => {
     if (!cfg) return;
     setBusy(true);
-    if (sub) void import('../services/reminders').then((m) => m.stopReminders(sub));
+    if (sub) void import('../features/notifications/reminders').then((m) => m.stopReminders(sub));
     await unsubscribeRestAlerts();
     const r = await subscribeRestAlerts(cfg);
     setBusy(false);
@@ -211,7 +211,7 @@ function RestSettings() {
     await setMeta(META.restAlertSub, r.sub);
     await setMeta('pushHealth', { health: 'ok', at: Date.now() });
     setTestState('idle');
-    void import('../services/reminders').then((m) => m.resyncReminders());
+    void import('../features/notifications/reminders').then((m) => m.resyncReminders());
     toast(t27('push.reconnected'));
   };
   return (

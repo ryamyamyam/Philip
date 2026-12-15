@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import type { TrainingProgram } from '../../db/types';
 import { addGym, removeGym, removeMachine, updateGym } from '../../db/gymSettingsRepo';
-import { t23g as t23 } from '../../i18n/s23gym';
+import { t23g as t23 } from '../../i18n/gyms';
 import type { PlateUnit } from '../../lib/training/plates';
 
 export default function GymSettings({ program }: { program: TrainingProgram }) {

@@ -29,11 +29,11 @@ describe('D-023 no emoji in the Story 17 and 18 packs', async () => {
   const { s17Strings } = await import('./s17');
   const { s22Strings } = await import('./s22');
   const { s27Strings } = await import('./s27');
-  const { s27wStrings } = await import('./s27w');
+  const { checkinWordStrings } = await import('./checkinWords');
   const { s18Strings } = await import('./s18');
   const { cues } = await import('./cues');
   it('has no emoji in any string', () => {
-    expect(Object.entries({ ...s17Strings, ...s18Strings, ...s22Strings, ...s27Strings, ...s27wStrings, ...cues }).filter(([, v]) => EMOJI.test(v))).toEqual([]);
+    expect(Object.entries({ ...s17Strings, ...s18Strings, ...s22Strings, ...s27Strings, ...checkinWordStrings, ...cues }).filter(([, v]) => EMOJI.test(v))).toEqual([]);
   });
 });
 
@@ -53,9 +53,9 @@ describe('D-023 no emoji in the Story 21 pack', async () => {
 
 describe('D-023 no emoji in the Story 23 pack', async () => {
   const { s23Strings } = await import('./s23');
-  const { s23gymStrings } = await import('./s23gym');
+  const { gymStrings } = await import('./gyms');
   it('has no emoji in any string', () => {
-    expect(Object.entries({ ...s23Strings, ...s23gymStrings }).filter(([, v]) => EMOJI.test(v))).toEqual([]);
+    expect(Object.entries({ ...s23Strings, ...gymStrings }).filter(([, v]) => EMOJI.test(v))).toEqual([]);
   });
 });
 

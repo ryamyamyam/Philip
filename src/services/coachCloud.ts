@@ -9,7 +9,7 @@
  */
 import { db, type PhilipDB } from '../db/db';
 import { META } from '../db/repo';
-import type { StoredSubscription } from './restPush';
+import type { StoredSubscription } from '../features/notifications/restPush';
 
 const TIMEOUT_MS = 60_000;
 

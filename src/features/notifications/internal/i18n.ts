@@ -3,7 +3,7 @@
  * The second meal reminder teases about the missing log, never about body, weight or appearance.
  * Words only (no emoji); plain words for settings and errors.
  */
-import type { Vars } from './index';
+import type { Vars } from '../../../i18n';
 
 export const s23reminderStrings = {
   // Rest: 10 s left (push)

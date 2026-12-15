@@ -13,3 +13,15 @@ export const openSettingsGroups = new Set<GroupId>();
 export function openSettingsGroup(id: GroupId): void {
   openSettingsGroups.add(id);
 }
+
+/** Story 29 (D-052, item 6): a card Settings scrolls to when it opens (then forgets). */
+export type SettingsCardId = 'brain';
+let focusCard: SettingsCardId | null = null;
+export function focusSettingsCard(id: SettingsCardId): void {
+  focusCard = id;
+}
+export function takeSettingsFocus(): SettingsCardId | null {
+  const id = focusCard;
+  focusCard = null;
+  return id;
+}

@@ -11,9 +11,9 @@ import { planForDate, sumMacros, targetForDate } from '../lib/nutrition';
 import { phaseFor, remainingAll, type Remaining } from '../lib/remaining';
 import { AnalysisError, suggestFoods, type AnalysisErrorCode, type AnalysisItem } from '../services/foodAnalysis';
 import { useUI } from '../ui';
-import { openSettingsGroup } from '../lib/settingsGroups';
 import { fromAnalysis } from './photo/reviewModel';
 import '../i18n/lazyEn';
+import { OpenBrainButton } from '../components/OpenBrainButton';
 
 type State =
   | { status: 'loading' }
@@ -38,7 +38,7 @@ const AFTER_P: Record<Remaining['status'], StringKey> = {
  * Logging one goes through the review sheet like any AI estimate.
  */
 export default function SuggestSheet({ date }: { date: YMD }) {
-  const { closeSheet, openSheet, navigate } = useUI();
+  const { closeSheet, openSheet } = useUI();
   const entries = useEntriesForDate(date);
   const plans = useTargetPlans();
   const profile = useProfile();
@@ -119,17 +119,7 @@ export default function SuggestSheet({ date }: { date: YMD }) {
               </details>
             )}
             {state.code === 'noKey' ? (
-              <button
-                type="button"
-                className="btn btn-secondary btn-block"
-                onClick={() => {
-                  closeSheet();
-                  openSettingsGroup('settings-ai');
-                  navigate('settings');
-                }}
-              >
-                {t('suggest.openSettings')}
-              </button>
+              <OpenBrainButton before={closeSheet} />
             ) : (
               <button type="button" className="btn btn-primary btn-block" onClick={() => void run()}>
                 {t('common.retry')}

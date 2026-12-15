@@ -64,6 +64,7 @@ export async function loadBrief(today: string, opts: { excludeSessionId?: string
       excludeSessionId: opts.excludeSessionId ?? null,
       name: exName,
       focus: program?.focus ?? null,
+      unit: program?.weightUnit ?? 'kg',
     });
   });
 }

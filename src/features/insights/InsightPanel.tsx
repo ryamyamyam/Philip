@@ -54,7 +54,7 @@ export default function InsightPanel({ period, apiKey, model, canAsk, unit, onCl
       const r = parseInsightReply(raw);
       if (!r) throw new Error('bad reply');
       const next = r.next.length ? `\n${ti('next')} ${r.next.map((s, i) => `${i + 1}) ${s}`).join(' ')}` : '';
-      await addCoachMessage({ from: 'philip', text: `${r.message}${next}`, at: Date.now() });
+      await addCoachMessage({ from: 'philip', text: `${r.message}${next}`, at: Date.now(), ...(r.outside ? { outside: true } : {}) });
       setReplan(r.replan);
     } catch {
       setError(true);

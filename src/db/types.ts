@@ -475,10 +475,14 @@ export interface CoachMessage {
   from: 'me' | 'philip';
   text: string;
   at: number;
+  /** Story 29 (PB-0.3): Philip's own take, not from the playbook (a tag under the bubble). Absent = no. */
+  outside?: boolean;
 }
 
 export interface CoachThread {
   report: string;
+  /** Story 29 (PB-0.3): the report is Philip's own take, not from the playbook. */
+  reportOutside?: boolean;
   proposals: CoachProposal[];
   messages: CoachMessage[];
   createdAt: number;
@@ -526,6 +530,8 @@ export interface CoachChatMessage {
   from: 'me' | 'philip';
   text: string;
   at: number;
+  /** Story 29 (PB-0.3): Philip's own take, not from the playbook. Optional, not indexed. */
+  outside?: boolean;
 }
 
 /* ---------------- Goal reached → next goal (Story 11, DB v6) ---------------- */
@@ -557,6 +563,8 @@ export type Basis = 'research' | 'practice' | 'default';
 
 export interface GoalProposalRecord extends GoalPlanItems {
   message: string;
+  /** Story 29 (PB-0.3): Philip's own take, not from the playbook. */
+  outside?: boolean;
   why: Partial<Record<'kcal' | 'proteinG' | 'cardioMin' | 'days' | 'swaps' | 'fatG' | 'carbDays', string>> & { tms?: Record<string, string>; loads?: Record<string, string> };
   /** Story 14: Philip's evidence label per lever. Optional; older plans have none. */
   basis?: Partial<Record<'kcal' | 'proteinG' | 'cardioMin' | 'days', Basis>>;

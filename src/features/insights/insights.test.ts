@@ -58,8 +58,9 @@ describe('Story 28 insights', () => {
     const p = insightPrompt(x, 'BRIEF');
     expect(p).toContain('weekly check-in');
     expect(p).toContain('BRIEF');
-    expect(parseInsightReply({ message: 'Good week.', next: ['a', 'b', 'c', 'd'], replan: true })).toEqual({ message: 'Good week.', next: ['a', 'b', 'c'], replan: true });
-    expect(parseInsightReply({ message: 'Try creatine.', next: [], outside: true })?.message).toBe('Outside my core playbook: Try creatine.');
+    expect(parseInsightReply({ message: 'Good week.', next: ['a', 'b', 'c', 'd'], replan: true })).toEqual({ message: 'Good week.', outside: false, next: ['a', 'b', 'c'], replan: true });
+    // Story 29 (PB-0.3): flagged, not prefixed.
+    expect(parseInsightReply({ message: 'Try creatine.', next: [], outside: true })).toMatchObject({ message: 'Try creatine.', outside: true });
     expect(parseInsightReply({ message: '' })).toBeNull();
   });
 });

@@ -73,7 +73,7 @@ export const goalStrings = {
   'goal.waitingCloud': 'Philip’s free models are busy. Your request is queued; you’ll get a ping when the plan is ready.',
   'goal.waitingOffline': 'You’re offline. Philip answers as soon as you’re back.',
   'goal.error': 'Philip could not answer just now. Try again, or ask him in Claude.',
-  'goal.noAi': 'Philip needs a way to think: pair Philip in the cloud or add a Gemini key in Settings. Or ask him in Claude below.',
+  'goal.noAi': 'Philip needs a way to think: switch on Philip’s brain (the cloud or a Gemini key). Or ask him in Claude below.',
   'goal.retry': 'Try again',
   'goal.claude': 'Ask Philip in Claude',
   'goal.claudeSteps': '1. Copy the prompt. 2. Paste it into Claude (your Philip project). 3. Copy Claude’s whole reply and paste it here.',

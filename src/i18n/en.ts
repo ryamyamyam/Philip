@@ -153,6 +153,9 @@ export const en = {
   'error.generic': 'That didn’t work. Try again.',
   'error.dbOpen': 'Philip couldn’t open its local database. If you’re in Private Browsing, switch to a normal tab.',
   // Story 29 (D-052, item 3): error boundary. Plain voice.
+  // Story 29 (D-052, item 10): Philip's own take, under the bubble.
+  'brain.open': 'Open Philip’s brain',
+  'coach.outside': 'My take, not from the playbook',
   'crash.app': 'Something broke on this screen. Your logs are saved on this phone. Reload to carry on.',
   'crash.session': 'Something broke on this screen. Every set you logged is saved on this phone. Reload to carry on.',
   'crash.reload': 'Reload',
@@ -762,7 +765,7 @@ export const en = {
   'treadmill.name': 'Brand and model',
   'treadmill.namePlaceholder': 'For example, Life Fitness 95T',
   'treadmill.ask': 'Ask Philip what the numbers mean',
-  'treadmill.noKey': 'Add a Gemini key under Photo & text analysis and I can look up your machine. Or set it yourself below.',
+  'treadmill.noKey': 'Switch on Philip’s brain (cloud or a Gemini key) and I can look up your machine. Or set it yourself below.',
   'treadmill.askFailed': 'Couldn’t get an answer. Set it yourself below.',
   'treadmill.guess': 'My read: {note} Check it against the machine, then Save.',
   'treadmill.guessLow': 'Best guess, I don’t know this model well: {note} Check it against the machine, then Save.',
@@ -790,7 +793,7 @@ export const en = {
   'report.title': 'Philip’s report',
   'report.get': 'Get Philip’s report',
   'report.thinking': 'Philip is reading your log…',
-  'report.noKey': 'Philip’s report and chat need a Gemini key. Add one in Settings › Photo & text analysis. The review above still works without it.',
+  'report.noKey': 'Philip’s report and chat need his brain switched on: the cloud or a Gemini key. The review above still works without it.',
   'report.error': 'Couldn’t reach Gemini. Check your connection and try again.',
   'report.retry': 'Try again',
   'report.proposals': 'Changes I want:',

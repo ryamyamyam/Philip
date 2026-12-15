@@ -54,7 +54,7 @@ async function capture(page: Page, text: string, opts: { type?: string; feature?
 async function setGeminiKey(page: Page) {
   await openSettings(page);
   await page.getByRole('textbox', { name: 'Gemini API key' }).fill('test-key-123');
-  await page.getByRole('region', { name: 'Photo & text analysis (Gemini)' }).getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('region', { name: 'Gemini key on this phone' }).getByRole('button', { name: 'Save', exact: true }).click();
   await openMealLog(page);
 }
 

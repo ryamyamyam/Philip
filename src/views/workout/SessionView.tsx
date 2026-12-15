@@ -76,7 +76,7 @@ import {
 } from '../../lib/training/checkin';
 import { UnitSwitch } from './SetupView';
 import { fmtBoth, fmtIn, fromDisplay, fmtRest } from './units';
-import { useCloudPaired } from '../../hooks/useCoach';
+import { useCoachReady } from '../../hooks/useCoach';
 import { t22 } from '../../i18n/s22';
 import { useCheckinChunk } from './useCheckinChunk';
 import { useWakeLock } from '../../hooks/useWakeLock';
@@ -460,7 +460,8 @@ function LiveSession({
   const profile = useProfile();
   // Story 29 (D-052, item 12): the phone stays awake through the rests (Settings › Training).
   useWakeLock(program.keepScreenOn !== false && !session.editing);
-  const cloud = useCloudPaired();
+  const ready = useCoachReady();
+  const canThink = ready === 'cloud' || ready === 'device';
   const bodyWeightKg = useBodyWeightKg();
   const [pending, setPending] = useState<{ index: number; order: number; proposal: CheckinProposal } | null>(null);
   const [thinking, setThinking] = useState<number | null>(null);
@@ -710,11 +711,11 @@ function LiveSession({
       return;
     }
     // Every note gets an answer right away: Gemini's when it is set up, otherwise Philip says when he answers.
-    if (ask && note && !flag && !(profile?.geminiKey || cloud) && s27) {
+    if (ask && note && !flag && !canThink && s27) {
       setPending({ index, order, proposal: { message: s27.t27w('note.heard'), options: [], source: 'rules' } });
       return;
     }
-    if (!(ask && note && (profile?.geminiKey || cloud))) return;
+    if (!(ask && note && canThink)) return;
     setThinking(index);
     try {
       const { coachJson } = await import('../../services/coachAi');

@@ -1,8 +1,11 @@
 /** Story 29 (D-052): Philip's prompts and replies (setTm, brief). */
 import { describe, expect, it } from 'vitest';
 import { askPrompt, parseAskReply, parseSetTm } from './memory';
+import { buildBrief, type BriefInput } from './brief';
 import { tmFromSet } from '../training/setupEstimate';
 import { epley, tmFromOneRm } from '../training/program';
+import { tg } from '../../i18n/goal';
+import { insightPrompt, type Insight } from '../../features/insights/insights';
 
 const ctx = { blank: ['bench' as const], question: 'my bench is stuck at 100 kg for 5' };
 
@@ -43,5 +46,64 @@ describe('Story 29 item 8: setTm from chat', () => {
     const p = askPrompt('Training maxes now (kg): bench not set yet (calibrated on its day).', [], 'my bench is stuck at 100 kg for 5');
     expect(p).toContain('"setTm"');
     expect(p).toContain('not set yet');
+  });
+});
+
+describe('Story 29 item 7: prompts name buttons by their current labels', () => {
+  const insight: Insight = { period: 'week', from: '2026-12-08', to: '2026-12-14', days: 7, food: null, training: { done: 2, planned: 4 }, lifts: [], weight: null };
+  const prompts = { ask: askPrompt('brief', [], 'Should I eat more?'), insight: insightPrompt(insight, 'brief') };
+  it.each(Object.entries(prompts))('%s prompt: "Update goals" is the replan button label', (_name, p) => {
+    expect(p).toContain(`"${tg('replan.button')}"`);
+    expect(p).not.toContain('Re-plan with Philip');
+  });
+});
+
+describe('Story 29 item 14: brief in the lifter\'s unit; his numbers in the answer', () => {
+  const brief = (unit: 'kg' | 'lb') => {
+    const input: BriefInput = {
+      today: '2026-12-15',
+      profile: null,
+      weights: [],
+      food: null,
+      currentCycle: 1,
+      cycles: [],
+      tmHistory: [
+        { lift: 'bench', tmKg: 100, effectiveCycle: 1, reason: 'setup', createdAt: 1 },
+        { lift: 'squat', tmKg: 140, effectiveCycle: 1, reason: 'setup', createdAt: 1 },
+        { lift: 'rdl', tmKg: 120, effectiveCycle: 1, reason: 'unrated', createdAt: 1 },
+      ],
+      sessions: [],
+      notes: [],
+      chat: [],
+      name: (id) => id,
+      unit,
+    };
+    return buildBrief(input);
+  };
+
+  it('loads in lb with the unit on every value; a blank lift reads "not set yet"', () => {
+    const b = brief('lb');
+    expect(b).toContain('Lifting loads are in lb');
+    expect(b).toContain('bench 220.5 lb');
+    expect(b).toContain('squat 308.6 lb');
+    expect(b).toContain('ohp not set yet (calibrated on its day)');
+    expect(b).not.toContain('(kg)');
+    expect(b).not.toContain('bench ?');
+    // Item 1: a TM held for want of a logged RIR says so.
+    expect(b).toContain("weren't logged (not a stall): rdl");
+  });
+
+  it('the prompt from a stored brief carries his number, his unit and the right button label', () => {
+    const q = 'Can I bench 225 for 5 next week?';
+    const p = askPrompt(brief('lb'), [], q);
+    expect(p).toContain('225');
+    expect(p).toContain('lb');
+    expect(p).toContain('If the lifter gives a number in this message, your answer must use it.');
+    expect(p).toContain(`"${tg('replan.button')}"`);
+    expect(p.trim().endsWith(`Lifter: ${q}`)).toBe(true);
+  });
+
+  it('kg lifters keep kg', () => {
+    expect(brief('kg')).toContain('bench 100 kg');
   });
 });

@@ -5,6 +5,8 @@
 import { extractJson } from './foodAnalysis/parse';
 import { AnalysisError } from './foodAnalysis/types';
 import { askCloud, CloudError, cloudToken, cloudUrl } from './coachCloud';
+import { getProfile } from '../db/repo';
+import { readyFrom, type CoachReady } from '../lib/coachReady';
 
 export interface CoachAiOpts {
   apiKey: string | null;
@@ -18,9 +20,13 @@ export interface CoachAiResult {
   model: string | null;
 }
 
-/** True when Philip can be asked at all (paired with the cloud, or a key on this device). */
-export async function coachAvailable(apiKey: string | null): Promise<boolean> {
-  return !!apiKey?.trim() || (!!cloudUrl() && !!(await cloudToken()));
+/**
+ * Story 29 (D-052, item 6): how Philip can be asked now: 'cloud' (paired), 'device' (a key on this phone)
+ * or 'off'. Reads the saved key when none is passed. Screens use `useCoachReady`, the same rule.
+ */
+export async function coachReady(apiKey?: string | null): Promise<CoachReady> {
+  const key = apiKey === undefined ? ((await getProfile()).geminiKey ?? null) : apiKey;
+  return readyFrom(!!cloudUrl() && !!(await cloudToken()), key);
 }
 
 export async function coachJson(prompt: string, opts: CoachAiOpts): Promise<CoachAiResult> {

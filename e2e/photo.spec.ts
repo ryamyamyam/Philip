@@ -6,7 +6,7 @@ const PHOTO = 'public/icon-512.png';
 async function setKey(page: Page) {
   await openSettings(page);
   await page.getByRole('textbox', { name: 'Gemini API key' }).fill('test-key-123');
-  await page.getByRole('region', { name: 'Photo & text analysis (Gemini)' }).getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('region', { name: 'Gemini key on this phone' }).getByRole('button', { name: 'Save', exact: true }).click();
   // Wait for the save to land before leaving Settings (the write is async; leaving early raced the first request).
   await expect(page.getByRole('status').filter({ hasText: 'Gemini settings saved.' })).toBeVisible();
   await openMealLog(page);
@@ -378,9 +378,11 @@ test('suggestions: without a key, point to Settings; with a key, options fit wha
   const { setManualTargets } = await import('./helpers');
   await setManualTargets(page, { calories: '2000', protein: '150', fat: '70', carbs: '200' });
   await page.getByRole('button', { name: 'What do I eat?' }).click();
-  await expect(page.getByRole('dialog', { name: 'What to eat next' })).toContainText('Suggestions use Gemini');
-  await page.getByRole('button', { name: 'Open Settings' }).click();
+  await expect(page.getByRole('dialog', { name: 'What to eat next' })).toContainText('Suggestions use a Gemini key');
+  // Story 29 (D-052, item 6): straight to Philip's brain.
+  await page.getByRole('button', { name: 'Open Philip’s brain' }).click();
   await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Philip’s brain' })).toBeInViewport();
 
   let prompt = '';
   await page.route('https://generativelanguage.googleapis.com/**', async (route) => {

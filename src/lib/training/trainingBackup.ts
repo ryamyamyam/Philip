@@ -389,6 +389,7 @@ function coach(x: unknown, path: string): CoachThread {
   const o = obj(x, path);
   return {
     report: str(o, 'report', path, 4000),
+    ...(o.reportOutside === true ? { reportOutside: true } : {}),
     proposals: list(o.proposals, `${path}.proposals`).map((v, i) => {
       const q = `${path}.proposals[${i}]`;
       const p = obj(v, q);
@@ -397,7 +398,7 @@ function coach(x: unknown, path: string): CoachThread {
     messages: list(o.messages, `${path}.messages`).map((v, i) => {
       const q = `${path}.messages[${i}]`;
       const m = obj(v, q);
-      return { from: oneOf(m, 'from', ['me', 'philip'] as const, q), text: str(m, 'text', q, 4000), at: num(m, 'at', q) };
+      return { from: oneOf(m, 'from', ['me', 'philip'] as const, q), text: str(m, 'text', q, 4000), at: num(m, 'at', q), ...(m.outside === true ? { outside: true } : {}) };
     }),
     createdAt: num(o, 'createdAt', path),
     updatedAt: num(o, 'updatedAt', path),
@@ -732,7 +733,8 @@ function coachMessage(x: unknown, i: number): CoachChatMessage {
   const p = `coachMessages[${i}]`;
   const o = obj(x, p);
   const from = o.from === 'me' ? 'me' : o.from === 'philip' ? 'philip' : fail(p, 'from');
-  return { from, text: str(o, 'text', p, 2000), at: num(o, 'at', p, 0) };
+  // Story 29 (optional; schemaVersion stays 1).
+  return { from, text: str(o, 'text', p, 2000), at: num(o, 'at', p, 0), ...(o.outside === true ? { outside: true } : {}) };
 }
 
 export const TRAINING_TABLES = ['trainingProgram', 'tmHistory', 'cycles', 'workoutSessions', 'slotChoices', 'coachNotes', 'coachMessages', 'planChanges'] as const;

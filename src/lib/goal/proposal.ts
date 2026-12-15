@@ -26,7 +26,7 @@ import type { GoalWindow } from './window';
 import { PROTEIN_PER_KG } from './carbDays';
 import { RATE_PCT } from '../training/cycleGoal';
 import { fatFloorG, KCAL_PER_KG } from '../playbook/rules';
-import { labelOutside, PLAYBOOK_PROMPT } from '../playbook/prompt';
+import { PLAYBOOK_PROMPT, splitOutside } from '../playbook/prompt';
 import { fatRange, kcalForRate, UPDATE_RULES, updateKcalRange, type UpdateFrame } from './update';
 import { windowText } from './window';
 
@@ -352,7 +352,8 @@ export function parseProposal(raw: unknown, r: LeverRanges, source: GoalProposal
   if (!isObj(raw)) throw new ProposalError('notJson');
   const text = clean(raw.message, PROPOSAL_RULES.messageMax);
   if (!text) throw new ProposalError('missing');
-  const message = labelOutside(text, raw);
+  const { text: message, outside } = splitOutside(text, raw);
+  if (!message) throw new ProposalError('missing');
   const clamps: GoalProposalRecord['clamps'] = [];
   const pick = (lever: 'kcal' | 'proteinG' | 'cardioMin', range: Range | null, step: number): number | null => {
     if (!range) return null;
@@ -459,5 +460,5 @@ export function parseProposal(raw: unknown, r: LeverRanges, source: GoalProposal
   if (proteinG !== null) basis.proteinG = basisOf(raw.proteinG);
   if (cardioMin !== null) basis.cardioMin = basisOf(raw.cardioMin);
   if (days) basis.days = basisOf(raw.days);
-  return { message, kcal, proteinG, cardioMin, days, swaps, ...(r.update ? { fatG, carbDays } : {}), ...(tms.length ? { tms } : {}), ...(loads.length ? { loads } : {}), why, basis, clamps, remember: parseRemember(raw), source, at };
+  return { message, ...(outside ? { outside: true } : {}), kcal, proteinG, cardioMin, days, swaps, ...(r.update ? { fatG, carbDays } : {}), ...(tms.length ? { tms } : {}), ...(loads.length ? { loads } : {}), why, basis, clamps, remember: parseRemember(raw), source, at };
 }

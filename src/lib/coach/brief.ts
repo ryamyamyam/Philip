@@ -14,6 +14,7 @@ import { rollingWeight } from '../training/cycleGoal';
 import { blockForCycle, DAY_LIFT, epley, EPLEY_MAX_REPS, isKeySet, LIFTS, type LiftId } from '../training/program';
 import { tmsForCycle } from '../training/progress';
 import { loadKind } from '../training/exercises';
+import { KG_PER_LB } from '../training/plates';
 import { infoFor, liftOf } from '../training/sessionLog';
 import { weeklyTrend } from '../weight';
 import { measuredMaintenance } from '../goal/maintenance';
@@ -71,9 +72,13 @@ export interface BriefInput {
   name: (exerciseId: string) => string;
   /** Story 20 (PB-4.9): the owner's muscle priorities. */
   focus?: FocusSetting | null;
+  /** Story 29 (D-052, item 14): loads are written in the lifter's plate unit (absent = kg). */
+  unit?: 'kg' | 'lb';
 }
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
+/** Story 29: a load in the lifter's unit, with the unit. */
+const L = (kg: number, i: Pick<BriefInput, 'unit'>) => (i.unit === 'lb' ? `${r1(kg / KG_PER_LB)} lb` : `${r1(kg)} kg`);
 const md = (ymd: string) => ymd.slice(5);
 const one = (s: string, max: number) => s.replace(/\s+/g, ' ').trim().slice(0, max);
 
@@ -142,14 +147,15 @@ function programSection(i: BriefInput): string[] {
   const tms = tmsForCycle(i.tmHistory, i.currentCycle);
   const lines = [
     `Program: cycle ${i.currentCycle} (block ${blockForCycle(i.currentCycle)})${cycle ? `, phase ${cycle.phase}, started ${toYmd(new Date(cycle.startedAt))}` : ''}.`,
-    `Training maxes now (kg): ${LIFTS.map((l) => (tms[l] == null ? `${l} not set yet (calibrated on its day)` : `${l} ${tms[l]}`)).join(', ')}.`,
+    `Lifting loads are in ${i.unit === 'lb' ? 'lb' : 'kg'} (the lifter's plate unit); answer in it.`,
+    `Training maxes now: ${LIFTS.map((l) => { const v = tms[l]; return v == null ? `${l} not set yet (calibrated on its day)` : `${l} ${L(v, i)}`; }).join(', ')}.`,
   ];
   // Story 29 (D-052, item 1): a TM held because the last-set effort wasn't logged is not a stall.
   const held = LIFTS.filter((l) => i.tmHistory.some((r) => r.lift === l && r.effectiveCycle === i.currentCycle && r.reason === 'unrated'));
   if (held.length) lines.push(`Held this cycle only because the reps left on the rated last sets weren't logged (not a stall): ${held.join(', ')}.`);
   if (i.currentCycle > 1) {
     const first = tmsForCycle(i.tmHistory, 1);
-    lines.push(`Cycle 1 training maxes (kg): ${LIFTS.map((l) => `${l} ${first[l] ?? '?'}`).join(', ')}.`);
+    lines.push(`Cycle 1 training maxes: ${LIFTS.map((l) => { const v = first[l]; return `${l} ${v == null ? '?' : L(v, i)}`; }).join(', ')}.`);
   }
   if (cycle?.goal) lines.push(`This cycle's goal: ${r1(cycle.goal.startWeightKg)} → ${r1(cycle.goal.endWeightKg)} kg${cycle.goal.bfLinePct !== null ? `, body fat line ${cycle.goal.bfLinePct}%` : ''}.`);
   // Story 19 (PB-9.1): time away, so Philip can say why loads are lighter on purpose.
@@ -179,10 +185,10 @@ function mainLiftSection(i: BriefInput): string[] {
   for (const s of done(i)) {
     const t = topSet(s);
     if (!t || by[t.lift].length >= BRIEF_BUDGET.topSetsPerLift) continue;
-    by[t.lift].push(`${md(s.date)} ${r1(t.kg)}x${t.reps}${t.e1rm !== null ? ` (e1RM ${t.e1rm})` : ''}`);
+    by[t.lift].push(`${md(s.date)} ${L(t.kg, i)} x ${t.reps}${t.e1rm !== null ? ` (e1RM ${L(t.e1rm, i)})` : ''}`);
   }
   const lines = LIFTS.filter((l) => by[l].length).map((l) => `- ${l}: ${by[l].join(', ')}`);
-  return lines.length ? ['Main lifts, best set per session, newest first (kg):', ...lines] : [];
+  return lines.length ? ['Main lifts, best set per session, newest first:', ...lines] : [];
 }
 
 function workoutsSection(i: BriefInput): string[] {
@@ -220,7 +226,7 @@ function accessorySection(i: BriefInput): string[] {
       seen.add(e.exerciseId);
       const best = sets.reduce((b, a) => ((a.kg ?? 0) > (b.kg ?? 0) || ((a.kg ?? 0) === (b.kg ?? 0) && (a.reps ?? 0) > (b.reps ?? 0)) ? a : b));
       const per = infoFor(e.exerciseId).pair ? ' per hand' : '';
-      const load = best.kg === null || best.kg === 0 ? 'bodyweight' : `${r1(best.kg)} kg${per}`;
+      const load = best.kg === null || best.kg === 0 ? 'bodyweight' : `${L(best.kg, i)}${per}`;
       // OBS-41CEBE: the equipment travels with the number, so a machine load is never read as a dumbbell one.
       lines.push(`- ${i.name(e.exerciseId)} (${loadKind(e.exerciseId)}${e.otherMachine ? ', different machine that day, not comparable' : ''}): ${md(s.date)}, ${sets.length} sets, best ${load} x ${best.reps ?? '?'}`);
     }

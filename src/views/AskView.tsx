@@ -18,14 +18,15 @@ import { fmtIn } from './workout/units';
 import { takeAskDraft } from '../lib/coach/askDraft';
 import { todayYmd } from '../lib/date';
 import { useUI } from '../ui';
-import { openSettingsGroup } from '../lib/settingsGroups';
-import { useCloudPaired } from '../hooks/useCoach';
+import { focusSettingsCard, openSettingsGroup } from '../lib/settingsGroups';
+import { useCoachReady } from '../hooks/useCoach';
 import ReplanButton from './goal/ReplanButton';
 import { tl } from '../i18n/learn';
 import '../i18n/lazyEn';
 import { ti } from '../features/insights/chips';
 import type { Period } from '../features/insights/chips';
 import { lazyRetry } from '../lib/lazyRetry';
+import { OutsideTag } from '../components/OutsideTag';
 
 // Story 28 (D-051): weekly, monthly and long-term check-ins.
 const InsightPanel = lazyRetry(() => import('../features/insights/InsightPanel'));
@@ -42,8 +43,9 @@ export default function AskView() {
   const sessions = useWorkoutSessions();
   const program = useTrainingProgram();
   const tmHistory = useTmHistory();
-  const cloud = useCloudPaired();
-  const key = profile?.geminiKey ?? (cloud ? 'cloud' : null);
+  // Story 29 (D-052, item 6): the same rule as coachReady().
+  const ready = useCoachReady();
+  const key = ready === 'cloud' || ready === 'device';
   // OBS-3037F2: a question handed over from another screen (e.g. after a weigh-in) pre-fills the box.
   const [text, setText] = useState(() => takeAskDraft() ?? '');
   const [busy, setBusy] = useState(false);
@@ -82,7 +84,7 @@ export default function AskView() {
       // Story 16 (PB-8.4): a load named in his answer passes the plausibility check too.
       const tms = tmsForCycle(tmHistory ?? [], program?.currentCycle ?? 0);
       const fix = makeTextFixer(loadProfileFrom(tms, profile?.weightKg ?? null), sessions ?? [], program?.weightUnit ?? 'kg', program?.bar ?? DEFAULT_BAR_SETUP, (id) => t(`exercise.${id}` as StringKey), tp('loads.correctedWord'));
-      await addCoachMessage({ from: 'philip', text: fix(reply.message), at: Date.now() });
+      await addCoachMessage({ from: 'philip', text: fix(reply.message), at: Date.now(), ...(reply.outside ? { outside: true } : {}) });
       if (reply.remember.length) await addCoachNotes(reply.remember, { source: 'ask', sessionId: null });
     } catch {
       setError(true);
@@ -151,6 +153,7 @@ export default function AskView() {
               {messages.map((m) => (
                 <li key={m.id} className={`report-msg${m.from === 'me' ? ' is-me' : ''}`}>
                   <span className="report-who">{m.from === 'me' ? t('report.me') : t('coach.speaker')}:</span> {m.text}
+                  {m.outside && <OutsideTag />}
                 </li>
               ))}
             </ol>
@@ -204,7 +207,7 @@ export default function AskView() {
             </form>
           ) : (
             <button type="button" className="btn btn-block" onClick={() => {
-              openSettingsGroup('settings-ai');
+              focusSettingsCard('brain');
               navigate('settings');
             }}>
               {t('ask.toSettings')}

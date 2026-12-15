@@ -125,6 +125,7 @@ test.describe('Workout T-014: briefing, plan, strength, settings', () => {
   test('briefing: Set my own is checked by the safety rules; Philip’s goal is the default', async ({ page }) => {
     await fresh(page);
     await openWorkout(page);
+    await liftsInKg(page);
     await main(page).getByRole('group', { name: 'Back squat' }).getByLabel('Weight (kg)').fill('150');
     await main(page).getByRole('group', { name: 'Bench press' }).getByLabel('Weight (kg)').fill('100');
     await main(page).getByRole('group', { name: 'Romanian deadlift' }).getByLabel('Weight (kg)').fill('115');
@@ -197,6 +198,7 @@ test.describe('Workout owner feedback (Nov 5)', () => {
   test('one weigh-in is enough to start; the day preview swaps a missing machine', async ({ page }) => {
     await fresh(page);
     await openWorkout(page);
+    await liftsInKg(page);
     for (const [n, v] of [['Back squat', '150'], ['Bench press', '100'], ['Romanian deadlift', '115'], ['Overhead press', '50']] as const) {
       await main(page).getByRole('group', { name: n }).getByLabel('Weight (kg)').fill(v);
     }

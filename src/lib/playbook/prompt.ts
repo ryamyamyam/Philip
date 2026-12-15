@@ -4,14 +4,22 @@
  */
 import { KCAL_PER_KG, PB_CALIBRATE, PB_EFFORT, PB_FAT, PB_GUARD, PB_LOADS, PB_PHASE, PB_PROTEIN, PB_RATE } from './rules';
 
-/** The label every answer from outside the playbook must start with (PB-0.3). */
+/** The label older replies started with (PB-0.3 before Story 29); stripped when Gemini still writes it. */
 export const OUTSIDE_PREFIX = 'Outside my core playbook:';
 
-/** PB-0.3: advice from outside the playbook carries the label (added when Philip forgot it). */
-export function labelOutside(message: string, raw: unknown): string {
+/**
+ * PB-0.3 (Story 29, D-052 item 10): advice from outside the playbook is flagged, not prefixed. The app
+ * shows a small tag under the bubble; the text itself stays clean. A reply that still starts with the old
+ * label is stripped and counted as flagged.
+ */
+export function splitOutside(text: string, raw: unknown): { text: string; outside: boolean } {
   const flagged = typeof raw === 'object' && raw !== null && (raw as Record<string, unknown>).outside === true;
-  if (!flagged || message.trimStart().toLowerCase().startsWith(OUTSIDE_PREFIX.toLowerCase())) return message;
-  return `${OUTSIDE_PREFIX} ${message}`;
+  const lead = text.trimStart();
+  if (lead.toLowerCase().startsWith(OUTSIDE_PREFIX.toLowerCase())) {
+    const rest = lead.slice(OUTSIDE_PREFIX.length).trimStart();
+    return { text: rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : rest, outside: true };
+  }
+  return { text, outside: flagged };
 }
 
 /** PB-0: the compact summary every coaching prompt carries (IDs + one line each; keep it short). */
@@ -25,5 +33,5 @@ export const PLAYBOOK_PROMPT = [
   `PB-4.11 main-lift RIR comes from the load; hard set = RIR <= ${PB_EFFORT.hardMaxRir}. PB-4.12 his logged reps-left beats the estimate. PB-4.13 TM steps once a cycle when the deciding sets (+, top, rated last set of B/D) hit.`,
   `PB-7 guardrails: kcal floor ${PB_GUARD.calorieFloor.male} (m) / ${PB_GUARD.calorieFloor.female} (f); energy availability >= ${PB_GUARD.energyAvailabilityMin} kcal/kg lean mass; max loss ${PB_GUARD.maxLossPct}%/wk; PB-7.4 sharp, radiating or joint pain: stop that exercise and see a professional; never diagnose.`,
   `PB-8.1 e1RM = kg x (1 + (reps + RIR) / 30), only sets with reps + RIR <= ${PB_LOADS.e1rmMaxRepsPlusRir}. PB-8.4 every load is checked for plausibility by the app; adjust by RIR (too heavy = +${PB_LOADS.pushbackRir} RIR), never by a flat percent.`,
-  `PB-0 hierarchy: these rules first. Any advice not from them must start with "${OUTSIDE_PREFIX}" and set "outside": true in your JSON. Never state a number the app did not give you.`,
+  'PB-0 hierarchy: these rules first. Advice not from them: set "outside": true in your JSON (the app tags it; no label in the text). Never state a number the app did not give you.',
 ].join('\n');

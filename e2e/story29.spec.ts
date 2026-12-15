@@ -283,3 +283,23 @@ test.describe('Story 29 items 2, 5, 9: training within five minutes', () => {
     expect(stored.extras).toEqual({ strengthBoard: true });
   });
 });
+
+test.describe('Story 29 item 6: one place to switch coaching on', () => {
+  test('no key and no pairing: the report shows the button and it lands on Philip’s brain', async ({ page }) => {
+    const squat = await startDay1(page);
+    await squat.getByRole('listitem').nth(3).getByRole('button', { name: 'Set 4: as ordered' }).click();
+    await main(page).getByRole('button', { name: 'Finish workout' }).click();
+    await main(page).getByRole('button', { name: 'Yes, that is right' }).click();
+    await expect(main(page)).toContainText('Philip’s report and chat need his brain switched on');
+    await main(page).getByRole('button', { name: 'Open Philip’s brain' }).click();
+    const card = page.getByRole('region', { name: 'Philip’s brain' });
+    await expect(card).toBeInViewport();
+    await expect(card.getByTestId('brain-status')).toContainText('Off.');
+    // Both ways to switch it on live in the card; the photo section points here.
+    await expect(card.getByRole('region', { name: 'Gemini key on this phone' })).toBeVisible();
+    await expect(card.getByRole('heading', { name: 'Philip in the cloud' })).toBeVisible();
+    await card.getByRole('textbox', { name: 'Gemini API key' }).fill('test-key-123');
+    await card.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(card.getByTestId('brain-status')).toContainText('the Gemini key on this phone');
+  });
+});

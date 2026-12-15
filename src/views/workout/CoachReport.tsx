@@ -15,9 +15,11 @@ import { tmsForCycle } from '../../lib/training/progress';
 import { trainingDaysOrDefault } from '../../lib/training/schedule';
 import { infoFor } from '../../lib/training/sessionLog';
 import { fmtIn } from './units';
-import { useCloudPaired } from '../../hooks/useCoach';
+import { useCoachReady } from '../../hooks/useCoach';
 import { t20 } from '../../i18n/s20';
 import { focusSummary } from './focusCopy';
+import { OutsideTag } from '../../components/OutsideTag';
+import { OpenBrainButton } from '../../components/OpenBrainButton';
 
 const LIFT_KEY = { squat: 'exercise.squat', bench: 'exercise.bench', rdl: 'exercise.rdl', ohp: 'exercise.ohp' } as const;
 const WD: Record<number, StringKey> = { 1: 'cal.wd.mon', 2: 'cal.wd.tue', 3: 'cal.wd.wed', 4: 'cal.wd.thu', 5: 'cal.wd.fri', 6: 'cal.wd.sat', 7: 'cal.wd.sun' };
@@ -43,8 +45,9 @@ interface Props {
 export function CoachReport({ session, program, cycle, tmHistory, choices, unit, auto }: Props) {
   const profile = useProfile();
   const sessions = useWorkoutSessions();
-  const cloud = useCloudPaired();
-  const key = profile?.geminiKey ?? (cloud ? 'cloud' : null);
+  // Story 29 (D-052, item 6): one rule for "can Philip think" (cloud, then this phone's key).
+  const ready = useCoachReady();
+  const key = ready === 'cloud' || ready === 'device';
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const [comment, setComment] = useState('');
@@ -180,13 +183,19 @@ export function CoachReport({ session, program, cycle, tmHistory, choices, unit,
     <section className="card stack-sm" aria-labelledby={`report-h-${session.id}`}>
       <h2 id={`report-h-${session.id}`}>{t('report.title')}</h2>
       {program.focus && focusSummary(program.focus.levels) && <p className="small muted" data-testid="report-focus">{t20('focus.report', { text: focusSummary(program.focus.levels) ?? '' })}</p>}
-      {!key && !thread && <p className="small">{t('report.noKey')}</p>}
+      {ready === 'off' && !thread && (
+        <>
+          <p className="small">{t('report.noKey')}</p>
+          <OpenBrainButton />
+        </>
+      )}
       {key && !thread && !busy && (
         <button type="button" className="btn btn-sm btn-secondary" onClick={() => void report()}>
           {error ? t('report.retry') : t('report.get')}
         </button>
       )}
       {thread && <p className="report-text">{thread.report}</p>}
+      {thread?.reportOutside && <OutsideTag />}
       {thread && thread.proposals.length > 0 && (
         <>
           <p className="small">{t('report.proposals')}</p>
@@ -223,6 +232,7 @@ export function CoachReport({ session, program, cycle, tmHistory, choices, unit,
           {thread.messages.map((m) => (
             <li key={m.at + m.from} className={`report-msg${m.from === 'me' ? ' is-me' : ''}`}>
               <span className="report-who">{m.from === 'me' ? t('report.me') : t('coach.speaker')}:</span> {m.text}
+              {m.outside && <OutsideTag />}
             </li>
           ))}
         </ol>

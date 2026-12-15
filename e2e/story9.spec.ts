@@ -11,7 +11,7 @@ test.use({ serviceWorkers: 'block', viewport: { width: 393, height: 793 } });
 async function setKey(page: Page) {
   await openSettings(page);
   await page.getByRole('textbox', { name: 'Gemini API key' }).fill('test-key-123');
-  await page.getByRole('region', { name: 'Photo & text analysis (Gemini)' }).getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('region', { name: 'Gemini key on this phone' }).getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Gemini settings saved.' })).toBeVisible();
 }
 
@@ -49,6 +49,9 @@ test('Ask Philip without a key points to Settings', async ({ page }) => {
   await expect(main(page)).toContainText('I need a Gemini key');
   await main(page).getByRole('button', { name: 'Add a Gemini key in Settings' }).click();
   await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
+  // Story 29 (D-052, item 6): it lands on Philip's brain (the cloud and the key in one card).
+  await expect(page.getByRole('region', { name: 'Philip’s brain' })).toBeInViewport();
+  await openSettings(page);
   await expect(page.getByRole('region', { name: 'Philip’s memory' })).toContainText('No notes yet.');
 });
 
@@ -72,7 +75,8 @@ test('the report reads the history and keeps a note; Ask Philip answers from it;
   await expect(report).toContainText('Squat moved.');
   // The report prompt starts with Philip's brief, then today's workout.
   expect(prompts[0]).toContain("--- Philip's brief");
-  expect(prompts[0]).toContain('Training maxes now (kg): squat 135');
+  // Story 29 (D-052, item 14): loads in his plate unit (lb by default), unit on every value.
+  expect(prompts[0]).toContain('Training maxes now: squat 297.6 lb');
   expect(prompts[0]).toContain('smoothed trend weight');
   expect(prompts[0].indexOf("--- Philip's brief")).toBeLessThan(prompts[0].indexOf("Today's workout:"));
 
@@ -85,7 +89,7 @@ test('the report reads the history and keeps a note; Ask Philip answers from it;
   await expect(thread).toContainText('You: How did my squat go?');
   await expect(thread).toContainText('Philip: Your squat top set was 115.3 kg');
   expect(prompts[1]).toContain('Left knee complains on walking lunges');
-  expect(prompts[1]).toMatch(/- squat: 11-02 [\d.]+x\d/);
+  expect(prompts[1]).toMatch(/- squat: 11-02 [\d.]+ lb x \d/);
   // The Ask chat is sent once (as this conversation), not again inside the brief.
   expect(prompts[1].match(/How did my squat go\?/g)).toHaveLength(1);
   expect(prompts[1].trim().endsWith('Lifter: How did my squat go?')).toBe(true);

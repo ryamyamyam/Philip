@@ -30,6 +30,7 @@ import { useUI } from '../../ui';
 import { BasisTag } from '../learn/BasisTag';
 import { fmtIn, fromDisplay } from '../workout/units';
 import { createRequest, pasteReply, prepareRequest, sendRequest, type SendOutcome } from './request';
+import { OutsideTag } from '../../components/OutsideTag';
 
 const wd = (d: number) => t(`training.wd.${d}` as StringKey);
 const exName = (id: string) => t(`exercise.${id}` as StringKey);
@@ -237,6 +238,7 @@ export default function UpdateGoalsSheet() {
         <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose="point-up" framing="bust" scale={2} className="pm-dialog-portrait" />}>
           {line}
         </DialogBar>
+        {showReview && !confirming && (ready as GoalProposalRecord).outside && <OutsideTag />}
 
         {!showReview && (
           <>

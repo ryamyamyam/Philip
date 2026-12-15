@@ -11,7 +11,7 @@ test.use({ serviceWorkers: 'block', viewport: { width: 393, height: 793 } });
 async function setKey(page: Page) {
   await openSettings(page);
   await page.getByRole('textbox', { name: 'Gemini API key' }).fill('test-key-123');
-  await page.getByRole('region', { name: 'Photo & text analysis (Gemini)' }).getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('region', { name: 'Gemini key on this phone' }).getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Gemini settings saved.' })).toBeVisible();
 }
 
@@ -108,7 +108,9 @@ test('OBS-93A8C0: incline walk after the lifts, outside the lifting minutes; log
   await main(page).getByRole('button', { name: 'Yes, that is right' }).click();
   await expect(main(page)).toContainText(/Cardio\s*18 min at 12%/);
   const report = main(page).getByRole('region', { name: 'Philip’s report' });
-  await expect(report).toContainText('need a Gemini key');
+  // Story 29 (D-052, item 6): the message names Philip's brain and has the button to it.
+  await expect(report).toContainText('need his brain switched on');
+  await expect(report.getByRole('button', { name: 'Open Philip’s brain' })).toBeVisible();
   await noHorizontalScroll(page);
 });
 

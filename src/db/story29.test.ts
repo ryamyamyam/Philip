@@ -1,6 +1,7 @@
 /** Story 29 (D-052): repository changes (transactional session updates). */
 import { describe, expect, it } from 'vitest';
-import { sameSessionExercise, saveWorkoutSession, setUpTraining, updateWorkoutSession } from './repo';
+import { addCoachMessage, addTm, sameSessionExercise, saveWorkoutSession, setUpTraining, updateTrainingProgram, updateWorkoutSession } from './repo';
+import { createBackup, parseBackup, restoreBackup } from '../lib/backup';
 import { barKgFrom, defaultBarIn, defaultUnit } from '../lib/training/plates';
 import { defaultDaysFor } from '../lib/training/schedule';
 import { buildSession } from '../lib/training/session';
@@ -113,5 +114,30 @@ describe('Story 29 item 5: bar in the plate unit', () => {
     expect(defaultUnit('zh-TW')).toBe('kg');
     expect(defaultBarIn('lb')).toBe(45);
     expect(defaultBarIn('kg')).toBe(20);
+  });
+});
+
+describe('Story 29: backups keep the new optional fields (schemaVersion 1)', () => {
+  it('outside flags (chat, report, thread), keepScreenOn and an unrated TM survive a round trip', async () => {
+    const db = await freshDb();
+    await setUpTraining({ bar: { barKg: 20, plateUnit: 'kg', plates: [25] }, weightUnit: 'kg', tms: { squat: 100 } }, db);
+    await updateTrainingProgram({ keepScreenOn: false }, db);
+    await addTm({ lift: 'squat', tmKg: 100, effectiveCycle: 2, reason: 'unrated' }, db);
+    await addCoachMessage({ from: 'philip', text: 'Sauna is fine.', at: 5, outside: true }, db);
+    await addCoachMessage({ from: 'philip', text: 'Protein stays.', at: 6 }, db);
+    const s = { ...open(), status: 'done' as const, finishedAt: 20 };
+    await saveWorkoutSession({ ...s, coach: { report: 'Sleep more.', reportOutside: true, proposals: [], messages: [{ from: 'philip', text: 'Walk more.', at: 7, outside: true }], createdAt: 1, updatedAt: 1 } }, db);
+    const text = JSON.stringify(await createBackup(db));
+    const parsed = parseBackup(text);
+    expect(parsed.file.schemaVersion).toBe(1);
+    const b = await freshDb();
+    await restoreBackup(b, parsed.file, 'replace');
+    const msgs = await b.coachMessages.orderBy('at').toArray();
+    expect(msgs.map((m) => m.outside)).toEqual([true, undefined]);
+    const thread = (await b.workoutSessions.get(s.id))?.coach;
+    expect(thread?.reportOutside).toBe(true);
+    expect(thread?.messages[0]?.outside).toBe(true);
+    expect((await b.trainingProgram.get('me'))?.keepScreenOn).toBe(false);
+    expect((await b.tmHistory.toArray()).some((r) => r.reason === 'unrated')).toBe(true);
   });
 });

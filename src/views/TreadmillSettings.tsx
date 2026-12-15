@@ -6,7 +6,8 @@ import { useProfile } from '../hooks/useData';
 import { t, type StringKey } from '../i18n';
 import { parseDecimal } from '../lib/numbers';
 import { defaultTreadmill, parseTreadmillEstimate, settingToMph, TREADMILL_LIMITS, treadmillPrompt, validTreadmill } from '../lib/training/treadmill';
-import { useCloudPaired } from '../hooks/useCoach';
+import { useCoachReady } from '../hooks/useCoach';
+import { OpenBrainButton } from '../components/OpenBrainButton';
 
 const SCALES: Treadmill['scale'][] = ['mph', 'kmh', 'level'];
 const SCALE_KEY: Record<Treadmill['scale'], StringKey> = { mph: 'treadmill.scale.mph', kmh: 'treadmill.scale.kmh', level: 'treadmill.scale.level' };
@@ -19,7 +20,9 @@ const SCALE_KEY: Record<Treadmill['scale'], StringKey> = { mph: 'treadmill.scale
 export function TreadmillSettings({ program }: { program: TrainingProgram }) {
   const toast = useToast();
   const profile = useProfile();
-  const cloud = useCloudPaired();
+  // Story 29 (D-052, item 6): cloud or this phone's key.
+  const ready = useCoachReady();
+  const canThink = ready === 'cloud' || ready === 'device';
   const saved = program.treadmill ?? defaultTreadmill(program.weightUnit === 'lb' ? 'mph' : 'kmh');
   const [name, setName] = useState(saved.name);
   const [scale, setScale] = useState<Treadmill['scale']>(saved.scale);
@@ -48,7 +51,7 @@ export function TreadmillSettings({ program }: { program: TrainingProgram }) {
   const example = scale === 'mph' ? null : settingToMph(5, draft);
 
   const ask = async () => {
-    if (!(profile?.geminiKey || cloud) || !name.trim()) return;
+    if (!canThink || !name.trim()) return;
     setAsking(true);
     setNote(null);
     try {
@@ -80,12 +83,15 @@ export function TreadmillSettings({ program }: { program: TrainingProgram }) {
         <span className="field-label">{t('treadmill.name')}</span>
         <input className="input" value={name} maxLength={TREADMILL_LIMITS.nameChars} placeholder={t('treadmill.namePlaceholder')} onChange={(e) => setName(e.target.value)} />
       </label>
-      {profile?.geminiKey || cloud ? (
+      {canThink ? (
         <button type="button" className="btn btn-secondary btn-block" disabled={!name.trim() || asking} onClick={() => void ask()}>
           {asking ? t('checkin.thinking') : t('treadmill.ask')}
         </button>
       ) : (
-        <p className="small muted">{t('treadmill.noKey')}</p>
+        <>
+          <p className="small muted">{t('treadmill.noKey')}</p>
+          <OpenBrainButton />
+        </>
       )}
       {note && (
         <p className="small" role="status">

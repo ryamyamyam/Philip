@@ -33,6 +33,8 @@ import { fmtIn, fromDisplay } from '../workout/units';
 import { BasisTag } from '../learn/BasisTag';
 import { createRequest, pasteReply, prepareRequest, resumeWaiting, sendRequest, type SendOutcome } from './request';
 import '../../i18n/lazyEn';
+import { OutsideTag } from '../../components/OutsideTag';
+import { OpenBrainButton } from '../../components/OpenBrainButton';
 
 type Mode = 'repeat' | 'keep' | 'philip' | 'own';
 const PHASES: Phase[] = ['lose', 'maintain', 'gain'];
@@ -322,6 +324,7 @@ export default function GoalSheet({ manual = false, autoAsk = false }: { manual?
         <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose={kind === 'reached' || kind === 'manual' ? 'point-up' : 'cross-smug'} framing="bust" scale={2} className="pm-dialog-portrait" />}>
           {proposal ? proposal.message : tg(lineKey)}
         </DialogBar>
+        {proposal?.outside && <OutsideTag />}
 
         <section className="card stack-sm" aria-labelledby="goal-h1">
           <h3 id="goal-h1">{tg('goal.step.happened')}</h3>
@@ -455,7 +458,12 @@ export default function GoalSheet({ manual = false, autoAsk = false }: { manual?
               {!busy && waiting && <p className="small" role="status">{tg(open?.jobId ? 'goal.waitingCloud' : 'goal.waitingOffline')}</p>}
               {!busy && said === 'offline' && !waiting && <p className="small">{tg('goal.waitingOffline')}</p>}
               {!busy && failed && <p className="small warn-text">{tg('goal.error')}</p>}
-              {!busy && said === 'noAi' && <p className="small">{tg('goal.noAi')}</p>}
+              {!busy && said === 'noAi' && (
+                <>
+                  <p className="small">{tg('goal.noAi')}</p>
+                  <OpenBrainButton before={closeSheet} />
+                </>
+              )}
               {!waiting && (
                 <button type="button" className="btn btn-primary btn-block" disabled={block !== null || busy} onClick={() => void ask()}>
                   {tg(failed ? 'goal.retry' : 'goal.ask')}

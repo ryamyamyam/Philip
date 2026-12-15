@@ -30,6 +30,8 @@ import { openQaFeedback } from '../modules/qa-feedback';
 import { DEFAULT_GEMINI_MODEL, listGeminiModels, normalizeModel, SUGGESTED_GEMINI_MODELS, testGeminiKey } from '../services/foodAnalysis/gemini';
 import '../i18n/lazyEn';
 import { lazyRetry } from '../lib/lazyRetry';
+import { useCoachReady } from '../hooks/useCoach';
+import { takeSettingsFocus } from '../lib/settingsGroups';
 
 // Story 28 (D-051): the extra-feature switches.
 const ExtrasSettings = lazyRetry(() => import('../features/extras/ExtrasSettings'));
@@ -47,13 +49,16 @@ export default function SettingsView() {
         <h1>{t('settings.title')}</h1>
       </header>
       <div className="stack">
+        <BrainCard />
         <TargetsLink />
         <SettingsGroup id="settings-training" title={t('training.title')}>
           <TrainingSettings />
         </SettingsGroup>
         <SettingsGroup id="settings-ai" title={t('settings.group.ai')}>
-          <GeminiSection />
-          <CloudSettings />
+          <section className="stack-sm settings-sub" aria-labelledby="photo-h">
+            <h3 id="photo-h">{t('settings.photoTitle')}</h3>
+            <p className="small">{t('settings.photoNote')}</p>
+          </section>
           <MemorySettings />
         </SettingsGroup>
         <SettingsGroup id="settings-app" title={t('settings.group.app')}>
@@ -72,6 +77,29 @@ export default function SettingsView() {
         <p className="subtle">{t('settings.version', { version: __APP_VERSION__ })}</p>
       </div>
     </div>
+  );
+}
+
+/* ---------------- Philip's brain (Story 29, D-052 item 6) ---------------- */
+
+/** The cloud pairing and the key on this phone in one card, with one status line. */
+function BrainCard() {
+  const ready = useCoachReady();
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    // Landing from a "Philip needs a key" message: bring the card into view.
+    if (takeSettingsFocus() === 'brain') ref.current?.scrollIntoView?.({ block: 'start' });
+  }, []);
+  return (
+    <section ref={ref} id="settings-brain" className="card stack-sm" aria-labelledby="brain-h">
+      <h2 id="brain-h">{t('brain.title')}</h2>
+      <p className="num" role="status" data-testid="brain-status">
+        {ready ? t(ready === 'cloud' ? 'brain.cloud' : ready === 'device' ? 'brain.device' : 'brain.off') : ''}
+      </p>
+      <p className="small muted">{t('brain.hint')}</p>
+      <CloudSettings />
+      <GeminiSection />
+    </section>
   );
 }
 

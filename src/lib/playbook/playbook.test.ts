@@ -162,24 +162,25 @@ describe('AC 6: the plausibility check (PB-8.4)', () => {
   });
 });
 
-describe('AC 13: outside-playbook answers are labelled', () => {
+describe('AC 13: outside-playbook answers are flagged (Story 29: a tag, not a prefix)', () => {
   it('the prompts carry the playbook summary and the hierarchy', () => {
     expect(PLAYBOOK_PROMPT).toContain('PB-1.1');
-    expect(PLAYBOOK_PROMPT).toContain(OUTSIDE_PREFIX);
+    expect(PLAYBOOK_PROMPT).toContain('set "outside": true');
+    expect(PLAYBOOK_PROMPT).not.toContain('must start with');
     expect(PLAYBOOK_PROMPT.length).toBeLessThan(2000);
     const session = createSession(buildSession({ cycle: 1, week: 1, day: 2, phase: 'gain', tms: { squat: 135, bench: 90, rdl: 103.5, ohp: 45 } }), 's', '2026-11-14', 0);
     const c: CoachContext = { session, phase: 'gain', tms: { squat: 135, bench: 90, rdl: 103.5, ohp: 45 }, trainingDays: [1, 2, 4, 5], choices: {}, unit: 'kg', name: (id) => id };
     expect(reportPrompt(c)).toContain("Philip's Playbook");
   });
-  it('a mocked reply flagged outside gets the prefix (chat, report)', () => {
+  it('a mocked reply flagged outside is flagged, never prefixed; an old prefix is stripped (chat, report)', () => {
     const ask = parseAskReply({ message: 'Creatine is well studied for strength.', outside: true, remember: [] });
-    expect(ask?.message.startsWith(OUTSIDE_PREFIX)).toBe(true);
+    expect(ask).toMatchObject({ message: 'Creatine is well studied for strength.', outside: true });
     const inside = parseAskReply({ message: 'Protein stays at 2.2 g/kg on your cut.', outside: false });
-    expect(inside?.message.startsWith(OUTSIDE_PREFIX)).toBe(false);
-    const already = parseAskReply({ message: `${OUTSIDE_PREFIX} sauna is fine.`, outside: true });
-    expect(already?.message.split(OUTSIDE_PREFIX).length).toBe(2);
+    expect(inside).toMatchObject({ message: 'Protein stays at 2.2 g/kg on your cut.', outside: false });
+    const already = parseAskReply({ message: `${OUTSIDE_PREFIX} sauna is fine.` });
+    expect(already).toMatchObject({ message: 'Sauna is fine.', outside: true });
     const session = createSession(buildSession({ cycle: 1, week: 1, day: 2, phase: 'gain', tms: { squat: 135, bench: 90, rdl: 103.5, ohp: 45 } }), 's', '2026-11-14', 0);
     const c: CoachContext = { session, phase: 'gain', tms: { squat: 135, bench: 90, rdl: 103.5, ohp: 45 }, trainingDays: [1, 2, 4, 5], choices: {}, unit: 'kg', name: (id) => id };
-    expect(parseCoachTurn({ message: 'Sleep more.', outside: true, changes: [] }, c)?.message).toBe(`${OUTSIDE_PREFIX} Sleep more.`);
+    expect(parseCoachTurn({ message: 'Sleep more.', outside: true, changes: [] }, c)).toMatchObject({ message: 'Sleep more.', outside: true });
   });
 });

@@ -82,8 +82,8 @@ describe('Philip’s brief (pure)', () => {
     expect(b).toContain('smoothed trend weight 73.3 kg');
     expect(b).toContain('Food, last 7 days: logged 1 of 7 days; average on logged days 2500 kcal, 150 g protein; target 2600 kcal, 150 g protein.');
     expect(b).toContain('Program: cycle 1 (block A), phase gain, started 2026-11-02.');
-    expect(b).toMatch(/- squat: 11-09 [\d.]+x10 \(e1RM [\d.]+\), 11-02 [\d.]+x9/);
-    expect(b).toMatch(/- bench: 11-03 [\d.]+x7/);
+    expect(b).toMatch(/- squat: 11-09 [\d.]+ kg x 10 \(e1RM [\d.]+ kg\), 11-02 [\d.]+ kg x 9/);
+    expect(b).toMatch(/- bench: 11-03 [\d.]+ kg x 7/);
     expect(b).toContain('2026-11-09 W1 D1 squat; 45 min');
     expect(b).toContain('Accessories, latest log each:');
     expect(b).toContain('[Ask] Lifter: Can I train Saturday instead?');
@@ -155,7 +155,7 @@ describe('remember + prompts', () => {
     expect(p).toContain('Lifter: earlier q');
     expect(p.trim().endsWith('Lifter: How is my bench?')).toBe(true);
     expect(parseAskReply({ message: '' })).toBeNull();
-    expect(parseAskReply({ message: 'Bench is up.', remember: ['Wants a 100 kg bench'] })).toEqual({ message: 'Bench is up.', remember: ['Wants a 100 kg bench'], setTm: [] });
+    expect(parseAskReply({ message: 'Bench is up.', remember: ['Wants a 100 kg bench'] })).toEqual({ message: 'Bench is up.', outside: false, remember: ['Wants a 100 kg bench'], setTm: [] });
   });
 });
 

@@ -6,7 +6,8 @@
 import type { WorkoutSession, YMD } from '../../db/types';
 import { addDays, daysBetween } from '../../lib/date';
 import { LOAD_RULE } from '../../lib/training/exercises';
-import { labelOutside, PLAYBOOK_PROMPT } from '../../lib/playbook/prompt';
+import { tg } from '../../i18n/goal';
+import { PLAYBOOK_PROMPT, splitOutside } from '../../lib/playbook/prompt';
 import { e1rmSeries, mainIds } from '../../lib/strength/e1rm';
 import { LIFTS, type LiftId } from '../../lib/training/program';
 import { trendKg } from '../../lib/weightTrend';
@@ -145,7 +146,8 @@ export function insightPrompt(x: Insight, brief: string): string {
     'Never diagnose. If anything suggests pain, injury, dizziness or chest symptoms, tell them to stop that activity and see a professional.',
     `Write the lifter's ${KIND[x.period]}. Use ONLY the numbers under "This period" and the brief; never invent numbers. Say how it went (food, training, strength, weight trend against the goal), then what matters most for the goal.`,
     'Then exactly 3 concrete things for the next week, each one short and doable.',
-    'You cannot change the plan here. If the numbers say the plan itself should change (calories, macros, training days or the goal), set "replan" to true and say in one line that "Update goals" is where to do it.',
+    // Story 29 (D-052, item 7): the button's own label, so the prompt never names a button the app doesn't have.
+    `You cannot change the plan here. If the numbers say the plan itself should change (calories, macros, training days or the goal), set "replan" to true and say in one line that "${tg('replan.button')}" is where to do it.`,
     LOAD_RULE,
     PLAYBOOK_PROMPT,
     'Reply ONLY with JSON: {"message": string (plain words, max 700 chars), "next": [string, string, string], "replan": boolean, "outside": boolean}.',
@@ -159,7 +161,7 @@ export function insightPrompt(x: Insight, brief: string): string {
 
 const EMOJI = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu;
 
-export function parseInsightReply(raw: unknown): { message: string; next: string[]; replan: boolean } | null {
+export function parseInsightReply(raw: unknown): { message: string; outside: boolean; next: string[]; replan: boolean } | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const r = raw as Record<string, unknown>;
   const text = typeof r.message === 'string' ? r.message.replace(EMOJI, '').trim().slice(0, 800) : '';
@@ -171,5 +173,6 @@ export function parseInsightReply(raw: unknown): { message: string; next: string
         .filter(Boolean)
         .slice(0, 3)
     : [];
-  return { message: labelOutside(text, raw), next, replan: r.replan === true };
+  const { text: message, outside } = splitOutside(text, raw);
+  return message ? { message, outside, next, replan: r.replan === true } : null;
 }

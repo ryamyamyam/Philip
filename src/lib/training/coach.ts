@@ -12,8 +12,7 @@ import type { CoachChange, CoachMessage, CoachThread, IsoWeekday, WorkoutSession
 import { exerciseFor, LOAD_RULE, loadKind, menuSlot, type ExerciseId, type Slot } from './exercises';
 import { blockForCycle, DAY_LIFT, LIFTS, missedLoad, roundTo, type Day, type LiftId, type Phase } from './program';
 import type { LoadVerdict } from '../playbook/loads';
-import { labelOutside, PLAYBOOK_PROMPT } from '../playbook/prompt';
-export { labelOutside };
+import { PLAYBOOK_PROMPT, splitOutside } from '../playbook/prompt';
 import { incrementKg as stepOf, roundToStep, type PlateUnit } from './plates';
 import { MAX_REST_BONUS_SEC } from './checkin';
 import { normalizeOrder } from './order';
@@ -170,6 +169,8 @@ export function chatPrompt(c: CoachContext, thread: CoachThread, comment: string
 
 export interface CoachTurn {
   message: string;
+  /** Story 29 (PB-0.3): advice from outside the playbook (shown as a tag under the bubble). */
+  outside: boolean;
   changes: { change: CoachChange; why: string }[];
   /** Story 9: short facts Philip wants kept (saved as notes by the caller). */
   remember: string[];
@@ -270,7 +271,8 @@ export function parseCoachTurn(raw: unknown, c: CoachContext): CoachTurn | null 
   const text = typeof raw.message === 'string' ? cleanText(raw.message, COACH_BOUNDS.messageMax) : '';
   if (!text) return null;
   // Story 16: loads named in his words pass the PB-8.4 check too; outside-playbook advice is labelled.
-  const message = labelOutside(c.fixText ? c.fixText(text) : text, raw);
+  const { text: message, outside } = splitOutside(c.fixText ? c.fixText(text) : text, raw);
+  if (!message) return null;
   const list = Array.isArray(raw.changes) ? raw.changes.slice(0, 6) : [];
   const changes: CoachTurn['changes'] = [];
   for (const x of list) {
@@ -283,7 +285,7 @@ export function parseCoachTurn(raw: unknown, c: CoachContext): CoachTurn | null 
     if (i >= 0) changes.splice(i, 1);
     changes.push({ change, why });
   }
-  return { message, changes, remember: parseRemember(raw) };
+  return { message, outside, changes, remember: parseRemember(raw) };
 }
 
 /** What a change targets, so a newer proposal replaces an older open one for the same thing. */
@@ -309,13 +311,14 @@ export function addPhilipTurn(thread: CoachThread, turn: CoachTurn, now: number,
   const keys = new Set(turn.changes.map((c) => targetKey(c.change)));
   const proposals = thread.proposals.map((p) => (p.status === 'open' && keys.has(targetKey(p.change)) ? { ...p, status: 'declined' as const } : p));
   for (const c of turn.changes) proposals.push({ id: newId(), change: c.change, why: c.why, status: 'open' });
-  return { ...thread, proposals, messages: [...thread.messages, { from: 'philip', text: turn.message, at: now }], updatedAt: now };
+  return { ...thread, proposals, messages: [...thread.messages, { from: 'philip', text: turn.message, at: now, ...(turn.outside ? { outside: true } : {}) }], updatedAt: now };
 }
 
 /** A new thread from the first report. */
 export function newThread(turn: CoachTurn, now: number, newId: () => string): CoachThread {
   return {
     report: turn.message,
+    ...(turn.outside ? { reportOutside: true } : {}),
     proposals: turn.changes.map((c) => ({ id: newId(), change: c.change, why: c.why, status: 'open' as const })),
     messages: [],
     createdAt: now,

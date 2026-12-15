@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
+import { Suspense, useState } from 'react';
 import { useExtras } from '../features/extras/flags';
 import { CornerButton } from '../components/CornerButton';
 import { DialogBar } from '../components/DialogBar';
@@ -26,19 +26,21 @@ import { gapToAsk, pastGaps } from '../lib/training/breaks';
 import { deloadQuestion } from '../lib/training/deload';
 import { canUndoSkip } from '../db/deloadRepo';
 import { toYmd } from '../lib/date';
+import { ErrorBoundary } from '../components/ErrorBoundary';
+import { lazyRetry } from '../lib/lazyRetry';
 
 // Story 19: the Time away panel and its prompt load only when a gap needs them.
-const AwayPrompt = lazy(() => import('./workout/TimeAway').then((m) => ({ default: m.AwayPrompt })));
-const TimeAwayPanel = lazy(() => import('./workout/TimeAway').then((m) => ({ default: m.TimeAwayPanel })));
+const AwayPrompt = lazyRetry(() => import('./workout/TimeAway').then((m) => ({ default: m.AwayPrompt })));
+const TimeAwayPanel = lazyRetry(() => import('./workout/TimeAway').then((m) => ({ default: m.TimeAwayPanel })));
 // Story 20 (PB-9.2): the deload question and its Undo load only when they show.
-const DeloadAsk = lazy(() => import('./workout/DeloadAsk'));
+const DeloadAsk = lazyRetry(() => import('./workout/DeloadAsk'));
 // Story 27 (D-050): the Cycle plan screen loads on its own (workout chunk budget).
-const PlanView = lazy(() => import('./workout/PlanView').then((m) => ({ default: m.PlanView })));
+const PlanView = lazyRetry(() => import('./workout/PlanView').then((m) => ({ default: m.PlanView })));
 // Story 22: lazy, so the workout chunk has room (D-030 budgets).
-const StartCycleView = lazy(() => import('./workout/StartCycleView').then((m) => ({ default: m.StartCycleView })));
+const StartCycleView = lazyRetry(() => import('./workout/StartCycleView').then((m) => ({ default: m.StartCycleView })));
 // Story 28 (D-051): "My own menu" mode.
-const OwnMenuView = lazy(() => import('../features/own-menu/OwnMenuView'));
-const DeloadUndo = lazy(() => import('./workout/DeloadAsk').then((m) => ({ default: m.DeloadUndo })));
+const OwnMenuView = lazyRetry(() => import('../features/own-menu/OwnMenuView'));
+const DeloadUndo = lazyRetry(() => import('./workout/DeloadAsk').then((m) => ({ default: m.DeloadUndo })));
 
 /**
  * Workout section (Story 5). Setup → cycle briefing → today's session; `plan` is the cycle plan.
@@ -152,6 +154,7 @@ export default function WorkoutView({ plan = false }: { plan?: boolean }) {
       );
     } else {
       body = (
+        <ErrorBoundary where="session">
         <SessionView
           program={program}
           cycle={cycle}
@@ -165,6 +168,7 @@ export default function WorkoutView({ plan = false }: { plan?: boolean }) {
             setEditRequested(false);
           }}
         />
+        </ErrorBoundary>
       );
     }
   }

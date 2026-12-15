@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
+import { Suspense, useState } from 'react';
 
 import { useExtras } from '../../features/extras/flags';
 import type { CycleRecord, TmRecord, TrainingProgram, WorkoutSession } from '../../db/types';
@@ -18,12 +18,13 @@ import { useUI } from '../../ui';
 import { useProfile } from '../../hooks/useData';
 import { dayOrderFor } from '../../lib/training/schedule';
 import '../../i18n/lazyEn';
+import { lazyRetry } from '../../lib/lazyRetry';
 
-const BreaksCard = lazy(() => import('./TimeAway').then((m) => ({ default: m.BreaksCard })));
+const BreaksCard = lazyRetry(() => import('./TimeAway').then((m) => ({ default: m.BreaksCard })));
 // Story 21: Focus from the Cycle plan (lazy, with its string packs).
-const FocusCard = lazy(() => import('./FocusCard'));
+const FocusCard = lazyRetry(() => import('./FocusCard'));
 // Story 24: lazy, so the workout chunk stays inside its size budget.
-const SwapDays = lazy(() => import('./SwapDays').then((m) => ({ default: m.SwapDays })));
+const SwapDays = lazyRetry(() => import('./SwapDays').then((m) => ({ default: m.SwapDays })));
 
 const DAYS: Day[] = [1, 2, 3, 4];
 const WEEKS: Week[] = [1, 2, 3, 4];

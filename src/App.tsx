@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TabBar } from './components/TabBar';
 import { ToastProvider } from './components/Toast';
 import { useRoute, type Tab } from './hooks/useRoute';
@@ -8,6 +8,8 @@ import { TodayView } from './views/TodayView';
 import { HomeView } from './views/HomeView';
 import { SheetHost } from './views/SheetHost';
 import { OfflineBanner } from './components/OfflineBanner';
+import { UpdateBar } from './components/UpdateBar';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { QuickBar } from './components/QuickBar';
 import { QaFeedback } from './modules/qa-feedback';
 import { qaFeedbackConfig } from './qaFeedback.config';
@@ -16,18 +18,19 @@ import { META, setMeta } from './db/repo';
 import { useMeta, useProfile, useTargetPlans } from './hooks/useData';
 import { targetForDate } from './lib/nutrition';
 import type { TourContext, TourScreen } from './lib/tutorial';
+import { lazyRetry } from './lib/lazyRetry';
 
-const ProgressView = lazy(() => import('./views/ProgressView'));
-const SettingsView = lazy(() => import('./views/SettingsView'));
-const TargetsPage = lazy(() => import('./views/TargetsPage'));
-const WorkoutView = lazy(() => import('./views/WorkoutView'));
-const AskView = lazy(() => import('./views/AskView'));
+const ProgressView = lazyRetry(() => import('./views/ProgressView'));
+const SettingsView = lazyRetry(() => import('./views/SettingsView'));
+const TargetsPage = lazyRetry(() => import('./views/TargetsPage'));
+const WorkoutView = lazyRetry(() => import('./views/WorkoutView'));
+const AskView = lazyRetry(() => import('./views/AskView'));
 // Story 27: "Enter yourself" page.
-const TypeFoodView = lazy(() => import('./views/TypeFoodView'));
+const TypeFoodView = lazyRetry(() => import('./views/TypeFoodView'));
 // Story 11: loads right after the first screen; it only watches for goal events.
-const GoalWatcher = lazy(() => import('./components/GoalWatcher'));
+const GoalWatcher = lazyRetry(() => import('./components/GoalWatcher'));
 // Story 16: the one-time playbook update sheet (0.16.1).
-const PlaybookWatcher = lazy(() => import('./components/PlaybookWatcher'));
+const PlaybookWatcher = lazyRetry(() => import('./components/PlaybookWatcher'));
 
 export function App() {
   const [tab, navigate] = useRoute();
@@ -119,8 +122,11 @@ export function App() {
       <ToastProvider>
         <div className="app has-quickbar">
           <OfflineBanner />
+          <UpdateBar />
           <QuickBar />
           <main>
+            {/* Story 29: a render error shows a plain message, not a blank screen; a new tab starts clean. */}
+            <ErrorBoundary key={tab}>
             {tab === 'home' && <HomeView />}
             {tab === 'meals' && <TodayView />}
             <Suspense fallback={null}>
@@ -132,6 +138,7 @@ export function App() {
               {tab === 'ask' && <AskView />}
               {tab === 'mealsType' && <TypeFoodView />}
             </Suspense>
+            </ErrorBoundary>
           </main>
           <TabBar tab={tab} onTab={onTab} />
           {sheet && <SheetHost sheet={sheet} />}

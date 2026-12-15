@@ -1,19 +1,20 @@
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
 import type { SheetState } from '../ui';
 import { AddSheet } from './AddSheet';
 import { EntrySheet } from './EntrySheet';
 
-const PhotoSheet = lazy(() => import('./photo/PhotoSheet'));
-const HandoffSheet = lazy(() => import('./photo/HandoffSheet'));
+const PhotoSheet = lazyRetry(() => import('./photo/PhotoSheet'));
+const HandoffSheet = lazyRetry(() => import('./photo/HandoffSheet'));
 // Eager: manual and saved-meal logging go through the review sheet and must work offline on first tap.
 import ReviewSheet from './photo/ReviewSheet';
-const SuggestSheet = lazy(() => import('./SuggestSheet'));
-const GoalSheet = lazy(() => import('./goal/GoalSheet'));
-const UpdateGoalsSheet = lazy(() => import('./goal/UpdateGoalsSheet'));
-const WhyPlanSheet = lazy(() => import('./learn/WhyPlanSheet'));
-const PlaybookSheet = lazy(() => import('./playbook/PlaybookSheet'));
-const ExportSheet = lazy(() => import('./workout/ExportSheet'));
-const CalibrateSheet = lazy(() => import('./goal/CalibrateSheet'));
+import { lazyRetry } from '../lib/lazyRetry';
+const SuggestSheet = lazyRetry(() => import('./SuggestSheet'));
+const GoalSheet = lazyRetry(() => import('./goal/GoalSheet'));
+const UpdateGoalsSheet = lazyRetry(() => import('./goal/UpdateGoalsSheet'));
+const WhyPlanSheet = lazyRetry(() => import('./learn/WhyPlanSheet'));
+const PlaybookSheet = lazyRetry(() => import('./playbook/PlaybookSheet'));
+const ExportSheet = lazyRetry(() => import('./workout/ExportSheet'));
+const CalibrateSheet = lazyRetry(() => import('./goal/CalibrateSheet'));
 
 export function SheetHost({ sheet }: { sheet: SheetState }) {
   switch (sheet.kind) {

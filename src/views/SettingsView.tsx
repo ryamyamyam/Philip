@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
+import { Suspense, useEffect, useId, useRef, useState } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Icon } from '../components/Icon';
 import { useToast } from '../components/Toast';
@@ -29,9 +29,10 @@ import { AnalysisError } from '../services/foodAnalysis';
 import { openQaFeedback } from '../modules/qa-feedback';
 import { DEFAULT_GEMINI_MODEL, listGeminiModels, normalizeModel, SUGGESTED_GEMINI_MODELS, testGeminiKey } from '../services/foodAnalysis/gemini';
 import '../i18n/lazyEn';
+import { lazyRetry } from '../lib/lazyRetry';
 
 // Story 28 (D-051): the extra-feature switches.
-const ExtrasSettings = lazy(() => import('../features/extras/ExtrasSettings'));
+const ExtrasSettings = lazyRetry(() => import('../features/extras/ExtrasSettings'));
 
 /**
  * OBS-46BCAD: Settings in five blocks instead of ten. Targets stays open on top (the one used most); the

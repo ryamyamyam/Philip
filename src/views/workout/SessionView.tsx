@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useExtras } from '../../features/extras/flags';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { DialogBar } from '../../components/DialogBar';
@@ -31,21 +31,21 @@ import { createSession, dropOffsFor, infoFor, lastSessionIdFor, lastSetsFor, pai
 import { fmtDate } from '../../lib/format';
 import { applyOrder, orderOf } from '../../lib/training/order';
 // Story 22: lazy, so the workout chunk has room (D-030 budgets).
-const ReorderList = lazy(() => import('./ReorderList'));
+const ReorderList = lazyRetry(() => import('./ReorderList'));
 // Story 23 (D-046 addendum): reminders service (meals, workout still open, the 10 s rest alert).
 const reminders = () => import('../../features/notifications/reminders');
 // Story 23 (D-046): gym chip, "When did you leave?", end time, machine picker and calibration line.
 const S23 = () => import('./SessionParts');
-const PairLine = lazy(() => import('./PairLine'));
-const GymChip = lazy(() => S23().then((m) => ({ default: m.GymChip })));
-const LeaveAsk = lazy(() => S23().then((m) => ({ default: m.LeaveAsk })));
-const FinishTime = lazy(() => S23().then((m) => ({ default: m.FinishTime })));
-const MachinePicker = lazy(() => S23().then((m) => ({ default: m.MachinePicker })));
-const MachineLine = lazy(() => S23().then((m) => ({ default: m.MachineLine })));
+const PairLine = lazyRetry(() => import('./PairLine'));
+const GymChip = lazyRetry(() => S23().then((m) => ({ default: m.GymChip })));
+const LeaveAsk = lazyRetry(() => S23().then((m) => ({ default: m.LeaveAsk })));
+const FinishTime = lazyRetry(() => S23().then((m) => ({ default: m.FinishTime })));
+const MachinePicker = lazyRetry(() => S23().then((m) => ({ default: m.MachinePicker })));
+const MachineLine = lazyRetry(() => S23().then((m) => ({ default: m.MachineLine })));
 import { CARDIO_MINUTES, plannedCardio } from '../../lib/training/cardio';
 import { cardioValue } from './cardioValue';
 // Story 27 (D-050): the cardio card loads on its own (workout chunk budget); it sits below the exercises.
-const CardioCard = lazy(() => import('./CardioCard').then((m) => ({ default: m.CardioCard })));
+const CardioCard = lazyRetry(() => import('./CardioCard').then((m) => ({ default: m.CardioCard })));
 import { CoachReport } from './CoachReportLazy';
 import { startingWeight } from '../../lib/training/cycleGoal';
 import { useUI } from '../../ui';
@@ -77,6 +77,7 @@ import { fmtBoth, fmtIn, fromDisplay, fmtRest } from './units';
 import { useCloudPaired } from '../../hooks/useCoach';
 import { t22 } from '../../i18n/s22';
 import { useCheckinChunk } from './useCheckinChunk';
+import { lazyRetry } from '../../lib/lazyRetry';
 
 const LIFT_KEY: Record<LiftId, StringKey> = { squat: 'exercise.squat', bench: 'exercise.bench', rdl: 'exercise.rdl', ohp: 'exercise.ohp' };
 

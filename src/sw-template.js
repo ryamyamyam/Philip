@@ -3,10 +3,14 @@ const PRECACHE = __PRECACHE__;
 const VERSION = __VERSION__;
 const CACHE = `philip-${VERSION}`;
 
+// Story 29 (D-052, item 3): no automatic skipWaiting. An open page keeps the old worker and its cache (old
+// chunk names keep loading) until the page asks for the update with {type: 'SKIP_WAITING'}.
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)).then(() => self.skipWaiting()),
-  );
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)));
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {

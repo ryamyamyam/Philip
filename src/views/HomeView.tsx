@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useExtras } from '../features/extras/flags';
 import { DialogBar } from '../components/DialogBar';
 import { GymCharacter } from '../components/GymCharacter';
@@ -32,9 +32,10 @@ import { useUI } from '../ui';
 import { META } from '../db/repo';
 import { useGoalState, type GoalState } from '../hooks/useGoal';
 import { daysSinceWeighIn, goalEta } from '../lib/goal/goalCheck';
+import { lazyRetry } from '../lib/lazyRetry';
 
 /** Story 17 (N-3): today's line (Story 18: the Strength card only), lazy so the first screen's budget doesn't move. */
-const TodayLine = lazy(() => import('./home/TodayLine'));
+const TodayLine = lazyRetry(() => import('./home/TodayLine'));
 
 const PHASE_KEY: Record<FoodPhase, StringKey> = { cut: 'home.phase.cut', maintain: 'home.phase.maintain', bulk: 'home.phase.bulk' };
 const KCAL_KEY: Record<Remaining['status'], StringKey> = {

@@ -10,7 +10,7 @@ import { App } from './App';
 import { initDatabase } from './db/db';
 import { getProfile, META, setMeta } from './db/repo';
 import { setLocale, t } from './i18n';
-import { registerServiceWorker, requestPersistentStorage } from './lib/pwa';
+import { registerServiceWorker, requestPersistentStorage, setPendingUpdate } from './lib/pwa';
 
 async function boot() {
   const root = createRoot(document.getElementById('root')!);
@@ -34,7 +34,7 @@ async function boot() {
     </StrictMode>,
   );
   requestPersistentStorage().then((state) => setMeta(META.storagePersisted, state));
-  registerServiceWorker();
+  registerServiceWorker(setPendingUpdate);
 }
 
 void boot();

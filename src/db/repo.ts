@@ -746,6 +746,11 @@ export async function deleteWorkoutSession(id: string, database: PhilipDB = db):
   });
 }
 
+/** Story 29: true while a workout is open (the update bar waits for it instead of reloading). */
+export async function hasOpenWorkout(database: PhilipDB = db): Promise<boolean> {
+  return (await database.workoutSessions.where('status').equals('in_progress').count()) > 0;
+}
+
 /**
  * Story 10 (OBS-7BAD75): reopen a finished log to fix it, and mark it `editing`; refuses while another
  * workout is open.

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DialogBar } from '../components/DialogBar';
 import { GymCharacter } from '../components/GymCharacter';
@@ -23,9 +23,10 @@ import { tl } from '../i18n/learn';
 import '../i18n/lazyEn';
 import { ti } from '../features/insights/chips';
 import type { Period } from '../features/insights/chips';
+import { lazyRetry } from '../lib/lazyRetry';
 
 // Story 28 (D-051): weekly, monthly and long-term check-ins.
-const InsightPanel = lazy(() => import('../features/insights/InsightPanel'));
+const InsightPanel = lazyRetry(() => import('../features/insights/InsightPanel'));
 
 /**
  * Ask Philip (Story 9, `#/ask`): a chat outside any workout. Every question goes to Gemini with

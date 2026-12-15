@@ -152,6 +152,11 @@ export const en = {
   'error.nameRequired': 'Enter a name',
   'error.generic': 'That didn’t work. Try again.',
   'error.dbOpen': 'Philip couldn’t open its local database. If you’re in Private Browsing, switch to a normal tab.',
+  // Story 29 (D-052, item 3): error boundary. Plain voice.
+  'crash.app': 'Something broke on this screen. Your logs are saved on this phone. Reload to carry on.',
+  'crash.session': 'Something broke on this screen. Every set you logged is saved on this phone. Reload to carry on.',
+  'crash.reload': 'Reload',
+  'crash.details': 'Details',
 
   'add.title': 'Add food',
   'add.camera': 'Take photo',

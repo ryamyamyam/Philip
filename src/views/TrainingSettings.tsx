@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { useExtras } from '../features/extras/flags';
 import { takeFocusEditorRequest } from './workout/focusOpen';
 import { SwapMore } from './workout/SwapMore';
@@ -27,15 +27,16 @@ import { useUI } from '../ui';
 import { UnitSwitch } from './workout/SetupView';
 import { TreadmillSettings } from './TreadmillSettings';
 import { fmtIn, fromDisplay } from './workout/units';
+import { lazyRetry } from '../lib/lazyRetry';
 
 // Story 20 (PB-4.9): the Focus editor and planner load only when opened.
-const FocusSettings = lazy(() => import('./workout/FocusSettings'));
+const FocusSettings = lazyRetry(() => import('./workout/FocusSettings'));
 // Story 23 (D-046): gyms and their machines.
-const GymSettings = lazy(() => import('./workout/GymSettings'));
+const GymSettings = lazyRetry(() => import('./workout/GymSettings'));
 // Story 28 (D-051): rest timer, rest alerts, the notification check, iPhone timer and reminders.
 // Story 28 (D-051): Philip's plan or "My own menu".
-const PlanModeSetting = lazy(() => import('../features/own-menu/PlanModeSetting'));
-const NotificationSettings = lazy(() => import('../features/notifications/NotificationSettings'));
+const PlanModeSetting = lazyRetry(() => import('../features/own-menu/PlanModeSetting'));
+const NotificationSettings = lazyRetry(() => import('../features/notifications/NotificationSettings'));
 
 const LIFT_KEY: Record<LiftId, StringKey> = { squat: 'exercise.squat', bench: 'exercise.bench', rdl: 'exercise.rdl', ohp: 'exercise.ohp' };
 const exName = (id: string) => t(`exercise.${id}` as StringKey);

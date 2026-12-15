@@ -5,6 +5,8 @@
  */
 import type { CoachChatMessage } from '../../db/types';
 import { LOAD_RULE } from '../training/exercises';
+import { LIFTS, type LiftId } from '../training/program';
+import { tmFromSet } from '../training/setupEstimate';
 import { labelOutside, PLAYBOOK_PROMPT } from '../playbook/prompt';
 
 const EMOJI = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu;
@@ -48,9 +50,11 @@ export function askPrompt(brief: string, history: readonly CoachChatMessage[], q
     'When they ask why, teach like a coach who explains: the principle in plain words, then how it applies to their plan. Say clearly which parts are established research, which are common practice, and which are your own judgment. Name a study only when you are sure it exists (authors and year); never invent studies, numbers or citations.',
     LOAD_RULE,
     'You cannot change the plan from this chat. If they ask for new targets, calories, macros, lift weights, cardio or training days, give at most one line of take and tell them to tap "Re-plan with Philip" just above this chat: there you propose each change and they say yes or no. Rest and next-session tweaks also come from the report after a workout.',
+    // Story 29 (D-052, item 8): the one plan change this chat can offer. The app computes the number.
+    'One exception: a lift the brief lists as "not set yet" can get its starting training max from this chat. Only when the lifter typed a recent hard set for that lift in THIS message (weight and reps), add "setTm": [{"lift": "squat" | "bench" | "rdl" | "ohp", "kg": number (the weight in kilograms; convert from lb if they typed lb), "reps": number}]. Never for a lift that is already set, never from older messages, never a number you estimated. The app works out the training max and asks them; your message can say you have put it up for them to confirm.',
     REMEMBER_RULE,
     PLAYBOOK_PROMPT,
-    'Reply ONLY with JSON: {"message": string (plain words, max 700 chars), "outside": boolean, "remember": [string]}.',
+    'Reply ONLY with JSON: {"message": string (plain words, max 700 chars), "outside": boolean, "remember": [string], "setTm": [{"lift": string, "kg": number, "reps": number}] (optional, see above)}.',
     '',
     brief,
     '',
@@ -61,13 +65,59 @@ export function askPrompt(brief: string, history: readonly CoachChatMessage[], q
     .join('\n');
 }
 
+/** Story 29 (D-052, item 8): a starting training max Philip found in the lifter's message, computed by the app. */
+export interface SetTmProposal {
+  lift: LiftId;
+  /** The hard set the lifter typed, in kg. */
+  kg: number;
+  reps: number;
+  /** Computed here exactly as setup computes it (Epley, then the TM share). */
+  tmKg: number;
+}
+
+export interface AskContext {
+  /** Lifts with no training max yet (the brief lists them as "not set yet"). */
+  blank: readonly LiftId[];
+  /** The lifter's message this reply answers. */
+  question: string;
+}
+
+const LB_PER_KG = 2.2046226218;
+
+/** True when the lifter's message holds this number (as typed, kg or its lb equivalent within a pound). */
+function typed(question: string, kg: number, reps: number): boolean {
+  const nums = (question.match(/\d+(?:[.,]\d+)?/g) ?? []).map((x) => Number(x.replace(',', '.')));
+  const weightOk = nums.some((n) => Math.abs(n - kg) < 0.6 || Math.abs(n - kg * LB_PER_KG) < 1.1);
+  return weightOk && nums.some((n) => n === reps);
+}
+
+/** setTm entries that pass every check: a known lift, blank today, numbers he typed, setup's ranges. */
+export function parseSetTm(raw: unknown, ctx: AskContext | undefined): SetTmProposal[] {
+  if (!ctx || typeof raw !== 'object' || raw === null) return [];
+  const list = (raw as Record<string, unknown>).setTm;
+  if (!Array.isArray(list)) return [];
+  const out: SetTmProposal[] = [];
+  for (const x of list) {
+    if (typeof x !== 'object' || x === null) continue;
+    const o = x as Record<string, unknown>;
+    const lift = LIFTS.find((l) => l === o.lift);
+    const kg = typeof o.kg === 'number' ? o.kg : NaN;
+    const reps = typeof o.reps === 'number' ? o.reps : NaN;
+    if (!lift || !ctx.blank.includes(lift) || out.some((p) => p.lift === lift)) continue;
+    const est = tmFromSet(kg, reps);
+    if (!est || !typed(ctx.question, kg, reps)) continue;
+    out.push({ lift, kg, reps, tmKg: est.tm });
+  }
+  return out;
+}
+
 /** Philip's answer from a raw reply; null when there's no usable message. */
-export function parseAskReply(raw: unknown): { message: string; remember: string[] } | null {
+export function parseAskReply(raw: unknown, ctx?: AskContext): { message: string; remember: string[]; setTm: SetTmProposal[] } | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const m = (raw as Record<string, unknown>).message;
   const text = typeof m === 'string' ? m.replace(EMOJI, '').trim().slice(0, 800) : '';
   if (!text) return null;
   // PB-0.3: advice from outside the playbook carries the label.
   const message = labelOutside(text, raw);
-  return { message, remember: parseRemember(raw) };
+  return { message, remember: parseRemember(raw), setTm: parseSetTm(raw, ctx) };
 }

@@ -142,8 +142,11 @@ function programSection(i: BriefInput): string[] {
   const tms = tmsForCycle(i.tmHistory, i.currentCycle);
   const lines = [
     `Program: cycle ${i.currentCycle} (block ${blockForCycle(i.currentCycle)})${cycle ? `, phase ${cycle.phase}, started ${toYmd(new Date(cycle.startedAt))}` : ''}.`,
-    `Training maxes now (kg): ${LIFTS.map((l) => `${l} ${tms[l] ?? '?'}`).join(', ')}.`,
+    `Training maxes now (kg): ${LIFTS.map((l) => (tms[l] == null ? `${l} not set yet (calibrated on its day)` : `${l} ${tms[l]}`)).join(', ')}.`,
   ];
+  // Story 29 (D-052, item 1): a TM held because the last-set effort wasn't logged is not a stall.
+  const held = LIFTS.filter((l) => i.tmHistory.some((r) => r.lift === l && r.effectiveCycle === i.currentCycle && r.reason === 'unrated'));
+  if (held.length) lines.push(`Held this cycle only because the reps left on the rated last sets weren't logged (not a stall): ${held.join(', ')}.`);
   if (i.currentCycle > 1) {
     const first = tmsForCycle(i.tmHistory, 1);
     lines.push(`Cycle 1 training maxes (kg): ${LIFTS.map((l) => `${l} ${first[l] ?? '?'}`).join(', ')}.`);

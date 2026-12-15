@@ -85,6 +85,11 @@ test.describe('Story 29 items 4 and 15: set fields', () => {
     await squat.getByRole('button', { name: 'Set 2: mark done' }).click();
     await expect(squat.getByRole('button', { name: 'Set 2: done' })).toHaveAttribute('aria-pressed', 'true');
 
+    // Item 1: the last work set asks for reps left as soon as reps are in, before Done.
+    await expect(squat.getByTestId('rir-ask')).toHaveCount(0);
+    await reps(6).fill('7');
+    await expect(squat.getByTestId('rir-ask')).toBeVisible();
+
     // Typed but not ticked: saved after the pause.
     await reps(3).pressSequentially('2', { delay: 60 });
     await page.waitForTimeout(700);
@@ -131,5 +136,81 @@ test.describe('Story 29 items 4 and 15: set fields', () => {
     await squat.getByRole('textbox', { name: 'Set 1: your reps' }).blur();
     // 70 kg in the lifter's plate unit (lb).
     await expect(kg(3)).toHaveValue(/^154(\.\d)?$/);
+  });
+});
+
+/** Writes a Gemini key straight into the profile (test data only). */
+async function seedKey(page: Page) {
+  await page.evaluate(async () => {
+    const db: IDBDatabase = await new Promise((res, rej) => {
+      const r = indexedDB.open('philip');
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+    const tx = db.transaction('profile', 'readwrite');
+    const store = tx.objectStore('profile');
+    const p: Record<string, unknown> = await new Promise((res) => {
+      const r = store.get('me');
+      r.onsuccess = () => res(r.result as Record<string, unknown>);
+    });
+    store.put({ ...p, geminiKey: 'test-key-123' });
+    await new Promise((res) => (tx.oncomplete = res));
+    db.close();
+  });
+}
+
+function mockGemini(page: Page, replies: object[]) {
+  const prompts: string[] = [];
+  void page.route('https://generativelanguage.googleapis.com/**', async (route) => {
+    const body = route.request().postDataJSON() as { contents: { parts: { text: string }[] }[] };
+    prompts.push(body.contents[0]?.parts[0]?.text ?? '');
+    const r = replies[Math.min(prompts.length - 1, replies.length - 1)];
+    await route.fulfill({ json: { candidates: [{ content: { parts: [{ text: JSON.stringify(r) }] }, finishReason: 'STOP' }] } });
+  });
+  return prompts;
+}
+
+test.describe('Story 29 item 8: a blank training max from Talk to Philip', () => {
+  test('Philip proposes the TM from the set he typed; Yes sets it', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-11-02T10:00:00'));
+    const prompts = mockGemini(page, [{ message: 'Up for you to confirm.', outside: false, remember: [], setTm: [{ lift: 'bench', kg: 100, reps: 5 }] }]);
+    await fresh(page);
+    await tab(page, 'Home').click();
+    await main(page).getByRole('button', { name: /^Workout/ }).click();
+    const lift = (name: string) => main(page).getByRole('group', { name });
+    await lift('Back squat').getByLabel('Weight (kg)').fill('150');
+    // Bench left blank.
+    await lift('Romanian deadlift').getByLabel('Weight (kg)').fill('115');
+    await lift('Overhead press').getByLabel('Weight (kg)').fill('50');
+    await main(page).getByRole('button', { name: 'Save my numbers' }).click();
+    await seedWeights(page, [75, 75.2, 74.8]);
+    await seedKey(page);
+    await page.reload();
+    await main(page).getByRole('button', { name: 'Start cycle 1' }).click();
+
+    await tab(page, 'Home').click();
+    await main(page).getByRole('button', { name: 'Talk to Philip' }).click();
+    await main(page).getByRole('textbox', { name: 'Your question' }).fill('my bench is stuck at 100 kg for 5');
+    await main(page).getByRole('button', { name: 'Send' }).click();
+    const card = main(page).getByTestId('set-tm');
+    await expect(card).toBeVisible();
+    expect(prompts[0]).toContain('bench not set yet (calibrated on its day)');
+    // 100 kg × 5 → Epley 116.7 → 90 % → 105 kg, shown in the plate unit (lb by default).
+    await expect(card).toContainText('Start Bench press at a');
+    await card.getByRole('button', { name: 'Yes' }).click();
+    await expect(card).toHaveCount(0);
+    const stored = await page.evaluate(async () => {
+      const db: IDBDatabase = await new Promise((res) => {
+        const r = indexedDB.open('philip');
+        r.onsuccess = () => res(r.result);
+      });
+      const all: { lift: string; tmKg: number; reason: string }[] = await new Promise((res) => {
+        const r = db.transaction('tmHistory').objectStore('tmHistory').getAll();
+        r.onsuccess = () => res(r.result);
+      });
+      db.close();
+      return all.filter((x) => x.lift === 'bench');
+    });
+    expect(stored).toEqual([expect.objectContaining({ lift: 'bench', tmKg: 105, reason: 'setup' })]);
   });
 });

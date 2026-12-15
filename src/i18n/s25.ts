@@ -16,7 +16,12 @@ export const s25Strings = {
   'tm.miss': '{lift}: stays at {from}. A deciding set came up short or felt harder than ordered.',
   'tm.missTwice': '{lift}: {from} to {to}. Two short cycles in a row, so we reset lower and build back.',
   'tm.pain': '{lift}: stays at {from}. You flagged pain, so no step up.',
-  'tm.unrated': '{lift}: stays at {from}. Tell me the reps you had left on the last set and I can move it.',
+  'tm.unrated': '{lift}: stays at {from} for now. Rate the reps you had left on its last sets below and it moves.',
+  // Story 29 (D-052, item 1): unrated sets asked at Finish and in the cycle briefing.
+  'rir.finishTitle': 'Reps left on your last sets',
+  'rir.finishLine': 'Rate these and your training max can move next cycle. You can finish without it.',
+  'rir.setLabel': '{name}, set {n}: {set}. Reps left?',
+  'rir.briefLabel': '{date}, set {n}: {set}. Reps left?',
   'tm.none': '{lift}: stays at {from}. No deciding set was logged.',
   'tm.skip': '{lift}: stays at {from}. Its + sets since the break were not all hit.',
 } as const;

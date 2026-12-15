@@ -32,6 +32,8 @@ import { fmtDate } from '../../lib/format';
 import { applyOrder, orderOf } from '../../lib/training/order';
 // Story 22: lazy, so the workout chunk has room (D-030 budgets).
 const ReorderList = lazyRetry(() => import('./ReorderList'));
+// Story 29 (item 1): the reps-left ask at Finish (same chunk as the set row's).
+const RirAsk = lazyRetry(() => import('./RirAsk'));
 // Story 23 (D-046 addendum): reminders service (meals, workout still open, the 10 s rest alert).
 const reminders = () => import('../../features/notifications/reminders');
 // Story 23 (D-046): gym chip, "When did you leave?", end time, machine picker and calibration line.
@@ -78,6 +80,8 @@ import { useCloudPaired } from '../../hooks/useCoach';
 import { t22 } from '../../i18n/s22';
 import { useCheckinChunk } from './useCheckinChunk';
 import { useWakeLock } from '../../hooks/useWakeLock';
+import { t25 } from '../../i18n/s25';
+import { ratedKey, ratedSets, unratedSets } from '../../lib/training/ratedSets';
 import { lazyRetry } from '../../lib/lazyRetry';
 
 const LIFT_KEY: Record<LiftId, StringKey> = { squat: 'exercise.squat', bench: 'exercise.bench', rdl: 'exercise.rdl', ohp: 'exercise.ohp' };
@@ -873,6 +877,7 @@ function LiveSession({
           ) : null
         }
         yesDisabled={endBad}
+        onRir={(ex, order, rir) => void updateEx(ex, (e) => ({ ...e, actual: e.actual.map((a) => (a.order === order ? { ...a, rir } : a)) }))}
         onYes={() => void finish()}
         onNo={() => {
           setChecking(false);
@@ -1040,6 +1045,7 @@ function FinishCheck({
   cardio,
   endField,
   yesDisabled,
+  onRir,
   onYes,
   onNo,
 }: {
@@ -1048,10 +1054,16 @@ function FinishCheck({
   cardio: WorkoutSession['cardio'] | null;
   endField?: ReactNode;
   yesDisabled?: boolean;
+  /** Story 29 (D-052, item 1): his reps left on a rated set, written to the stored session. */
+  onRir: (ex: SessionExercise, order: number, rir: number) => void;
   onYes: () => void;
   onNo: () => void;
 }) {
   const rows = finishRows(session, unit);
+  // Story 29 (D-052, item 1): rated sets done without his reps left. The list is fixed when the screen
+  // opens, so a set stays in view (with its pick) after he rates it.
+  const [unratedKeys] = useState(() => unratedSets(session).map(ratedKey));
+  const toRate = ratedSets(session).filter((u) => unratedKeys.includes(ratedKey(u)));
   return (
     <div className="stack session">
       <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose="phone" framing="bust" scale={2} className="pm-dialog-portrait" />}>
@@ -1080,6 +1092,22 @@ function FinishCheck({
           )}
         </ul>
       </section>
+      {toRate.length > 0 && (
+        <section className="card stack-sm" aria-labelledby="finish-rir-h" data-testid="finish-rir">
+          <h2 id="finish-rir-h">{t25('rir.finishTitle')}</h2>
+          <p className="small">{t25('rir.finishLine')}</p>
+          <Suspense fallback={null}>
+            {toRate.map((u) => (
+              <RirAsk
+                key={ratedKey(u)}
+                rir={u.rir}
+                label={t25('rir.setLabel', { name: t(`exercise.${u.ex.exerciseId}` as StringKey), n: u.order + 1, set: `${u.kg !== null ? `${fmtIn(u.kg, unit)} × ` : ''}${u.reps ?? '?'}` })}
+                onPick={(rir) => onRir(u.ex, u.order, rir)}
+              />
+            ))}
+          </Suspense>
+        </section>
+      )}
       {endField}
       <button type="button" className="btn btn-primary btn-block" disabled={yesDisabled} onClick={onYes}>
         {t('finishCheck.yes')}

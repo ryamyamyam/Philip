@@ -6,6 +6,11 @@
 import { addStrings } from './index';
 
 export const lazyStrings = {
+  // Story 29 (D-052, item 8): a starting training max from Talk to Philip.
+  'ask.setTm': 'Start {lift} at a {tm} training max?',
+  'ask.setTmFrom': 'From your set: {set}. Same math as setup.',
+  'ask.setTmYes': 'Yes',
+  'ask.setTmNo': 'No',
   // Story 29 (D-052, item 12): Settings › Training.
   'training.keepScreenOn': 'Keep screen on during workouts',
   'training.keepScreenOnHint': 'The phone stays awake while a workout is open, so the rest timer stays in view. Uses a little more battery.',

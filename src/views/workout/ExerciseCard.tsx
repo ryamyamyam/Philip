@@ -553,7 +553,7 @@ function SetRow({
   useEffect(() => {
     const w = written.current;
     // Forget it once the stored set shows it (an older write arriving first must not clear it).
-    if (w && w.kg === a.kg && w.reps === a.reps && w.done === a.done) written.current = null;
+    if (w && w.kg === a.kg && w.reps === a.reps && w.done === a.done && w.rir === a.rir) written.current = null;
   }, [a]);
   const flushRef = useRef(flush);
   flushRef.current = flush;
@@ -576,6 +576,18 @@ function SetRow({
   // Until the stored set comes back, show what was just written (a blur right before a tap on Done).
   const shown: ActualSet = dirty ? { ...a, ...typed({ kg, reps }), done: false } : (written.current ?? a);
   const ready = canMarkDone(shown, bodyweight);
+  // The rating goes on the set as he sees it (typed numbers included, written now).
+  const pickRir = (rir: number) => {
+    const v = pending.current;
+    if (timer.current !== null) window.clearTimeout(timer.current);
+    timer.current = null;
+    pending.current = null;
+    setDirty(false);
+    const base: ActualSet = v ? { ...a, ...typed(v), copiedFromOrder: false, done: false } : (written.current ?? a);
+    const next: ActualSet = { ...base, rir };
+    written.current = next;
+    onChange(next);
+  };
   const toggleDone = () => {
     if (pending.current) {
       // Done writes the typed numbers at once, ticked.
@@ -690,9 +702,10 @@ function SetRow({
           {shown.done ? '✓' : t('session.done')}
         </button>
       </div>
-      {rate && a.done && (
+      {/* Story 29 (D-052, item 1): asked as soon as reps are in, not only after Done. */}
+      {rate && (shown.done || shown.reps !== null) && (
         <Suspense fallback={null}>
-          <RirAsk rir={a.rir} onPick={(rir) => onChange(rir === undefined ? { ...a, rir: undefined } : { ...a, rir })} />
+          <RirAsk rir={shown.rir} onPick={pickRir} />
         </Suspense>
       )}
       {p.kind !== 'warmup' && !locked && (

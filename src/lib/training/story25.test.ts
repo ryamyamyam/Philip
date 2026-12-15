@@ -194,7 +194,7 @@ describe('PB-4.13: the training max can step in every block', () => {
     expect(cycleOutcome([set({ rated: true, rir: 2, pain: true }), set({ rated: true, rir: 2 })])).toBe('pain');
   });
   it('nextTm: unrated holds, hit takes exactly one phase step, the second miss resets to 90 %', () => {
-    expect(nextTm(140, 'squat', 'gain', 'unrated', false)).toEqual({ tmKg: 140, reason: 'cycle' });
+    expect(nextTm(140, 'squat', 'gain', 'unrated', false)).toEqual({ tmKg: 140, reason: 'unrated' }); // Story 29: says why
     expect(nextTm(140, 'squat', 'gain', 'hit', false)).toEqual({ tmKg: 145, reason: 'cycle' });
     expect(nextTm(92.5, 'bench', 'lose', 'hit', false)).toEqual({ tmKg: 92.5, reason: 'cycle' });
     expect(nextTm(140, 'squat', 'gain', 'miss', true)).toEqual({ tmKg: 126, reason: 'miss' });
@@ -207,7 +207,24 @@ describe('PB-4.13: the training max can step in every block', () => {
     const tm: TmRecord[] = [{ lift: 'squat', tmKg: 140, effectiveCycle: 2, reason: 'cycle', createdAt: 1 }];
     const cycle = { index: 2, phase: 'gain' } as Pick<CycleRecord, 'index' | 'phase'>;
     expect(progressionFor(tm, rated, cycle, 3).rows[0]).toMatchObject({ lift: 'squat', fromKg: 140, tmKg: 145, outcome: 'hit' });
-    expect(progressionFor(tm, unrated, cycle, 3).rows[0]).toMatchObject({ fromKg: 140, tmKg: 140, outcome: 'unrated' });
+    expect(progressionFor(tm, unrated, cycle, 3).rows[0]).toMatchObject({ fromKg: 140, tmKg: 140, outcome: 'unrated', reason: 'unrated' });
+  });
+  it('Story 29 (item 1): all sets done, no RIR → unrated; rating two in the briefing → hit and the TM steps', () => {
+    const tm: TmRecord[] = [{ lift: 'squat', tmKg: 140, effectiveCycle: 2, reason: 'cycle', createdAt: 1 }];
+    const cycle = { index: 2, phase: 'gain' } as Pick<CycleRecord, 'index' | 'phase'>;
+    const logs = [1, 2, 3].map((w) => doneDay('B', 2, w as Week, 1, 'full'));
+    expect(logs.every((s) => mainOf(s).actual.every((a) => a.done))).toBe(true);
+    expect(cycleOutcomes(logs, 2).squat).toBe('unrated');
+    expect(nextTm(140, 'squat', 'gain', cycleOutcomes(logs, 2).squat, false)).toEqual({ tmKg: 140, reason: 'unrated' });
+    // The briefing writes his RIR on the rated set of two sessions (as StartCycleView does).
+    const rate = (s: WorkoutSession, rir: number): WorkoutSession => {
+      const m = mainOf(s);
+      const order = m.prescription.find((p) => p.rated)!.order;
+      return { ...s, exercises: s.exercises.map((e) => (e === m ? { ...e, actual: e.actual.map((a) => (a.order === order ? { ...a, rir } : a)) } : e)) };
+    };
+    const rated = [rate(logs[0]!, 2), rate(logs[1]!, 3), logs[2]!];
+    expect(cycleOutcomes(rated, 2).squat).toBe('hit');
+    expect(progressionFor(tm, rated, cycle, 3).rows[0]).toMatchObject({ fromKg: 140, tmKg: 145, outcome: 'hit', reason: 'cycle' });
   });
   it('Blocks A and C still progress from their + and top sets without any logged RIR', () => {
     const a = [1, 2, 3].map((w) => doneDay('A', 1, w as Week, 1, 'full'));

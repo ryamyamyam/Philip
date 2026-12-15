@@ -6,7 +6,7 @@ const main = (page: Page) => page.getByRole('main');
 
 test.use({ serviceWorkers: 'block', viewport: { width: 393, height: 793 } });
 
-test('PB-4.12: the last work set asks for reps left; one tap logs it, a second clears it', async ({ page }) => {
+test('PB-4.12: the last work set asks for reps left; one tap logs it, a second keeps it (Story 29)', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-11-02T10:00:00'));
   await fresh(page);
   await tab(page, 'Home').click();
@@ -45,8 +45,9 @@ test('PB-4.12: the last work set asks for reps left; one tap logs it, a second c
   await two.click();
   await expect(two).toHaveAttribute('aria-checked', 'true');
   await expect(ask.getByRole('radio', { name: '5 or more' })).toHaveAttribute('aria-checked', 'false');
+  // Story 29 (D-052, item 1): a second tap no longer clears it; another number changes it.
   await two.click();
-  await expect(two).toHaveAttribute('aria-checked', 'false');
+  await expect(two).toHaveAttribute('aria-checked', 'true');
 
   // Survives a reload (stored on the set).
   await ask.getByRole('radio', { name: '1 more' }).click();

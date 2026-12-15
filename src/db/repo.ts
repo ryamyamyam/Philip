@@ -14,6 +14,7 @@ import type {
   SavedFood,
   SavedMeal,
   SavedMealItem,
+  SessionExercise,
   TargetPlan,
   TmRecord,
   TrainingProgram,
@@ -426,25 +427,48 @@ export function allCycles(database: PhilipDB = db): Promise<CycleRecord[]> {
   return database.cycles.orderBy('index').toArray();
 }
 
-/** Saves a session (autosave on every input). Orders are written once at creation and never changed here. */
+/**
+ * The frozen-orders rule: orders are written once at creation and never changed by a save. Callers can only
+ * change the log, notes, swaps and status. A swap (new exercise in the slot, chosen from Philip's approved
+ * list) brings that exercise's own orders. Matched by slot, not position: the owner can reorder the day (Story 7).
+ */
+function withFrozenOrders(session: WorkoutSession, existing: WorkoutSession | undefined): WorkoutSession {
+  // Story 28 (D-051): an own-menu session's orders are Philip's suggestions he edits (sets added or removed).
+  if (!existing || session.own) return session;
+  const exercises = session.exercises.map((e) => {
+    // Story 22: a mid-exercise swap leaves two entries in one slot; match the exercise too.
+    const old = existing.exercises.find((o) => sameSessionExercise(o, e)) ?? existing.exercises.find((o) => o.slot === e.slot);
+    // A mid-workout change the owner OK'd (applyCheckin) is the one other way orders move.
+    const keep = old && old.exerciseId === e.exerciseId && !e.originalPrescription;
+    return { ...e, prescription: keep ? old.prescription : e.prescription };
+  });
+  return { ...session, exercises };
+}
+
+/** Story 29: one exercise of a session, whatever its position (the day can be reordered). */
+export function sameSessionExercise(a: Pick<SessionExercise, 'slot' | 'exerciseId' | 'continues'>, b: Pick<SessionExercise, 'slot' | 'exerciseId' | 'continues'>): boolean {
+  return a.slot === b.slot && a.exerciseId === b.exerciseId && !!a.continues === !!b.continues;
+}
+
+/** Saves a whole session. Orders are written once at creation and never changed here (frozen orders). */
 export async function saveWorkoutSession(session: WorkoutSession, database: PhilipDB = db): Promise<void> {
   const existing = await database.workoutSessions.get(session.id);
-  // Story 28 (D-051): an own-menu session's orders are Philip's suggestions he edits (sets added or removed).
-  if (existing && !session.own) {
-    // The frozen orders win: callers can only change the log, notes, swaps and status. A swap (new
-    // exercise in the slot, chosen from Philip's approved list) brings that exercise's own orders.
-    // Matched by slot, not position: the owner can reorder the day (Story 7).
-    const exercises = session.exercises.map((e) => {
-      // Story 22: a mid-exercise swap leaves two entries in one slot; match the exercise too.
-      const old = existing.exercises.find((o) => o.slot === e.slot && o.exerciseId === e.exerciseId && !!o.continues === !!e.continues) ?? existing.exercises.find((o) => o.slot === e.slot);
-      // A mid-workout change the owner OK'd (applyCheckin) is the one other way orders move.
-      const keep = old && old.exerciseId === e.exerciseId && !e.originalPrescription;
-      return { ...e, prescription: keep ? old.prescription : e.prescription };
-    });
-    await database.workoutSessions.put({ ...session, exercises });
-  } else {
-    await database.workoutSessions.put(session);
-  }
+  await database.workoutSessions.put(withFrozenOrders(session, existing));
+}
+
+/**
+ * Story 29 (D-052, item 4): read-modify-write in one transaction. `change` gets the stored session (not the
+ * last rendered copy), so two quick edits to different sets both land. Frozen orders as in saveWorkoutSession.
+ * Returns the saved session, or null when it no longer exists.
+ */
+export async function updateWorkoutSession(id: string, change: (s: WorkoutSession) => WorkoutSession, database: PhilipDB = db): Promise<WorkoutSession | null> {
+  return database.transaction('rw', database.workoutSessions, async () => {
+    const existing = await database.workoutSessions.get(id);
+    if (!existing) return null;
+    const next = withFrozenOrders(change(existing), existing);
+    await database.workoutSessions.put(next);
+    return next;
+  });
 }
 
 export function allWorkoutSessions(database: PhilipDB = db): Promise<WorkoutSession[]> {

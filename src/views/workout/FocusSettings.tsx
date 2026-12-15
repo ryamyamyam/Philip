@@ -18,6 +18,7 @@ import { SESSION_BUDGET_MIN } from '../../lib/training/session';
 import type { ExerciseId } from '../../lib/training/exercises';
 import { useAvailabilityResult } from '../goal/YourTime';
 import { muscleName } from './focusCopy';
+import '../../i18n/lazyEn';
 
 const LEVELS: FocusLevel[] = ['more', 'grow', 'maintain'];
 const DAYS: readonly Day[] = [1, 2, 3, 4];

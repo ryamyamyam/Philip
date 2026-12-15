@@ -7,6 +7,7 @@ import { CARDIO_LIMITS, canFinishCardio, clampField } from '../../lib/training/c
 import { inclineToPct, parseTreadmillRead, settingToMph, TREADMILL_LIMITS, treadmillReadPrompt, type TreadmillRead } from '../../lib/training/treadmill';
 import { useProfile } from '../../hooks/useData';
 import { useCloudPaired } from '../../hooks/useCoach';
+import '../../i18n/lazyEn';
 
 /**
  * The cardio finisher after the lifts (Story 7, OBS-93A8C0): an incline walk, outside the lifting-minute

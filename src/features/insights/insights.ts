@@ -6,7 +6,7 @@
 import type { WorkoutSession, YMD } from '../../db/types';
 import { addDays, daysBetween } from '../../lib/date';
 import { LOAD_RULE } from '../../lib/training/exercises';
-import { tg } from '../../i18n/goal';
+import { REPLAN_LABEL } from '../../i18n/labels';
 import { PLAYBOOK_PROMPT, splitOutside } from '../../lib/playbook/prompt';
 import { e1rmSeries, mainIds } from '../../lib/strength/e1rm';
 import { LIFTS, type LiftId } from '../../lib/training/program';
@@ -147,7 +147,7 @@ export function insightPrompt(x: Insight, brief: string): string {
     `Write the lifter's ${KIND[x.period]}. Use ONLY the numbers under "This period" and the brief; never invent numbers. Say how it went (food, training, strength, weight trend against the goal), then what matters most for the goal.`,
     'Then exactly 3 concrete things for the next week, each one short and doable.',
     // Story 29 (D-052, item 7): the button's own label, so the prompt never names a button the app doesn't have.
-    `You cannot change the plan here. If the numbers say the plan itself should change (calories, macros, training days or the goal), set "replan" to true and say in one line that "${tg('replan.button')}" is where to do it.`,
+    `You cannot change the plan here. If the numbers say the plan itself should change (calories, macros, training days or the goal), set "replan" to true and say in one line that "${REPLAN_LABEL}" is where to do it.`,
     LOAD_RULE,
     PLAYBOOK_PROMPT,
     'Reply ONLY with JSON: {"message": string (plain words, max 700 chars), "next": [string, string, string], "replan": boolean, "outside": boolean}.',

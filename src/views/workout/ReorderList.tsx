@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { SessionExercise } from '../../db/types';
 import { t, type StringKey } from '../../i18n';
 import { dropIndex, moveTo } from '../../lib/training/order';
+import '../../i18n/lazyEn';
 
 const SLOT_KEY: Partial<Record<SessionExercise['slot'], StringKey>> = {
   main: 'session.slot.main',

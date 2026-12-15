@@ -3,6 +3,7 @@ import { t } from '../i18n';
 import { Icon } from '../components/Icon';
 import type { FoodSuggestion } from '../lib/foodSuggest';
 import { releaseKeyboardProxy } from '../lib/keyboard';
+import '../i18n/lazyEn';
 
 /**
  * Story 27: the "Enter yourself" page's text box: FoodTextBox (OBS-BC1840) plus suggestions from his own

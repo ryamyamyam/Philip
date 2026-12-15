@@ -14,6 +14,7 @@ import { liftOf } from '../lib/training/sessionLog';
 import { fmtIn } from './workout/units';
 import { StrengthGoal } from './StrengthGoal';
 import { anchoredLine, linesFor, type PlannedLine } from '../lib/strength/e1rm';
+import '../i18n/lazyEn';
 
 const LIFT_KEY: Record<LiftId, StringKey> = { squat: 'exercise.squat', bench: 'exercise.bench', rdl: 'exercise.rdl', ohp: 'exercise.ohp' };
 

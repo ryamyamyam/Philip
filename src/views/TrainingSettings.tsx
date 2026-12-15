@@ -28,6 +28,7 @@ import { BarField, UnitSwitch } from './workout/SetupView';
 import { TreadmillSettings } from './TreadmillSettings';
 import { fmtIn, fromDisplay } from './workout/units';
 import { lazyRetry } from '../lib/lazyRetry';
+import '../i18n/lazyEn';
 
 // Story 20 (PB-4.9): the Focus editor and planner load only when opened.
 const FocusSettings = lazyRetry(() => import('./workout/FocusSettings'));

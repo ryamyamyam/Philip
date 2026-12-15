@@ -20,6 +20,7 @@ import { t20 } from '../../i18n/s20';
 import { focusSummary } from './focusCopy';
 import { OutsideTag } from '../../components/OutsideTag';
 import { OpenBrainButton } from '../../components/OpenBrainButton';
+import '../../i18n/lazyEn';
 
 const LIFT_KEY = { squat: 'exercise.squat', bench: 'exercise.bench', rdl: 'exercise.rdl', ohp: 'exercise.ohp' } as const;
 const WD: Record<number, StringKey> = { 1: 'cal.wd.mon', 2: 'cal.wd.tue', 3: 'cal.wd.wed', 4: 'cal.wd.thu', 5: 'cal.wd.fri', 6: 'cal.wd.sat', 7: 'cal.wd.sun' };

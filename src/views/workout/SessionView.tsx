@@ -83,6 +83,7 @@ import { useWakeLock } from '../../hooks/useWakeLock';
 import { t25 } from '../../i18n/s25';
 import { ratedKey, ratedSets, unratedSets } from '../../lib/training/ratedSets';
 import { lazyRetry } from '../../lib/lazyRetry';
+import '../../i18n/lazyEn';
 
 const LIFT_KEY: Record<LiftId, StringKey> = { squat: 'exercise.squat', bench: 'exercise.bench', rdl: 'exercise.rdl', ohp: 'exercise.ohp' };
 

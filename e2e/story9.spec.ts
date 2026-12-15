@@ -43,8 +43,8 @@ function mockGemini(page: Page, replies: object[]) {
 
 test('Ask Philip without a key points to Settings', async ({ page }) => {
   await fresh(page, { at: 'home' });
-  await main(page).getByRole('button', { name: 'Ask Philip' }).click();
-  await expect(page.getByRole('heading', { name: 'Ask Philip', level: 1 })).toBeVisible();
+  await main(page).getByRole('button', { name: 'Talk to Philip' }).click();
+  await expect(page.getByRole('heading', { name: 'Talk to Philip', level: 1 })).toBeVisible();
   await expect(main(page)).toContainText('I need a Gemini key');
   await main(page).getByRole('button', { name: 'Add a Gemini key in Settings' }).click();
   await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
@@ -77,7 +77,7 @@ test('the report reads the history and keeps a note; Ask Philip answers from it;
 
   // Ask Philip: the brief now has the workout and the note.
   await tab(page, 'Home').click();
-  await main(page).getByRole('button', { name: 'Ask Philip' }).click();
+  await main(page).getByRole('button', { name: 'Talk to Philip' }).click();
   await main(page).getByRole('textbox', { name: 'Your question' }).fill('How did my squat go?');
   await main(page).getByRole('button', { name: 'Send' }).click();
   const thread = main(page).getByRole('list', { name: 'Conversation with Philip' });
@@ -112,7 +112,7 @@ test('the report reads the history and keeps a note; Ask Philip answers from it;
   await shareBox.click(); // saved live (Dexie), so the box updates a tick later
   await expect(shareBox).not.toBeChecked();
   await tab(page, 'Home').click();
-  await main(page).getByRole('button', { name: 'Ask Philip' }).click();
+  await main(page).getByRole('button', { name: 'Talk to Philip' }).click();
   await main(page).getByRole('textbox', { name: 'Your question' }).fill('Anything else?');
   await main(page).getByRole('button', { name: 'Send' }).click();
   await expect(thread.getByRole('listitem')).toHaveCount(6);

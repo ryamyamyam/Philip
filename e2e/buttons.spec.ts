@@ -102,7 +102,7 @@ const SCREENS: Screen[] = [
   { name: 'Targets', open: toRoute('#/targets'), scope: main },
   { name: 'Workout calendar', open: toRoute('#/workout'), scope: main },
   { name: 'Workout plan', open: toRoute('#/workout/plan'), scope: main },
-  { name: 'Ask Philip', open: toRoute('#/ask'), scope: main },
+  { name: 'Talk to Philip', open: toRoute('#/ask'), scope: main },
   { name: 'Enter yourself', open: toRoute('#/meals/type'), scope: main },
   {
     name: 'Workout preview',
@@ -145,7 +145,7 @@ test.beforeEach(async ({ page }) => {
 
 const GROUPS: [string, string[]][] = [
   ['food and progress', ['Home', 'Meal log', 'Progress', 'Progress › Strength', 'Progress › Goals', 'Progress › Progress estimation', 'Targets']],
-  ['settings and Philip', ['Settings', 'Ask Philip']],
+  ['settings and Philip', ['Settings', 'Talk to Philip']],
   ['workout', ['Workout calendar', 'Workout plan', 'Workout preview', 'Workout session']],
   ['sheets', ['Sheet: playbook', 'Sheet: Update goals', 'Sheet: Why this plan', 'Sheet: Review (type the numbers)']],
 ];

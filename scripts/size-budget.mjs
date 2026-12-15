@@ -21,7 +21,7 @@ export const BUDGET = {
    * Verified baseline 1364.4 KB with the push settings (Story 25, D-048, after lossless PNG recompression).
    * Attention threshold 1400 KB: past it, look for waste before adding more; it is a review point, not a limit.
    */
-  precacheKb: 1435, // D-047 (Story 24, 2026-12-10; owner approved 1435 on 2026-12-10, measured +15 KB with the push settings: 1431.3): rest by type, supersets, hard sets, lats/mid back, goal pace, measurements; en.ts strings for lazy screens moved to lazyEn (first-screen JS 174.9). D-046 addendum (Story 23 reminders, 2026-12-06; owner approved +5–10 KB): reminders (1415.8 measured with the push settings). D-046 (Story 23, 2026-12-06; owner approved ~1405, 1407.9 measured with the push settings): gyms, machines, calibration, end time. D-045 (Story 22, 2026-12-04; approved by the owner 2026-12-04): Done for this one, no-load moves, swap mid-exercise, movable main lift. D-044 (Story 21, 2026-12-01; approved by the owner 2026-12-01): RIR e1RM, Goals by goal, Est. 1RM view, custom export, time-driven Focus (1376 in CI). Measure with VITE_PUSH_URL / VITE_PUSH_VAPID_KEY set, as CI does: the rest-alert code adds ~6 KB; D-043 (Story 20, 2026-12-01; approved by the owner 2026-12-01): gap confession, PB-9.2, Focus (1348); D-042 (Story 19, 2026-11-30; approved by the owner 2026-12-01): more swap options, own exercises, Time away, chart scale (1318); D-039 (owner, 2026-11-15): Story 16's playbook, plausibility, notes and strength code (1260); D-040 (owner, 2026-11-17): Story 17's today's line, moves, swaps, treadmill read (1300)
+  precacheKb: 1435, // D-051 (Story 28): counts the service worker's own list; latin-ext font and 512 px icon no longer precached (1427.5 with the push settings). D-047 (Story 24, 2026-12-10; owner approved 1435 on 2026-12-10, measured +15 KB with the push settings: 1431.3): rest by type, supersets, hard sets, lats/mid back, goal pace, measurements; en.ts strings for lazy screens moved to lazyEn (first-screen JS 174.9). D-046 addendum (Story 23 reminders, 2026-12-06; owner approved +5–10 KB): reminders (1415.8 measured with the push settings). D-046 (Story 23, 2026-12-06; owner approved ~1405, 1407.9 measured with the push settings): gyms, machines, calibration, end time. D-045 (Story 22, 2026-12-04; approved by the owner 2026-12-04): Done for this one, no-load moves, swap mid-exercise, movable main lift. D-044 (Story 21, 2026-12-01; approved by the owner 2026-12-01): RIR e1RM, Goals by goal, Est. 1RM view, custom export, time-driven Focus (1376 in CI). Measure with VITE_PUSH_URL / VITE_PUSH_VAPID_KEY set, as CI does: the rest-alert code adds ~6 KB; D-043 (Story 20, 2026-12-01; approved by the owner 2026-12-01): gap confession, PB-9.2, Focus (1348); D-042 (Story 19, 2026-11-30; approved by the owner 2026-12-01): more swap options, own exercises, Time away, chart scale (1318); D-039 (owner, 2026-11-15): Story 16's playbook, plausibility, notes and strength code (1260); D-040 (owner, 2026-11-17): Story 17's today's line, moves, swaps, treadmill read (1300)
 };
 
 const files = [];
@@ -47,7 +47,10 @@ const entry = (re) => rows.find((r) => re.test(r.file) && html.includes(r.file))
 const js = entry(/\.js$/);
 const css = entry(/\.css$/);
 const lazy = rows.filter((r) => r.file.endsWith('.js') && r !== js && r.file.startsWith('assets/'));
-const precache = rows.reduce((s, r) => s + r.raw, 0);
+// Story 28 (D-051): what the service worker actually precaches (its list in dist/sw.js, plus sw.js itself).
+const swList = JSON.parse(/const PRECACHE = (\[.*?\]);/s.exec(readFileSync(join(DIST, 'sw.js'), 'utf8'))?.[1] ?? 'null');
+const listed = swList ? new Set(swList.map((u) => (u === './' ? 'index.html' : u.replace(/^\.\//, '')))) : null;
+const precache = rows.filter((r) => !listed || listed.has(r.file) || r.file === 'sw.js').reduce((s, r) => s + r.raw, 0);
 
 console.log('file'.padEnd(52), 'raw KB'.padStart(8), 'gzip KB'.padStart(8));
 for (const r of rows) console.log(r.file.padEnd(52), String(kb(r.raw)).padStart(8), String(kb(r.gz)).padStart(8));

@@ -4,7 +4,7 @@ import { expect, type Page } from '@playwright/test';
  * Clean install. Philip's tour (T-010) shows on a fresh install; it is skipped here so specs that
  * aren't about the tour start on a plain Today. Pass `{ tour: true }` to keep it (tutorial.spec.ts).
  */
-export async function fresh(page: Page, opts: { tour?: boolean; at?: 'home' | 'meals' } = {}) {
+export async function fresh(page: Page, opts: { tour?: boolean; at?: 'home' | 'meals'; extras?: boolean } = {}) {
   await page.goto('./');
   await page.evaluate(async () => {
     await new Promise<void>((res) => {
@@ -14,6 +14,9 @@ export async function fresh(page: Page, opts: { tour?: boolean; at?: 'home' | 'm
   });
   await page.reload();
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+  // Story 28 (D-051): the extras are hidden on a fresh install; the older specs test them, so switch them
+  // on unless a spec asks for the default (`extras: false`).
+  if (opts.extras !== false) await setExtras(page, true);
   if (opts.tour) return;
   await skipTour(page);
   // Story 5: the app opens on Home. Most specs are about the Meal log, so they start there.
@@ -175,4 +178,19 @@ export async function openProgressGroup(page: Page, id: 'body' | 'strength' | 'g
   await expect(group).toBeVisible();
   if ((await group.getAttribute('open')) === null) await group.locator('> summary').click();
   await expect(group).toHaveAttribute('open', '');
+}
+
+/** Story 28 (D-051): Settings › App › Extra features, all on (or all off), written straight to meta. */
+export async function setExtras(page: Page, on: boolean) {
+  await page.evaluate(async (on) => {
+    const db: IDBDatabase = await new Promise((res, rej) => {
+      const r = indexedDB.open('philip');
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+    const tx = db.transaction('meta', 'readwrite');
+    tx.objectStore('meta').put({ key: 'extras', value: { strengthBoard: on, gyms: on, planTools: on, measurements: on, calibration: on } });
+    await new Promise((res) => (tx.oncomplete = res));
+    db.close();
+  }, on);
 }

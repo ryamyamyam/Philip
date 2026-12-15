@@ -1,11 +1,18 @@
 /** Story 28 (D-051): Settings › App › Extra features (lazy). Each switch saves at once on this device. */
+import { useState } from 'react';
 import { setMeta } from '../../db/repo';
 import { EXTRA_IDS, EXTRAS_KEY, useExtras, type ExtraId } from './flags';
 import { tx, type ExtrasKey } from './internal/i18n';
 
 export default function ExtrasSettings() {
-  const extras = useExtras();
-  const set = (id: ExtraId, on: boolean) => void setMeta(EXTRAS_KEY, { ...extras, [id]: on });
+  const stored = useExtras();
+  // Shown at once; the saved value catches up (the live query answers after the write).
+  const [draft, setDraft] = useState<Partial<Record<ExtraId, boolean>>>({});
+  const extras = { ...stored, ...draft };
+  const set = (id: ExtraId, on: boolean) => {
+    setDraft((d) => ({ ...d, [id]: on }));
+    void setMeta(EXTRAS_KEY, { ...extras, [id]: on });
+  };
   return (
     <section className="stack-sm settings-sub" aria-labelledby="extras-h" data-testid="extras-settings">
       <h3 id="extras-h">{tx('title')}</h3>

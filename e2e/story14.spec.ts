@@ -71,7 +71,7 @@ test('OBS-92D8DB: Workout › Plan › Why this plan: cut vs bulk side by side, 
   await s.getByRole('button', { name: 'Close' }).click();
 
   await tab(page, 'Home').click();
-  await main(page).getByRole('button', { name: 'Ask Philip' }).click();
+  await main(page).getByRole('button', { name: 'Talk to Philip' }).click();
   await main(page).getByRole('button', { name: 'Bulk vs cut training' }).click();
   await expect(main(page).getByLabel('Your question')).toHaveValue(/bulk and on a cut/);
   await main(page).getByRole('button', { name: 'Why this plan' }).click();

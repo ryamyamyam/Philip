@@ -429,7 +429,8 @@ export function allCycles(database: PhilipDB = db): Promise<CycleRecord[]> {
 /** Saves a session (autosave on every input). Orders are written once at creation and never changed here. */
 export async function saveWorkoutSession(session: WorkoutSession, database: PhilipDB = db): Promise<void> {
   const existing = await database.workoutSessions.get(session.id);
-  if (existing) {
+  // Story 28 (D-051): an own-menu session's orders are Philip's suggestions he edits (sets added or removed).
+  if (existing && !session.own) {
     // The frozen orders win: callers can only change the log, notes, swaps and status. A swap (new
     // exercise in the slot, chosen from Philip's approved list) brings that exercise's own orders.
     // Matched by slot, not position: the owner can reorder the day (Story 7).

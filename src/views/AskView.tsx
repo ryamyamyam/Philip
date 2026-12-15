@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DialogBar } from '../components/DialogBar';
 import { GymCharacter } from '../components/GymCharacter';
@@ -21,6 +21,11 @@ import { useCloudPaired } from '../hooks/useCoach';
 import ReplanButton from './goal/ReplanButton';
 import { tl } from '../i18n/learn';
 import '../i18n/lazyEn';
+import { ti } from '../features/insights/chips';
+import type { Period } from '../features/insights/chips';
+
+// Story 28 (D-051): weekly, monthly and long-term check-ins.
+const InsightPanel = lazy(() => import('../features/insights/InsightPanel'));
 
 /**
  * Ask Philip (Story 9, `#/ask`): a chat outside any workout. Every question goes to Gemini with
@@ -41,6 +46,7 @@ export default function AskView() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const [clearing, setClearing] = useState(false);
+  const [period, setPeriod] = useState<Period | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -87,7 +93,22 @@ export default function AskView() {
           {key ? t('ask.intro') : t('ask.noKey')}
         </DialogBar>
         <ReplanButton />
-        <div className="ex-actions ask-chips">
+        <div className="ex-actions ask-chips" data-testid="insight-chips">
+          {(['week', 'month', 'long'] as const).map((p) => (
+            <button key={p} type="button" className="btn btn-sm" aria-pressed={period === p} onClick={() => setPeriod(period === p ? null : p)}>
+              {ti(`chip.${p}`)}
+            </button>
+          ))}
+          {key && (
+            <>
+              <button type="button" className="btn btn-sm" onClick={() => setText(ti('chip.stallQ'))}>
+                {ti('chip.stall')}
+              </button>
+              <button type="button" className="btn btn-sm" onClick={() => setText(ti('chip.cycleQ'))}>
+                {ti('chip.cycle')}
+              </button>
+            </>
+          )}
           {key && (
             <button type="button" className="btn btn-sm" onClick={() => setText(tl('ask.chip.bulkCutQ'))}>
               {tl('ask.chip.bulkCut')}
@@ -97,6 +118,18 @@ export default function AskView() {
             {tl('ask.chip.why')}
           </button>
         </div>
+        {period && (
+          <Suspense fallback={null}>
+            <InsightPanel
+              period={period}
+              apiKey={profile?.geminiKey ?? null}
+              model={profile?.geminiModel ?? null}
+              canAsk={!!key}
+              unit={profile?.unitPrefs.weight === 'lb' ? 'lb' : 'kg'}
+              onClose={() => setPeriod(null)}
+            />
+          </Suspense>
+        )}
         <section className="card stack-sm" aria-labelledby="ask-h">
           <h2 id="ask-h" className="visually-hidden">
             {t('ask.title')}

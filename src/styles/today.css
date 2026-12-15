@@ -960,6 +960,11 @@
   color: var(--color-text-2);
   white-space: nowrap;
 }
+.tl-unit {
+  font-family: var(--font-body, inherit);
+  text-transform: none;
+  font-size: var(--text-xs, 12px);
+}
 .tl-k {
   color: var(--color-text);
   text-transform: uppercase;

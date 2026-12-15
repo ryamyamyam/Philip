@@ -81,7 +81,9 @@ export const s17Strings = {
   'line.lift.bench': 'Bench',
   'line.lift.rdl': 'RDL',
   'line.lift.ohp': 'OHP',
-  'line.tileNums': 'Plan {exp} · {now}',
+  'line.tileNums': 'Plan {exp} · You {now}',
+  // Story 28 (D-051): what the numbers are (owner: "I don’t understand the numbers").
+  'line.unit': 'Est. 1-rep max, {unit}',
   'line.aria.lift': '{lift}: expected {exp}, latest {now}, {status}.',
 
   // 0.17.1: maintenance by the playbook (PB-2.2)

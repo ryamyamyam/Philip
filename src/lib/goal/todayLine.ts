@@ -16,7 +16,7 @@
 import type { CycleRecord, WeightEntry, WorkoutSession, YMD } from '../../db/types';
 import { addDays, daysBetween, toYmd } from '../date';
 import { PB_LOADS, PB_TODAY_LINE } from '../playbook/rules';
-import { combinedStrengthDate, linesFor, planSeries, type PlannedLine } from '../strength/e1rm';
+import { combinedStrengthDate, linesFor, plannedAt, planSeries, type PlannedLine } from '../strength/e1rm';
 import { startingWeight } from '../training/cycleGoal';
 import { LIFTS, type LiftId, type Phase } from '../training/program';
 import { trendKg } from '../weightTrend';
@@ -123,13 +123,27 @@ export function steppedPlanAt(line: PlannedLine, date: YMD): number {
   return line.start + line.perWeek * Math.min(weeks, cap);
 }
 
+/** Story 28: the continuous plan across [from, to], with a corner at the target date when inside. */
+export function planPoints(line: PlannedLine, from: YMD, to: YMD): [YMD, number][] {
+  const pts: [YMD, number][] = [[from, plannedAt(line, from)]];
+  if (line.targetDate > from && line.targetDate < to) pts.push([line.targetDate, line.target]);
+  pts.push([to, plannedAt(line, to)]);
+  return pts;
+}
+
 export interface LiftRow {
   lift: LiftId;
   expected: number | null;
   actual: number | null;
   actualDate: YMD | null;
   status: LineStatus;
-  /** The plan as steps: [date, e1RM] at each week boundary across the window. */
+  /**
+   * The plan line the chart draws: [date, e1RM]. Story 28 (D-051): drawn continuous (start of the
+   * window, the target date when it falls inside, end of the window). It was weekly steps joined
+   * point to point, so the last part-week and anything past the target date drew flat and read as
+   * "the plan stops growing". It still holds at the target after the target date (a new goal or
+   * cycle sets the next one), and stays flat on a cut.
+   */
   plan: [YMD, number][];
   /** Each session's best qualifying e1RM in the window. */
   points: [YMD, number][];
@@ -143,9 +157,7 @@ export function liftRows(cycle: CycleLike, cycles: readonly CycleLike[], session
     const last = series[series.length - 1] ?? null;
     const points = series.filter((p) => p.date >= from && p.date <= to).map((p) => [p.date, p.e1rm] as [YMD, number]);
     if (!line) return { lift, expected: null, actual: last?.e1rm ?? null, actualDate: last?.date ?? null, status: 'noData', plan: [], points };
-    const plan: [YMD, number][] = [];
-    for (let d = line.startDate; d <= to; d = addDays(d, 7)) if (addDays(d, 7) > from) plan.push([d < from ? from : d, steppedPlanAt(line, d)]);
-    plan.push([to, steppedPlanAt(line, to)]);
+    const plan = planPoints(line, from, to);
     const expected = r25(steppedPlanAt(line, today));
     if (!last) return { lift, expected, actual: null, actualDate: null, status: 'noData', plan, points };
     const planned = steppedPlanAt(line, today);

@@ -814,7 +814,11 @@ export const en = {
   'summary.calendar': 'Back to calendar',
   'nav.home': 'Home',
   'home.title': 'Philip',
-  'home.ask': 'Ask Philip',
+  'home.ask': 'Talk to Philip',
+  'home.own.title': 'Your menu',
+  'home.own.sub': 'You pick the moves, I fill the weights.',
+  'home.own.open': 'Workout open. Tap to carry on.',
+  'home.own.done': 'Done today. Rest up.',
   // Story 9: Ask Philip (Philip's voice) and Settings › Philip's memory (plain).
   'home.phaseLabel': 'Phase:',
   'home.phase.cut': 'Cut',

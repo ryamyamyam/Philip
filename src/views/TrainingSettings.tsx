@@ -33,6 +33,8 @@ const FocusSettings = lazy(() => import('./workout/FocusSettings'));
 // Story 23 (D-046): gyms and their machines.
 const GymSettings = lazy(() => import('./workout/GymSettings'));
 // Story 28 (D-051): rest timer, rest alerts, the notification check, iPhone timer and reminders.
+// Story 28 (D-051): Philip's plan or "My own menu".
+const PlanModeSetting = lazy(() => import('../features/own-menu/PlanModeSetting'));
 const NotificationSettings = lazy(() => import('../features/notifications/NotificationSettings'));
 
 const LIFT_KEY: Record<LiftId, StringKey> = { squat: 'exercise.squat', bench: 'exercise.bench', rdl: 'exercise.rdl', ohp: 'exercise.ohp' };
@@ -49,6 +51,11 @@ export function TrainingSettings() {
   return (
     // OBS-46BCAD: the Settings group around it is the "Training" region and header.
     <div className="stack">
+      {program && (
+        <Suspense fallback={null}>
+          <PlanModeSetting program={program} sessions={sessions} />
+        </Suspense>
+      )}
       {/* Story 21: Focus first (it was easy to miss near the bottom). */}
       {program && extras.planTools && <Focus program={program} sessions={sessions} choices={Object.fromEntries(choices.map((c) => [c.slotKey, c.exerciseId])) as Record<string, ExerciseId>} />}
       <TrainingAge />

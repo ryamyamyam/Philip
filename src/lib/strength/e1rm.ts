@@ -29,7 +29,7 @@ export interface E1rmSession {
   e1rm: number;
 }
 
-const mainIds = (lift: LiftId): string[] => [MAIN_EXERCISE[lift].normal, MAIN_EXERCISE[lift].control];
+export const mainIds = (lift: LiftId): string[] => [MAIN_EXERCISE[lift].normal, MAIN_EXERCISE[lift].control];
 
 /**
  * Best qualifying e1RM of one exercise in one session (work sets only), or null. `keyOnly`: the Big 4
@@ -44,7 +44,8 @@ export function sessionE1rm(s: WorkoutSession, exerciseIds: readonly string[], k
     for (const a of e.actual) {
       const p = e.prescription.find((x) => x.order === a.order);
       if (!p || p.kind === 'warmup' || p.timed || !a.done || a.kg === null || a.reps === null || a.kg <= 0) continue;
-      if (keyOnly && p.kind !== 'amrap' && p.kind !== 'top') continue;
+      // Story 28: an own-menu session has no key sets; every work set counts.
+      if (keyOnly && !s.own && p.kind !== 'amrap' && p.kind !== 'top') continue;
       const v = e1rmEpley(a.kg, a.reps, actualRir(p, a));
       if (v !== null) best = Math.max(best, v);
     }

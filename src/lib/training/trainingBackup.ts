@@ -170,6 +170,8 @@ function program(x: unknown): TrainingProgram | null {
     ...(typeof o.gymId === 'string' ? { gymId: str(o, 'gymId', p, 100) } : {}),
     ...(o.machines != null ? { machines: list(o.machines, `${p}.machines`).map((v, i) => machine(v, `${p}.machines[${i}]`)) } : {}),
     ...(o.machineLast != null ? { machineLast: machineLast(o.machineLast, `${p}.machineLast`) } : {}),
+    // Story 28 (optional; schemaVersion stays 1).
+    ...(o.mode === 'own' ? { mode: 'own' as const } : {}),
   };
 }
 
@@ -622,7 +624,8 @@ function session(x: unknown, i: number): WorkoutSession {
   return {
     id: str(o, 'id', p, 100),
     date: o.date,
-    cycle: num(o, 'cycle', p, 1, 10000),
+    // Story 28: an own-menu session sits outside the program (cycle 0).
+    cycle: num(o, 'cycle', p, o.own === true ? 0 : 1, 10000),
     block: oneOf(o, 'block', BLOCKS, p),
     week: int(o, 'week', [1, 2, 3, 4] as const, p),
     day: int(o, 'day', [1, 2, 3, 4] as const, p),
@@ -642,6 +645,7 @@ function session(x: unknown, i: number): WorkoutSession {
     ...(o.skipReason === 'deload' ? { skipReason: 'deload' as const } : {}),
     ...(typeof o.gymId === 'string' ? { gymId: str(o, 'gymId', p, 100) } : {}),
     ...(o.stayAck != null ? { stayAck: num(o, 'stayAck', p, 0) } : {}),
+    ...(o.own === true ? { own: true as const } : {}),
   };
 }
 

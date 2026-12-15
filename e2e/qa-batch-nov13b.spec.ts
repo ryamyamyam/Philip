@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expandSettings, fresh, noHorizontalScroll, seedWeights, tab } from './helpers';
+import { expandSettings, fresh, liftsInKg, noHorizontalScroll, seedWeights, tab } from './helpers';
 
 /** QA batch #2, Nov 13 2026 (OBS-C856D1, OBS-46BCAD, OBS-FF441B). */
 
@@ -52,6 +52,7 @@ test('OBS-FF441B: the briefing preselects Philip’s bulk or cut and says why, n
   await fresh(page);
   await tab(page, 'Home').click();
   await main(page).getByRole('button', { name: /^Workout/ }).click();
+  await liftsInKg(page);
   await main(page).getByRole('group', { name: 'Bench press' }).getByLabel('Weight (kg)').fill('100');
   await main(page).getByRole('button', { name: 'Save my numbers' }).click();
   await seedWeights(page, [73, 73.2, 72.8]);

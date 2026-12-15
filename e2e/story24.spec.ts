@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fresh, noHorizontalScroll, seedWeights, tab } from './helpers';
+import { fresh, noHorizontalScroll, seedWeights, tab, liftsInKg } from './helpers';
 
 /** Story 24 (D-047): supersets (PB-5.7) with one rest per round, Split pair, and tape measurements. */
 const main = (page: Page) => page.getByRole('main');
@@ -12,6 +12,7 @@ test('PB-5.7: leg curl and knee raise run as a superset; the rest comes after th
   await tab(page, 'Home').click();
   await main(page).getByRole('button', { name: /^Workout/ }).click();
   const lift = (name: string) => main(page).getByRole('group', { name });
+  await liftsInKg(page);
   await lift('Back squat').getByLabel('Weight (kg)').fill('150');
   await lift('Bench press').getByLabel('Weight (kg)').fill('100');
   await lift('Romanian deadlift').getByLabel('Weight (kg)').fill('115');

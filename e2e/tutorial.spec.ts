@@ -7,6 +7,12 @@ const step = (page: Page) => tour(page).getAttribute('data-step');
 /** Untyped rest of the line; empty once the line is complete. */
 const rest = (page: Page) => tour(page).locator('.pm-tour-rest');
 const next = (page: Page) => tour(page).getByRole('button', { name: 'Next' });
+/** Story 29 (D-052, item 13): the tour first asks what brought him here; these specs take the Food tour. */
+async function pickFood(page: Page) {
+  await expect.poll(() => step(page)).toBe('focus');
+  await tour(page).getByRole('button', { name: 'Food' }).click();
+  await expect.poll(() => step(page)).toBe('hello');
+}
 /** Story 5: the tour starts on Home, then walks into the Meal log. */
 const HOME_STEPS = ['hello', 'what', 'homeMeals', 'homeWorkout', 'phase', 'mealsIntro'] as const;
 
@@ -14,13 +20,14 @@ test.describe('Philip’s tour (T-010, Story 5)', () => {
   test('fresh install starts the tour on Today with line 1', async ({ page }) => {
     await fresh(page, { tour: true });
     await expect(tour(page)).toBeVisible();
-    expect(await step(page)).toBe('hello');
+    await pickFood(page);
     await expect(line(page)).toHaveText(/Fresh meat\. I’m Philip, your coach\./);
     await noHorizontalScroll(page);
   });
 
   test('first tap finishes the line, the next tap advances', async ({ page }) => {
     await fresh(page, { tour: true });
+    await pickFood(page);
     await next(page).click();
     await expect(rest(page)).toHaveText('');
     expect(await step(page)).toBe('hello');
@@ -30,6 +37,7 @@ test.describe('Philip’s tour (T-010, Story 5)', () => {
 
   test('no target: Set targets opens targets and pauses the tour; it resumes at the next line back home', async ({ page }) => {
     await fresh(page, { tour: true });
+    await pickFood(page);
     for (const id of HOME_STEPS) {
       await expect.poll(() => step(page)).toBe(id);
       await next(page).click(); // finish typing
@@ -49,6 +57,7 @@ test.describe('Philip’s tour (T-010, Story 5)', () => {
 
   test('Skip asks first: Keep going stays on the same line', async ({ page }) => {
     await fresh(page, { tour: true });
+    await pickFood(page);
     await next(page).click();
     await next(page).click();
     await expect.poll(() => step(page)).toBe('what');
@@ -60,6 +69,7 @@ test.describe('Philip’s tour (T-010, Story 5)', () => {
 
   test('holding the screen types the line faster, and releasing is not a tap', async ({ page }) => {
     await fresh(page, { tour: true });
+    await pickFood(page);
     const box = await tour(page).boundingBox();
     await page.mouse.move((box?.width ?? 300) / 2, 200);
     await page.mouse.down();
@@ -80,6 +90,7 @@ test.describe('Philip’s tour (T-010, Story 5)', () => {
 
   test('starts on Home, spotlights both cartridges and the phase chip, then walks into the Meal log', async ({ page }) => {
     await fresh(page, { tour: true });
+    await pickFood(page);
     await expect(tab(page, 'Home')).toHaveAttribute('aria-current', 'page');
     for (const id of ['hello', 'what']) {
       await expect.poll(() => step(page)).toBe(id);
@@ -99,8 +110,8 @@ test.describe('Philip’s tour (T-010, Story 5)', () => {
 
   test('Escape skips', async ({ page }) => {
     await fresh(page, { tour: true });
-    // Focus moves into the overlay (the Next button), so keys reach it.
-    await expect(next(page)).toBeFocused();
+    // Focus moves into the overlay (the first choice, Story 29), so keys reach it.
+    await expect(tour(page).getByRole('button', { name: 'Training' })).toBeFocused();
     await page.keyboard.press('Escape');
     await tour(page).getByRole('button', { name: 'Skip tour' }).click();
     await expect(tour(page)).toHaveCount(0);
@@ -112,7 +123,7 @@ test.describe('Philip’s tour (T-010, Story 5)', () => {
     await openSettings(page);
     await page.getByRole('button', { name: 'Replay tutorial' }).click();
     await expect(tour(page)).toBeVisible();
-    expect(await step(page)).toBe('hello');
+    await pickFood(page);
     for (const id of HOME_STEPS) {
       await expect.poll(() => step(page)).toBe(id);
       await next(page).click();
@@ -128,9 +139,23 @@ test.describe('Philip’s tour (T-010, Story 5)', () => {
   test('reduced motion shows every line whole', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await fresh(page, { tour: true });
+    await pickFood(page);
     await expect(rest(page)).toHaveText('');
     await next(page).click();
     await expect.poll(() => step(page)).toBe('what');
     await expect(rest(page)).toHaveText('');
+  });
+
+  test('Story 29: Training keeps the tour on Home and on the workout', async ({ page }) => {
+    await fresh(page, { tour: true });
+    await expect.poll(() => step(page)).toBe('focus');
+    await tour(page).getByRole('button', { name: 'Training' }).click();
+    for (const id of ['hello', 'homeWorkout', 'trainStart', 'trainProgress', 'trainBye']) {
+      await expect.poll(() => step(page)).toBe(id);
+      await next(page).click();
+      await next(page).click();
+    }
+    await expect(tour(page)).toHaveCount(0);
+    expect(page.url()).not.toMatch(/#\/meals$/);
   });
 });

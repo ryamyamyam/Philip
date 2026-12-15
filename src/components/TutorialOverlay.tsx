@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
-import { t } from '../i18n';
-import { stepsFor, TUTORIAL_STEPS, type TourChoice, type TourContext, type TourScreen } from '../lib/tutorial';
+import { t, type StringKey } from '../i18n';
+import { stepsFor, TUTORIAL_STEPS, type TourChoice, type TourContext, type TourFocus, type TourScreen } from '../lib/tutorial';
 import { GymCharacter } from './GymCharacter';
 import { prefersReducedMotion, useTypewriter } from './useTypewriter';
 
 export type TourEnd = 'finish' | 'skip' | 'setTargets';
+
+const CHOICE_KEY: Record<TourChoice, StringKey> = { setTargets: 'tutorial.setTargets', later: 'tutorial.later', training: 'tutorial.choiceTraining', food: 'tutorial.choiceFood' };
 
 interface Box {
   top: number;
@@ -30,6 +32,7 @@ export function TutorialOverlay({
   onScreen,
   resumeAt,
   onStep,
+  onFocus,
 }: {
   ctx: TourContext;
   onEnd: (how: TourEnd) => void;
@@ -40,6 +43,8 @@ export function TutorialOverlay({
   resumeAt?: string | null;
   /** Called with each step's id as the tour moves on, so the caller can resume it later. */
   onStep?: (id: string, nextId: string | null) => void;
+  /** Story 29: his answer to "What brought you here?"; the caller puts it in `ctx`. */
+  onFocus?: (focus: TourFocus) => void;
 }) {
   const steps = useMemo(() => stepsFor(ctx), [ctx]);
   const [index, setIndex] = useState(() => resumeIndex(resumeAt ?? null, ctx));
@@ -93,7 +98,13 @@ export function TutorialOverlay({
   };
   useEffect(() => () => endHold(), []);
 
-  const choose = (c: TourChoice) => (c === 'setTargets' ? onEnd('setTargets') : next());
+  const choose = (c: TourChoice) => {
+    if (c === 'setTargets') return onEnd('setTargets');
+    if (c !== 'training' && c !== 'food') return next();
+    onFocus?.(c);
+    // The focus step is first in both lists, so the next index is the next line of the chosen tour.
+    setIndex((i) => i + 1);
+  };
 
   // Steps say which screen they run on (Story 5): walk there before pointing at anything.
   const stepScreen = step?.screen;
@@ -258,7 +269,7 @@ export function TutorialOverlay({
                   onClick={stop(() => choose(c))}
                 >
                   {i === 0 && <span aria-hidden="true">▸ </span>}
-                  {t(c === 'setTargets' ? 'tutorial.setTargets' : 'tutorial.later')}
+                  {t(CHOICE_KEY[c])}
                 </button>
               ))
             ) : (

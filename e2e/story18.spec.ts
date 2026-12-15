@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { fresh, noHorizontalScroll, seedWeights, tab } from './helpers';
+import { fresh, noHorizontalScroll, seedWeights, tab, liftsInKg } from './helpers';
 
 /**
  * Story 18 (D-041): Progress in collapsible groups, Progress estimation, and the workout CSV export.
@@ -19,6 +19,7 @@ async function setUp(page: Page) {
   await fresh(page, { at: 'home' });
   await main(page).getByRole('button', { name: /^Workout/ }).click();
   const lift = (name: string) => main(page).getByRole('group', { name });
+  await liftsInKg(page);
   await lift('Back squat').getByLabel('Weight (kg)').fill('150');
   await lift('Bench press').getByLabel('Weight (kg)').fill('100');
   await lift('Romanian deadlift').getByLabel('Weight (kg)').fill('115');

@@ -1,7 +1,11 @@
 import { Suspense, useMemo, useState } from 'react';
 import { DialogBar } from '../../components/DialogBar';
 import { GymCharacter } from '../../components/GymCharacter';
-import { addTargetPlan, addTm, startCycle, updateProfile, updateWorkoutSession } from '../../db/repo';
+import { addTargetPlan, addTm, logWeight, startCycle, updateProfile, updateWorkoutSession } from '../../db/repo';
+import { NumberField } from '../../components/NumberField';
+import { useTargetPlans } from '../../hooks/useData';
+import { KG_PER_LB, validateNumber, type FieldError } from '../../lib/numbers';
+import { WEIGHT_LOG_RANGE } from '../../lib/weight';
 import { cycleRatedSets, ratedKey, type RatedSet } from '../../lib/training/ratedSets';
 import { lazyRetry } from '../../lib/lazyRetry';
 import type { CycleRecord, IsoWeekday, Profile, TmRecord, WeightEntry, WorkoutSession } from '../../db/types';
@@ -88,6 +92,24 @@ export function StartCycleView({
   const today = todayYmd();
   const start = startingWeight(weights, today, profile.weightKg);
   const weight = start?.kg ?? null;
+  // Story 29 (D-052, item 2): no weight yet → type it right here (the live query brings it back).
+  const [wIn, setWIn] = useState('');
+  const [wErr, setWErr] = useState<FieldError | null>(null);
+  const lb = unit === 'lb';
+  const wRange = lb ? { min: Math.ceil(WEIGHT_LOG_RANGE.min / KG_PER_LB), max: Math.floor(WEIGHT_LOG_RANGE.max / KG_PER_LB) } : WEIGHT_LOG_RANGE;
+  const saveWeight = async () => {
+    const v = validateNumber(wIn, { ...wRange, required: true });
+    if (v.error || v.value == null) {
+      setWErr(v.error ?? 'invalid');
+      return;
+    }
+    await logWeight(today, lb ? v.value * KG_PER_LB : v.value);
+    setWIn('');
+  };
+  // Story 29 (D-052, item 2): training can start before any food setup; on by default with no target plan.
+  const plans = useTargetPlans();
+  const [foodLaterPick, setFoodLater] = useState<boolean | null>(null);
+  const foodLater = foodLaterPick ?? (plans !== undefined && plans.length === 0);
 
   const lastInfo = useMemo(() => {
     if (!last) return null;
@@ -152,7 +174,7 @@ export function StartCycleView({
       ...(goal.source === 'user' && goal.bfLinePct !== null ? { targetBodyFatPct: goal.bfLinePct } : {}),
     });
     let targetPlanId: number | null = null;
-    if (calc) {
+    if (calc && !foodLater) {
       const { res, inputs } = calc;
       targetPlanId = await addTargetPlan({
         effectiveFrom: today,
@@ -189,7 +211,29 @@ export function StartCycleView({
             {start?.source !== 'average' && <p className="small muted">{t(start?.source === 'latest' ? 'brief.fromLatest' : 'brief.fromProfile')}</p>}
           </>
         ) : (
-          <p>{t('brief.weighInsHint')}</p>
+          <form
+            className="stack-sm"
+            data-testid="brief-weigh"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void saveWeight();
+            }}
+          >
+            <NumberField
+              label={t('brief.weightToday', { unit })}
+              value={wIn}
+              onChange={(v) => {
+                setWIn(v);
+                setWErr(null);
+              }}
+              error={wErr}
+              min={wRange.min}
+              max={wRange.max}
+            />
+            <button type="submit" className="btn btn-secondary btn-block">
+              {t('brief.weightSave')}
+            </button>
+          </form>
         )}
         {last && (
           <p className="small num">
@@ -294,7 +338,12 @@ export function StartCycleView({
                 : t('brief.noCalc')}
             </p>
           )}
-          {calc?.res.needsReview && <p className="small warn-text">{t('brief.review')}</p>}
+          {calc?.res.needsReview && !foodLater && <p className="small warn-text">{t('brief.review')}</p>}
+          <label className="review-item">
+            <input type="checkbox" checked={foodLater} onChange={(e) => setFoodLater(e.target.checked)} />
+            <span>{t('brief.foodLater')}</span>
+          </label>
+          {foodLater && <p className="small muted">{t('brief.foodLaterHint')}</p>}
           <p className="small muted">{t('brief.evidence')}</p>
         </section>
       )}

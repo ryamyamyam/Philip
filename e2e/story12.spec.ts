@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { addManualFood, fresh, noHorizontalScroll, seedWeights, tab, openSettings, openProgressGroup } from './helpers';
+import { addManualFood, fresh, noHorizontalScroll, seedWeights, tab, openSettings, openProgressGroup, liftsInKg } from './helpers';
 
 // The version line follows package.json (bumped every story, CLAUDE.md).
 const VERSION = (JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }).version;
@@ -31,6 +31,7 @@ async function startCycleOne(page: Page) {
   await tab(page, 'Home').click();
   await main(page).getByRole('button', { name: /^Workout/ }).click();
   const lift = (name: string) => main(page).getByRole('group', { name });
+  await liftsInKg(page);
   await lift('Back squat').getByLabel('Weight (kg)').fill('150');
   await lift('Bench press').getByLabel('Weight (kg)').fill('100');
   await lift('Romanian deadlift').getByLabel('Weight (kg)').fill('115');

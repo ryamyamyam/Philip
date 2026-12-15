@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fresh, seedWeights, tab } from './helpers';
+import { fresh, seedWeights, tab, liftsInKg } from './helpers';
 
 /**
  * Story 19 (D-042): kg/lb on Progress, the Strength charts, more swap options + own exercise, and
@@ -13,6 +13,7 @@ async function setUp(page: Page, at = '2026-11-30T10:00:00') {
   await fresh(page, { at: 'home' });
   await main(page).getByRole('button', { name: /^Workout/ }).click();
   const lift = (name: string) => main(page).getByRole('group', { name });
+  await liftsInKg(page);
   await lift('Back squat').getByLabel('Weight (kg)').fill('150');
   await lift('Bench press').getByLabel('Weight (kg)').fill('100');
   await lift('Romanian deadlift').getByLabel('Weight (kg)').fill('115');

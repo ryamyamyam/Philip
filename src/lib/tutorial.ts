@@ -27,9 +27,12 @@ export interface TourContext {
   hasTarget: boolean;
   /** A Gemini key is saved. */
   hasKey: boolean;
+  /** Story 29 (D-052, item 13): his answer to "What brought you here?" (absent until he picks). */
+  focus?: TourFocus;
 }
 
-export type TourChoice = 'setTargets' | 'later';
+export type TourFocus = 'training' | 'food';
+export type TourChoice = 'setTargets' | 'later' | TourFocus;
 
 export interface TourStep {
   id: string;
@@ -44,24 +47,36 @@ export interface TourStep {
 }
 
 const always = () => true;
+/** Story 29: the food steps (all of them before he picks, so an older tour resumes as it was). */
+const food = (c: TourContext) => c.focus !== 'training';
+const training = (c: TourContext) => c.focus === 'training';
 
+/**
+ * Story 29 (D-052, item 13): the tour opens with "What brought you here?". Training keeps it to five lines
+ * on Home (the Workout card, what setup asks, Progress); Food is the full tour as before.
+ */
 export const TUTORIAL_STEPS: readonly TourStep[] = [
+  { id: 'focus', textKey: 'tutorial.focus', pose: 'cross-smug', screen: 'home', anchor: null, when: always, choices: ['training', 'food'] },
   { id: 'hello', textKey: 'tutorial.hello', pose: 'wave', screen: 'home', anchor: null, when: always },
-  { id: 'what', textKey: 'tutorial.what', pose: 'cross-smug', screen: 'home', anchor: null, when: always },
-  { id: 'homeMeals', textKey: 'tutorial.homeMeals', pose: 'point-down-smirk', screen: 'home', anchor: 'home-meals', when: always },
+  { id: 'what', textKey: 'tutorial.what', pose: 'cross-smug', screen: 'home', anchor: null, when: food },
+  { id: 'homeMeals', textKey: 'tutorial.homeMeals', pose: 'point-down-smirk', screen: 'home', anchor: 'home-meals', when: food },
   { id: 'homeWorkout', textKey: 'tutorial.homeWorkout', pose: 'flex', screen: 'home', anchor: 'home-workout', when: always },
-  { id: 'phase', textKey: 'tutorial.phase', pose: 'point-up', screen: 'home', anchor: 'phase-chip', when: always },
+  // Story 29: the workout's Start button only exists after setup, so the line points at the Workout card.
+  { id: 'trainStart', textKey: 'tutorial.trainStart', pose: 'point-down-smirk', screen: 'home', anchor: 'home-workout', when: training },
+  { id: 'trainProgress', textKey: 'tutorial.trainProgress', pose: 'point-down-cheer', screen: 'home', anchor: 'tab-progress', when: training },
+  { id: 'trainBye', textKey: 'tutorial.bye', pose: 'fist-pump', screen: 'home', anchor: null, when: training },
+  { id: 'phase', textKey: 'tutorial.phase', pose: 'point-up', screen: 'home', anchor: 'phase-chip', when: food },
   // No anchor: the Meal log is still loading when this line starts.
-  { id: 'mealsIntro', textKey: 'tutorial.mealsIntro', pose: 'cross-unimpressed', screen: 'meals', anchor: null, when: always },
-  { id: 'fuel', textKey: 'tutorial.fuel', pose: 'point-up', screen: 'meals', anchor: 'calories', when: (c) => c.hasTarget },
-  { id: 'protein', textKey: 'tutorial.protein', pose: 'flex', screen: 'meals', anchor: 'protein', when: (c) => c.hasTarget },
-  { id: 'noTarget', textKey: 'tutorial.noTarget', pose: 'cross-unimpressed', screen: 'meals', anchor: 'calories-empty', when: (c) => !c.hasTarget, choices: ['setTargets', 'later'] },
-  { id: 'photo', textKey: 'tutorial.photo', pose: 'phone', screen: 'meals', anchor: 'photo', when: always },
-  { id: 'type', textKey: 'tutorial.type', pose: 'point-down-smirk', screen: 'meals', anchor: 'type', when: always },
-  { id: 'dialog', textKey: 'tutorial.dialog', pose: 'point-down-warm', screen: 'meals', anchor: 'dialog', when: (c) => c.hasTarget },
-  { id: 'progress', textKey: 'tutorial.progress', pose: 'point-down-cheer', screen: 'meals', anchor: 'tab-progress', when: always },
-  { id: 'key', textKey: 'tutorial.key', pose: 'hair-flick', screen: 'meals', anchor: 'tab-settings', when: (c) => !c.hasKey },
-  { id: 'bye', textKey: 'tutorial.bye', pose: 'fist-pump', screen: 'meals', anchor: null, when: always },
+  { id: 'mealsIntro', textKey: 'tutorial.mealsIntro', pose: 'cross-unimpressed', screen: 'meals', anchor: null, when: food },
+  { id: 'fuel', textKey: 'tutorial.fuel', pose: 'point-up', screen: 'meals', anchor: 'calories', when: (c) => food(c) && c.hasTarget },
+  { id: 'protein', textKey: 'tutorial.protein', pose: 'flex', screen: 'meals', anchor: 'protein', when: (c) => food(c) && c.hasTarget },
+  { id: 'noTarget', textKey: 'tutorial.noTarget', pose: 'cross-unimpressed', screen: 'meals', anchor: 'calories-empty', when: (c) => food(c) && !c.hasTarget, choices: ['setTargets', 'later'] },
+  { id: 'photo', textKey: 'tutorial.photo', pose: 'phone', screen: 'meals', anchor: 'photo', when: food },
+  { id: 'type', textKey: 'tutorial.type', pose: 'point-down-smirk', screen: 'meals', anchor: 'type', when: food },
+  { id: 'dialog', textKey: 'tutorial.dialog', pose: 'point-down-warm', screen: 'meals', anchor: 'dialog', when: (c) => food(c) && c.hasTarget },
+  { id: 'progress', textKey: 'tutorial.progress', pose: 'point-down-cheer', screen: 'meals', anchor: 'tab-progress', when: food },
+  { id: 'key', textKey: 'tutorial.key', pose: 'hair-flick', screen: 'meals', anchor: 'tab-settings', when: (c) => food(c) && !c.hasKey },
+  { id: 'bye', textKey: 'tutorial.bye', pose: 'fist-pump', screen: 'meals', anchor: null, when: food },
 ];
 
 export function stepsFor(ctx: TourContext, steps: readonly TourStep[] = TUTORIAL_STEPS): TourStep[] {

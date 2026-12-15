@@ -1,21 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import { en } from '../i18n/en';
 import { ATLAS } from './character';
-import { stepsFor, TUTORIAL_STEPS, TYPE_MS, typeDelay, typeDuration } from './tutorial';
+import { stepsFor, TUTORIAL_STEPS, TYPE_MS, typeDelay, typeDuration, type TourContext } from './tutorial';
 
-const ids = (ctx: { hasTarget: boolean; hasKey: boolean }) => stepsFor(ctx).map((s) => s.id);
+const ids = (ctx: TourContext) => stepsFor(ctx).map((s) => s.id);
 
 describe('stepsFor', () => {
   it('with a target and no key: fuel, protein, dialog and the key step, no choice step', () => {
     expect(ids({ hasTarget: true, hasKey: false })).toEqual([
-      'hello', 'what', 'homeMeals', 'homeWorkout', 'phase', 'mealsIntro', 'fuel', 'protein', 'photo', 'type', 'dialog', 'progress', 'key', 'bye',
+      'focus', 'hello', 'what', 'homeMeals', 'homeWorkout', 'phase', 'mealsIntro', 'fuel', 'protein', 'photo', 'type', 'dialog', 'progress', 'key', 'bye',
     ]);
   });
 
   it('with no target: the choice step replaces the target steps', () => {
     expect(ids({ hasTarget: false, hasKey: false })).toEqual([
-      'hello', 'what', 'homeMeals', 'homeWorkout', 'phase', 'mealsIntro', 'noTarget', 'photo', 'type', 'progress', 'key', 'bye',
+      'focus', 'hello', 'what', 'homeMeals', 'homeWorkout', 'phase', 'mealsIntro', 'noTarget', 'photo', 'type', 'progress', 'key', 'bye',
     ]);
+  });
+
+  it('Story 29 (item 13): Training keeps it to the workout lines on Home; Food is the full tour', () => {
+    const training = stepsFor({ hasTarget: false, hasKey: false, focus: 'training' });
+    expect(training.map((s) => s.id)).toEqual(['focus', 'hello', 'homeWorkout', 'trainStart', 'trainProgress', 'trainBye']);
+    expect(training.every((s) => s.screen === 'home')).toBe(true);
+    expect(ids({ hasTarget: true, hasKey: false, focus: 'food' })).toEqual(ids({ hasTarget: true, hasKey: false }));
+    expect(ids({ hasTarget: false, hasKey: true, focus: 'food' })).toContain('mealsIntro');
   });
 
   it('with a Gemini key the key step is skipped', () => {
@@ -23,20 +31,22 @@ describe('stepsFor', () => {
     expect(ids({ hasTarget: false, hasKey: true })).not.toContain('key');
   });
 
-  it('always starts with hello and ends with bye', () => {
+  it('always starts with the focus question, then hello, and ends with bye', () => {
     for (const hasTarget of [true, false]) {
       for (const hasKey of [true, false]) {
         const list = ids({ hasTarget, hasKey });
-        expect(list[0]).toBe('hello');
+        expect(list[0]).toBe('focus');
+        expect(list[1]).toBe('hello');
         expect(list[list.length - 1]).toBe('bye');
       }
     }
   });
 
-  it('only the no-target step has choices, and they are Set targets / Later', () => {
+  it('the focus and no-target steps have choices: Training / Food, Set targets / Later', () => {
     const withChoices = TUTORIAL_STEPS.filter((s) => s.choices);
-    expect(withChoices.map((s) => s.id)).toEqual(['noTarget']);
-    expect(withChoices[0]?.choices).toEqual(['setTargets', 'later']);
+    expect(withChoices.map((s) => s.id)).toEqual(['focus', 'noTarget']);
+    expect(withChoices[0]?.choices).toEqual(['training', 'food']);
+    expect(withChoices[1]?.choices).toEqual(['setTargets', 'later']);
   });
 });
 

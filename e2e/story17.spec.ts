@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fresh, seedWeights, tab } from './helpers';
+import { fresh, seedWeights, tab, liftsInKg } from './helpers';
 
 /**
  * Story 17 (D-040): today's line on Home (AC 10), food follows a moved workout (AC 1–2), swap lift days
@@ -50,6 +50,7 @@ async function setUp(page: Page, profile: Record<string, unknown> = {}) {
   await putProfile(page, { sex: 'male', heightCm: 178, birthDate: '1998-01-01', activityLevel: 'sedentary', weightKg: 74, bodyFatPct: 15, bodyFatDate: '2026-11-17', goal: 'gain', trainingYears: 2, ...profile });
   await main(page).getByRole('button', { name: /^Workout/ }).click();
   const lift = (name: string) => main(page).getByRole('group', { name });
+  await liftsInKg(page);
   await lift('Back squat').getByLabel('Weight (kg)').fill('150');
   await lift('Bench press').getByLabel('Weight (kg)').fill('100');
   await lift('Romanian deadlift').getByLabel('Weight (kg)').fill('115');

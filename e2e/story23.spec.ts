@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fresh, noHorizontalScroll, openSettings, seedWeights, tab } from './helpers';
+import { fresh, noHorizontalScroll, openSettings, seedWeights, tab, liftsInKg } from './helpers';
 
 /** Story 23 (D-046): gyms, machines with calibration (PB-8.6), and "When did you leave the gym?". */
 const main = (page: Page) => page.getByRole('main');
@@ -13,6 +13,7 @@ async function setUp(page: Page, gyms: boolean) {
   await tab(page, 'Home').click();
   await main(page).getByRole('button', { name: /^Workout/ }).click();
   const lift = (name: string) => main(page).getByRole('group', { name });
+  await liftsInKg(page);
   await lift('Back squat').getByLabel('Weight (kg)').fill('150');
   await lift('Bench press').getByLabel('Weight (kg)').fill('100');
   await lift('Romanian deadlift').getByLabel('Weight (kg)').fill('115');

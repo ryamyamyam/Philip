@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fresh, noHorizontalScroll, seedWeights, tab } from './helpers';
+import { fresh, noHorizontalScroll, seedWeights, tab, liftsInKg } from './helpers';
 
 /** Story 22 (D-045): QA batch on 0.21.2 (OBS-C76DE3, OBS-70CF9A, OBS-E46BD9) and the movable main lift (PB-5.4). */
 const main = (page: Page) => page.getByRole('main');
@@ -14,6 +14,7 @@ test.beforeEach(async ({ page }) => {
   await tab(page, 'Home').click();
   await main(page).getByRole('button', { name: /^Workout/ }).click();
   const lift = (name: string) => main(page).getByRole('group', { name });
+  await liftsInKg(page);
   await lift('Back squat').getByLabel('Weight (kg)').fill('150');
   await lift('Bench press').getByLabel('Weight (kg)').fill('100');
   await lift('Romanian deadlift').getByLabel('Weight (kg)').fill('115');

@@ -17,7 +17,7 @@ import { TutorialOverlay, type TourEnd } from './components/TutorialOverlay';
 import { META, setMeta } from './db/repo';
 import { useMeta, useProfile, useTargetPlans } from './hooks/useData';
 import { targetForDate } from './lib/nutrition';
-import type { TourContext, TourScreen } from './lib/tutorial';
+import type { TourContext, TourFocus, TourScreen } from './lib/tutorial';
 import { lazyRetry } from './lib/lazyRetry';
 
 const ProgressView = lazyRetry(() => import('./views/ProgressView'));
@@ -68,6 +68,7 @@ export function App() {
   // install once, or after Settings › Replay tutorial clears it), once targets and profile have loaded.
   const seenAt = useMeta<number>(META.tutorialSeenAt);
   const savedStep = useMeta<string>(META.tutorialStep);
+  const savedFocus = useMeta<TourFocus>(META.tutorialFocus);
   const plans = useTargetPlans();
   const profile = useProfile();
   // The context is captured when the tour starts, so logging during it can't reshuffle the steps.
@@ -80,10 +81,15 @@ export function App() {
     prevSeenAt.current = seenAt;
   }, [seenAt]);
   useEffect(() => {
-    if (seenAt === null && !tourEnded && plans && profile) {
-      setTourCtx((c) => c ?? { hasTarget: targetForDate(plans, date) !== null, hasKey: !!profile.geminiKey });
+    if (seenAt === null && !tourEnded && plans && profile && savedFocus !== undefined) {
+      setTourCtx((c) => c ?? { hasTarget: targetForDate(plans, date) !== null, hasKey: !!profile.geminiKey, ...(savedFocus ? { focus: savedFocus } : {}) });
     }
-  }, [seenAt, tourEnded, plans, profile, date]);
+  }, [seenAt, tourEnded, plans, profile, date, savedFocus]);
+  // Story 29 (D-052, item 13): "What brought you here?" shapes the rest of the tour.
+  const onTourFocus = useCallback((focus: TourFocus) => {
+    setTourCtx((c) => (c ? { ...c, focus } : c));
+    void setMeta(META.tutorialFocus, focus);
+  }, []);
   // The step the tour is on, so it can pick up where it left off.
   const nextStep = useRef<string | null>(null);
   const onTourStep = useCallback((id: string, next: string | null) => {
@@ -102,6 +108,7 @@ export function App() {
       setTourEnded(true);
       void setMeta(META.tutorialSeenAt, Date.now());
       void setMeta(META.tutorialStep, null);
+      void setMeta(META.tutorialFocus, null);
     },
     [navigate],
   );
@@ -150,6 +157,7 @@ export function App() {
               onScreen={onTourScreen}
               resumeAt={savedStep}
               onStep={onTourStep}
+              onFocus={onTourFocus}
             />
           )}
           <Suspense fallback={null}>

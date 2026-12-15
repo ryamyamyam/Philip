@@ -158,7 +158,7 @@ export const lazyStrings = {
   'brief.bfHold': 'Body fat: hold {bf}%',
   'brief.evidence': 'Lean-bulk guidance for trained lifters: about 0.25 to 0.5% of body weight a week. Faster mostly adds fat. Home body-fat readings are off by a few points, so I watch the trend.',
   'brief.start': 'Start cycle {n}',
-  'ask.title': 'Ask Philip',
+  'ask.title': 'Talk to Philip',
   'ask.back': 'Back to Home',
   'ask.intro': 'I have your lifts, your weigh-ins, your food log and everything you told me. Ask.',
   'ask.noKey': 'I need a Gemini key before I can talk. Settings, then come back.',

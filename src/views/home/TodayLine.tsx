@@ -86,7 +86,9 @@ export default function TodayLine({ today, cycle, cycles, sessions, unit }: Toda
   return (
     <section className="tl" aria-label={t17('line.title')} data-testid="today-line" data-tour="home-goal">
       <div className="tl-foot">
-        <span className="tl-title">{t17('line.title')}</span>
+        <span className="tl-title">
+          {t17('line.title')} <span className="tl-unit">{t17('line.unit', { unit })}</span>
+        </span>
         <div className="segmented tl-window" role="radiogroup" aria-label={t17('line.windowLabel')}>
           {(['goal', '4wk'] as const).map((m) => (
             <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => void setMeta(TODAY_LINE_WINDOW, m)}>

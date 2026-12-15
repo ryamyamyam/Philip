@@ -5,7 +5,7 @@ import { GymCharacter } from '../components/GymCharacter';
 import { Icon } from '../components/Icon';
 import { Meter } from '../components/Meter';
 import { StatusStrip } from '../components/StatusStrip';
-import type { Profile, WeightEntry } from '../db/types';
+import type { Profile, WeightEntry, WorkoutSession } from '../db/types';
 import {
   useCycles,
   useEntriesForDate,
@@ -88,7 +88,9 @@ export function HomeView() {
   const rem = target ? remainingAll(foodPhase, consumed, target) : null;
 
   const cycle = cycles?.find((c) => c.index === program?.currentCycle) ?? null;
-  const card: WorkoutCardState | null = program === undefined || !sessions ? null : workoutCardState(program, sessions, today, cycle?.breaks);
+  // Story 28 (D-051): in "My own menu" mode there is no program day to show.
+  const own = program?.mode === 'own';
+  const card: WorkoutCardState | null = program === undefined || !sessions || own ? null : workoutCardState(program, sessions, today, cycle?.breaks);
   // Story 27 (OBS-999EE1, PB-9.1): a missed training day and 2+ days without a workout: Philip asks on Home
   // too, and the answer is on the Workout screen. The gap check loads after the first paint (D-030).
   const [awayDays, setAwayDays] = useState<number | null>(null);
@@ -194,7 +196,7 @@ export function HomeView() {
             <span className="pm-cart-label">{t('home.workout')}</span>
             {card?.kind === 'next' && card.week === DELOAD_WEEK && <span className="pm-pill home-deload">{t('home.deload')}</span>}
           </span>
-          <WorkoutCardBody state={card} tmHistory={tmHistory ?? []} cyclePhase={cycle?.phase ?? null} cycleEffort={effortOf(cycle)} unit={unit} budgetMin={program?.availability?.strengthMin} />
+          {own ? <OwnCardBody sessions={sessions ?? []} today={today} /> : <WorkoutCardBody state={card} tmHistory={tmHistory ?? []} cyclePhase={cycle?.phase ?? null} cycleEffort={effortOf(cycle)} unit={unit} budgetMin={program?.availability?.strengthMin} />}
         </button>
 
         <DialogBar
@@ -353,6 +355,18 @@ function WorkoutCardBody({
       );
     }
   }
+}
+
+/** Story 28: the Workout card in own-menu mode. */
+function OwnCardBody({ sessions, today }: { sessions: readonly WorkoutSession[]; today: string }) {
+  const open = sessions.some((s) => s.status === 'in_progress');
+  const done = sessions.some((s) => s.date === today && s.status === 'done');
+  return (
+    <>
+      <span className="pm-cart-big">{t('home.own.title')}</span>
+      <span className="pm-cart-sub">{t(open ? 'home.own.open' : done ? 'home.own.done' : 'home.own.sub')}</span>
+    </>
+  );
 }
 
 function etaText(eta: string | null): string {

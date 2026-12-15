@@ -36,6 +36,8 @@ const DeloadAsk = lazy(() => import('./workout/DeloadAsk'));
 const PlanView = lazy(() => import('./workout/PlanView').then((m) => ({ default: m.PlanView })));
 // Story 22: lazy, so the workout chunk has room (D-030 budgets).
 const StartCycleView = lazy(() => import('./workout/StartCycleView').then((m) => ({ default: m.StartCycleView })));
+// Story 28 (D-051): "My own menu" mode.
+const OwnMenuView = lazy(() => import('../features/own-menu/OwnMenuView'));
 const DeloadUndo = lazy(() => import('./workout/DeloadAsk').then((m) => ({ default: m.DeloadUndo })));
 
 /**
@@ -75,6 +77,12 @@ export default function WorkoutView({ plan = false }: { plan?: boolean }) {
           {t('plan.noCycle')}
         </DialogBar>
       ) : null;
+  } else if (loaded && program?.mode === 'own') {
+    body = (
+      <Suspense fallback={null}>
+        <OwnMenuView program={program} sessions={sessions} />
+      </Suspense>
+    );
   } else if (loaded) {
     const cycle = cycles.find((c) => c.index === program?.currentCycle) ?? null;
     const state = workoutCardState(program, sessions, todayYmd(), cycle?.breaks);
@@ -180,7 +188,7 @@ export default function WorkoutView({ plan = false }: { plan?: boolean }) {
           </div>
         }
         right={
-          !plan && program ? (
+          !plan && program && program.mode !== 'own' ? (
             <div className="workout-head-actions">
               {extras.planTools && (
                 <button type="button" className="btn btn-sm btn-ghost" onClick={() => openSheet({ kind: 'exportWorkout' })}>

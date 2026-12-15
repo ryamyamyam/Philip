@@ -1,0 +1,8 @@
+/* Story 28 (D-051): "My own menu" (loaded with its screen). Tokens only. */
+.own-set { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: var(--space-2); }
+.own-set .set-n { align-self: center; }
+.own-set .field { margin: 0; }
+.own-recent, .own-pick { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+.own-pick-btn { justify-content: flex-start; text-align: start; }
+.own-rest { position: sticky; bottom: var(--space-2); display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-3); background: var(--color-deck); color: var(--color-on-deck); }
+@media (max-width: 360px) { .own-set { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .own-set .set-n { grid-column: 1 / -1; } }

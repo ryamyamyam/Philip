@@ -211,6 +211,8 @@ export interface TrainingProgram {
   machines?: Machine[];
   /** Story 23: the machine he last used for an exercise at a gym, keyed `<gymId>|<exerciseId>`. */
   machineLast?: Record<string, string>;
+  /** Story 28 (D-051): 'own' = he builds each workout himself ("My own menu"). Absent = Philip's plan. */
+  mode?: 'own';
   createdAt: number;
   updatedAt: number;
 }
@@ -414,6 +416,12 @@ export interface WorkoutSession {
   gymId?: string;
   /** Story 23: he answered "Still here" to "When did you leave?" at this time (ms). */
   stayAck?: number;
+  /**
+   * Story 28 (D-051): logged in "My own menu" mode. Not part of Philip's program: `cycle` is 0 (so it never
+   * moves the program's week/day or the training max), block/week/day are placeholders, every
+   * prescription is Philip's suggestion from last time. Its sets still count for e1RM and history.
+   */
+  own?: true;
 }
 
 /** Cardio after the lifts (Story 7). Planned minutes come from the phase; the rest is the owner's log. */

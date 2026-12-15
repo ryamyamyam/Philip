@@ -437,6 +437,7 @@ function HelpSection() {
   // Clearing the flag makes App show Philip's tour again; it starts on Home.
   const replay = () => {
     void setMeta(META.tutorialStep, null)
+      .then(() => setMeta(META.tutorialFocus, null))
       .then(() => setMeta(META.tutorialSeenAt, null))
       .then(() => navigate('home'));
   };

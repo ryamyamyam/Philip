@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fresh, noHorizontalScroll, seedWeights, tab } from './helpers';
+import { fresh, noHorizontalScroll, seedWeights, tab, liftsInKg } from './helpers';
 
 /** Story 25 (D-048): honest main-lift labels (PB-4.11) and the reps-left ask on the last set (PB-4.12). */
 const main = (page: Page) => page.getByRole('main');
@@ -12,6 +12,7 @@ test('PB-4.12: the last work set asks for reps left; one tap logs it, a second k
   await tab(page, 'Home').click();
   await main(page).getByRole('button', { name: /^Workout/ }).click();
   const lift = (name: string) => main(page).getByRole('group', { name });
+  await liftsInKg(page);
   await lift('Back squat').getByLabel('Weight (kg)').fill('150');
   await lift('Bench press').getByLabel('Weight (kg)').fill('100');
   await lift('Romanian deadlift').getByLabel('Weight (kg)').fill('115');

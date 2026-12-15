@@ -341,6 +341,8 @@ export const META = {
   tutorialSeenAt: 'tutorialSeenAt',
   /** Owner feedback (Nov 5): the tour's current step id, so it resumes after Set targets or a reload. */
   tutorialStep: 'tutorialStep',
+  /** Story 29 (item 13): the tour's "What brought you here?" answer, so a resumed tour keeps it. Not in backups. */
+  tutorialFocus: 'tutorialFocus',
   /** Story 6: rest-end beep on/off (absent = on). Device setting, not in backups. */
   restSound: 'restSound',
   /** Story 6: this device's push subscription for rest alerts (absent = alerts off). Not in backups. */
@@ -371,13 +373,21 @@ export function getTrainingProgram(database: PhilipDB = db): Promise<TrainingPro
 /**
  * Setup: creates (or updates) the program and records each entered TM as a `setup` row. Lifts left
  * out get Calibration in their first session. The first cycle starts with the goal briefing.
+ * Story 29 (D-052): `time` (days a week and minutes, item 9) is saved in the same transaction; a first
+ * setup on a device with no extras row turns the Home strength board on (item 11). An existing row,
+ * whatever it says, is left alone (readExtras merges defaults, so the default itself stays off).
  */
 export async function setUpTraining(
-  input: { bar: TrainingProgram['bar']; weightUnit: TrainingProgram['weightUnit']; tms: Partial<Record<LiftId, number>> },
+  input: {
+    bar: TrainingProgram['bar'];
+    weightUnit: TrainingProgram['weightUnit'];
+    tms: Partial<Record<LiftId, number>>;
+    time?: { days: IsoWeekday[]; strengthMin: number; cardioMin: number };
+  },
   database: PhilipDB = db,
 ): Promise<void> {
   const now = Date.now();
-  await database.transaction('rw', [database.trainingProgram, database.tmHistory], async () => {
+  await database.transaction('rw', [database.trainingProgram, database.tmHistory, database.meta], async () => {
     const existing = await database.trainingProgram.get('me');
     await database.trainingProgram.put({
       id: 'me',
@@ -386,6 +396,7 @@ export async function setUpTraining(
       weightUnit: input.weightUnit,
       unavailableEquipment: existing?.unavailableEquipment ?? [],
       currentCycle: existing?.currentCycle ?? 0,
+      ...(input.time ? { trainingDays: [...input.time.days], availability: { strengthMin: input.time.strengthMin, cardioMin: input.time.cardioMin } } : {}),
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
     });
@@ -394,6 +405,8 @@ export async function setUpTraining(
       const tmKg = input.tms[lift];
       if (tmKg != null) await database.tmHistory.add({ lift, tmKg, effectiveCycle: cycle, reason: 'setup', createdAt: now });
     }
+    // Item 11: the extras row (features/extras EXTRAS_KEY), only when this device has none yet.
+    if (!(await database.meta.get('extras'))) await database.meta.put({ key: 'extras', value: { strengthBoard: true } });
   });
 }
 

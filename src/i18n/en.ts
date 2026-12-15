@@ -392,6 +392,12 @@ export const en = {
   'weighIn.source.profile': 'your saved weight',
   // Philip's guided tour (T-010, D-024). Script approved by the owner 2026-11-04 (spec §3).
   'tutorial.label': 'Philip’s tour',
+  // Story 29 (D-052, item 13): the training-first tour.
+  'tutorial.focus': 'Before we start: what brought you here? Pick one and I keep this short.',
+  'tutorial.choiceTraining': 'Training',
+  'tutorial.choiceFood': 'Food',
+  'tutorial.trainStart': 'First visit, you give me your lifts and your days. After that it is one tap on Start, and I hand you every weight.',
+  'tutorial.trainProgress': 'Progress keeps score: your lifts, your weight, every session. Check it when you want proof.',
   'tutorial.hello': 'Well, well. Fresh meat. I’m Philip, your coach. Tap to keep up, sweetie.',
   'tutorial.what': 'I run your food and your training. You eat, you lift. I judge.',
   'tutorial.fuel': 'This is your fuel bar. It drains as you eat. Green, fine. Yellow, slow down. Red stripes? You went over.',
@@ -623,7 +629,9 @@ export const en = {
   'setup.invalid': 'Check the numbers: weight above 0, reps 1 to 30.',
   'setup.rough': 'More than 10 reps: this estimate is rough. A heavier set gives a better number.',
   'setup.bar': 'Bar and plates',
-  'setup.barKg': 'Empty bar (kg)',
+  // Story 29 (D-052, item 5): the bar in the plate unit.
+  'setup.barIn': 'Empty bar ({unit})',
+  'setup.barError': 'Enter the empty bar’s weight, {min} to {max} {unit}.',
   'setup.plates': 'Plates at your gym',
   'setup.save': 'Save my numbers',
   'setup.saved': 'Numbers saved.',

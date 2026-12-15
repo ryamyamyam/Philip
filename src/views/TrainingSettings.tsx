@@ -21,10 +21,10 @@ import { tp, type PlaybookKey } from '../i18n/playbook';
 import { todayYmd } from '../lib/date';
 import { parseDecimal } from '../lib/numbers';
 import { exerciseFor, isExtraSlot, menuSlot, slotKey, type ExerciseId, type Slot } from '../lib/training/exercises';
-import { KG_PLATES, LB_PLATES, type PlateUnit } from '../lib/training/plates';
+import { barKgFrom, defaultBarIn, KG_PLATES, LB_PLATES, toUnit, type PlateUnit } from '../lib/training/plates';
 import { blockForCycle, epley, LIFTS, tmFromOneRm, type Block, type Day, type LiftId } from '../lib/training/program';
 import { useUI } from '../ui';
-import { UnitSwitch } from './workout/SetupView';
+import { BarField, UnitSwitch } from './workout/SetupView';
 import { TreadmillSettings } from './TreadmillSettings';
 import { fmtIn, fromDisplay } from './workout/units';
 import { lazyRetry } from '../lib/lazyRetry';
@@ -269,27 +269,30 @@ function Retest({ program }: { program: TrainingProgram }) {
 
 function BarSettings({ program }: { program: TrainingProgram }) {
   const toast = useToast();
-  const [bar, setBar] = useState(String(program.bar.barKg));
-  const [plateUnit, setPlateUnit] = useState<PlateUnit>(program.bar.plateUnit);
-  const barKg = parseDecimal(bar);
-  const ok = barKg !== null && Number.isFinite(barKg) && barKg >= 5 && barKg <= 30;
+  // Story 29 (D-052, item 5): the bar is shown and typed in the plate unit.
+  const [plateUnit, setPlateUnitRaw] = useState<PlateUnit>(program.bar.plateUnit);
+  const [bar, setBar] = useState(() => String(Math.round(toUnit(program.bar.barKg, program.bar.plateUnit) * 10) / 10));
+  const setPlateUnit = (u: PlateUnit) => {
+    const kg = barKgFrom(parseDecimal(bar), plateUnit);
+    setBar(kg === null ? String(defaultBarIn(u)) : String(Math.round(toUnit(kg, u) * 10) / 10));
+    setPlateUnitRaw(u);
+  };
+  const barKg = barKgFrom(parseDecimal(bar), plateUnit);
+  const ok = barKg !== null;
   return (
     <div className="stack-sm">
       <h3>{t('setup.bar')}</h3>
-      <label className="field">
-        <span className="field-label">{t('setup.barKg')}</span>
-        <input className="input num" inputMode="decimal" value={bar} aria-invalid={!ok || undefined} onChange={(e) => setBar(e.target.value)} />
-      </label>
       <div className="setup-head">
         <span className="field-label">{t('setup.plates')}</span>
         <UnitSwitch value={plateUnit} onChange={setPlateUnit} label={t('setup.plates')} />
       </div>
+      <BarField value={bar} unit={plateUnit} ok={ok} onChange={setBar} />
       <button
         type="button"
         className="btn btn-secondary btn-block"
         disabled={!ok}
         onClick={() =>
-          ok &&
+          barKg !== null &&
           void updateTrainingProgram({
             bar: { barKg, plateUnit, plates: [...(plateUnit === 'lb' ? LB_PLATES : KG_PLATES)] },
             weightUnit: plateUnit,

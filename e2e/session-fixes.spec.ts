@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fresh, seedWeights, tab, openSettings } from './helpers';
+import { fresh, seedWeights, tab, openSettings, liftsInKg } from './helpers';
 
 /** Story 6 (T-021): Philip's numbers on every exercise, swap mid-workout, Time's up banner. */
 const main = (page: Page) => page.getByRole('main');
@@ -9,6 +9,7 @@ async function startDay1(page: Page) {
   await tab(page, 'Home').click();
   await main(page).getByRole('button', { name: /^Workout/ }).click();
   const lift = (name: string) => main(page).getByRole('group', { name });
+  await liftsInKg(page);
   await lift('Back squat').getByLabel('Weight (kg)').fill('150');
   await lift('Bench press').getByLabel('Weight (kg)').fill('100');
   await lift('Romanian deadlift').getByLabel('Weight (kg)').fill('115');

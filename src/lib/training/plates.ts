@@ -19,6 +19,26 @@ export const LB_PLATES = [45, 35, 25, 10, 5, 2.5] as const;
 export const KG_PLATES = [25, 20, 15, 10, 5, 2.5, 1.25] as const;
 export const DEFAULT_BAR_SETUP: BarSetup = { barKg: 20, plateUnit: 'lb', plates: LB_PLATES };
 
+/**
+ * Story 29 (D-052, item 5): one default for every unit switch at setup: lb where the phone's language is
+ * US English, kg everywhere else.
+ */
+export function defaultUnit(language: string | undefined = typeof navigator === 'undefined' ? undefined : navigator.language): PlateUnit {
+  return language === 'en-US' ? 'lb' : 'kg';
+}
+
+/** The empty bar's accepted range, in kg (a 45 lb bar is 20.41 kg). */
+export const BAR_KG = { min: 5, max: 30 } as const;
+/** A standard bar in the plate unit: 45 lb or 20 kg. */
+export const defaultBarIn = (unit: PlateUnit): number => (unit === 'lb' ? 45 : 20);
+
+/** The bar as typed in the plate unit → kg (to 0.01), or null when it isn't a bar weight. */
+export function barKgFrom(value: number | null, unit: PlateUnit): number | null {
+  if (value === null || !Number.isFinite(value) || value <= 0) return null;
+  const kg = Math.round(fromUnit(value, unit) * 100) / 100;
+  return kg >= BAR_KG.min && kg <= BAR_KG.max ? kg : null;
+}
+
 export const toUnit = (kg: number, unit: PlateUnit): number => (unit === 'kg' ? kg : kg / KG_PER_LB);
 export const fromUnit = (value: number, unit: PlateUnit): number => (unit === 'kg' ? value : value * KG_PER_LB);
 

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fresh, seedWeights, tab } from './helpers';
+import { fresh, seedWeights, tab, liftsInKg } from './helpers';
 
 /**
  * Story 29 (D-052): optimizations from the 0.28.1 code review.
@@ -44,6 +44,7 @@ async function startDay1(page: Page) {
   await tab(page, 'Home').click();
   await main(page).getByRole('button', { name: /^Workout/ }).click();
   const lift = (name: string) => main(page).getByRole('group', { name });
+  await liftsInKg(page);
   await lift('Back squat').getByLabel('Weight (kg)').fill('150');
   await lift('Bench press').getByLabel('Weight (kg)').fill('100');
   await lift('Romanian deadlift').getByLabel('Weight (kg)').fill('115');
@@ -178,6 +179,7 @@ test.describe('Story 29 item 8: a blank training max from Talk to Philip', () =>
     await tab(page, 'Home').click();
     await main(page).getByRole('button', { name: /^Workout/ }).click();
     const lift = (name: string) => main(page).getByRole('group', { name });
+    await liftsInKg(page);
     await lift('Back squat').getByLabel('Weight (kg)').fill('150');
     // Bench left blank.
     await lift('Romanian deadlift').getByLabel('Weight (kg)').fill('115');
@@ -212,5 +214,72 @@ test.describe('Story 29 item 8: a blank training max from Talk to Philip', () =>
       return all.filter((x) => x.lift === 'bench');
     });
     expect(stored).toEqual([expect.objectContaining({ lift: 'bench', tmKg: 105, reason: 'setup' })]);
+  });
+});
+
+test.describe('Story 29 items 2, 5, 9: training within five minutes', () => {
+  test('fresh install to the first logged set without Targets or the Meal log', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-11-02T10:00:00'));
+    const visited: string[] = [];
+    page.on('framenavigated', (f) => {
+      if (f === page.mainFrame()) visited.push(f.url());
+    });
+    await fresh(page, { at: 'home', extras: false });
+    await main(page).getByRole('button', { name: /^Workout/ }).click();
+
+    // Setup: lb by default on a US-English phone, the bar in the plate unit, days and minutes.
+    const lift = (name: string) => main(page).getByRole('group', { name });
+    await lift('Back squat').getByLabel('Weight (lb)').fill('315');
+    await lift('Bench press').getByLabel('Weight (lb)').fill('225');
+    await lift('Romanian deadlift').getByLabel('Weight (lb)').fill('275');
+    await lift('Overhead press').getByLabel('Weight (lb)').fill('135');
+    const bar = main(page).getByRole('textbox', { name: 'Empty bar (lb)' });
+    await expect(bar).toHaveValue('45');
+    await bar.fill('100');
+    await expect(main(page).getByText('Enter the empty bar’s weight, 12 to 66 lb.')).toBeVisible();
+    await expect(main(page).getByRole('button', { name: 'Save my numbers' })).toBeDisabled();
+    await bar.fill('45');
+    await main(page).getByRole('radiogroup', { name: 'Days a week' }).getByRole('radio', { name: '5' }).click();
+    await main(page).getByRole('combobox', { name: 'Lifting, min/session' }).selectOption('50');
+    await main(page).getByRole('button', { name: 'Save my numbers' }).click();
+
+    // Briefing: no body weight yet → typed right here; food targets wait.
+    await main(page).getByRole('textbox', { name: 'Today’s weight (lb)' }).fill('170');
+    await main(page).getByRole('button', { name: 'Save weight' }).click();
+    await expect(main(page).getByRole('checkbox', { name: 'Food targets later' })).toBeChecked();
+    await main(page).getByRole('button', { name: 'Start cycle 1' }).click();
+    await main(page).getByRole('button', { name: /(?:Today’s workout|Train today anyway): Day 1/ }).click();
+    await main(page).getByRole('button', { name: 'Start workout' }).click();
+    const squat = main(page).getByRole('region', { name: 'Back squat', exact: true });
+    await squat.getByRole('listitem').nth(3).getByRole('button', { name: 'Set 4: as ordered' }).click();
+    await expect(squat.getByRole('button', { name: 'Set 4: done' })).toHaveAttribute('aria-pressed', 'true');
+
+    expect(visited.some((u) => /#\/(targets|meals)/.test(u))).toBe(false);
+    const stored = await page.evaluate(async () => {
+      const db: IDBDatabase = await new Promise((res) => {
+        const r = indexedDB.open('philip');
+        r.onsuccess = () => res(r.result);
+      });
+      const get = <T,>(store: string, key: IDBValidKey): Promise<T> =>
+        new Promise((res) => {
+          const r = db.transaction(store).objectStore(store).get(key);
+          r.onsuccess = () => res(r.result as T);
+        });
+      const program = await get<{ bar: { barKg: number }; trainingDays: number[]; availability: { strengthMin: number } }>('trainingProgram', 'me');
+      const cycle = await get<{ goal: { targetPlanId: number | null } }>('cycles', 1);
+      const plans: unknown[] = await new Promise((res) => {
+        const r = db.transaction('targetPlans').objectStore('targetPlans').getAll();
+        r.onsuccess = () => res(r.result);
+      });
+      const extras = await get<{ value: unknown }>('meta', 'extras');
+      db.close();
+      return { program, cycle, plans: plans.length, extras: extras?.value };
+    });
+    expect(stored.program.bar.barKg).toBe(20.41);
+    expect(stored.program.trainingDays).toHaveLength(5);
+    expect(stored.program.availability.strengthMin).toBe(50);
+    expect(stored.cycle.goal.targetPlanId).toBeNull();
+    expect(stored.plans).toBe(0);
+    expect(stored.extras).toEqual({ strengthBoard: true });
   });
 });

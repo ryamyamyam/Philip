@@ -5,7 +5,12 @@ import { useToast } from '../../components/Toast';
 import { setUpTraining } from '../../db/repo';
 import { t, type StringKey } from '../../i18n';
 import { parseDecimal } from '../../lib/numbers';
-import { KG_PLATES, LB_PLATES, type PlateUnit } from '../../lib/training/plates';
+import { barKgFrom, BAR_KG, defaultBarIn, defaultUnit, KG_PLATES, LB_PLATES, toUnit, type PlateUnit } from '../../lib/training/plates';
+import { defaultDaysFor } from '../../lib/training/schedule';
+import { AVAILABILITY_RULES } from '../../lib/training/availability';
+import { SESSION_BUDGET_MIN } from '../../lib/training/session';
+import { CARDIO_MINUTES } from '../../lib/training/cardio';
+import { tg } from '../../i18n/goal';
 import { LIFTS, type LiftId } from '../../lib/training/program';
 import { tmFromOneRmKg, tmFromSet, type TmEstimate } from '../../lib/training/setupEstimate';
 import { fmtIn, fromDisplay } from './units';
@@ -34,9 +39,22 @@ function estimate(row: Row, unit: PlateUnit): TmEstimate | null {
  */
 export function SetupView() {
   const toast = useToast();
-  const [unit, setUnit] = useState<PlateUnit>('kg');
-  const [plateUnit, setPlateUnit] = useState<PlateUnit>('lb');
-  const [barKg, setBarKg] = useState('20');
+  // Story 29 (D-052, item 5): both switches start from one default (lb in US English, else kg), and the
+  // bar is typed in the plate unit (45 lb or 20 kg).
+  const [unit, setUnit] = useState<PlateUnit>(defaultUnit);
+  const [plateUnit, setPlateUnitRaw] = useState<PlateUnit>(defaultUnit);
+  const [barIn, setBarIn] = useState(() => String(defaultBarIn(defaultUnit())));
+  const setPlateUnit = (u: PlateUnit) => {
+    // The standard bar follows the switch; a number he typed is converted.
+    const v = parseDecimal(barIn);
+    if (v === defaultBarIn(plateUnit) || v === null) setBarIn(String(defaultBarIn(u)));
+    else setBarIn(String(Math.round(toUnit(barKgFrom(v, plateUnit) ?? v, u) * 10) / 10));
+    setPlateUnitRaw(u);
+  };
+  // Story 29 (D-052, item 9): days a week and lifting minutes, saved with the program.
+  const [days, setDays] = useState(4);
+  const [strength, setStrength] = useState<number>(SESSION_BUDGET_MIN);
+  const [cardio, setCardio] = useState(() => Math.max(CARDIO_MINUTES.maintain, AVAILABILITY_RULES.cardioMin.min));
   const [rows, setRows] = useState<Record<LiftId, Row>>({
     squat: { mode: '1rm', weight: '', reps: '' },
     bench: { mode: '1rm', weight: '', reps: '' },
@@ -45,13 +63,13 @@ export function SetupView() {
   });
   const [saving, setSaving] = useState(false);
   const set = (lift: LiftId, patch: Partial<Row>) => setRows((r) => ({ ...r, [lift]: { ...r[lift], ...patch } }));
-  const bar = parseDecimal(barKg);
-  const barOk = bar !== null && Number.isFinite(bar) && bar >= 5 && bar <= 30;
+  const bar = barKgFrom(parseDecimal(barIn), plateUnit);
+  const barOk = bar !== null;
   const ests = Object.fromEntries(LIFTS.map((l) => [l, estimate(rows[l], unit)])) as Record<LiftId, ReturnType<typeof estimate>>;
   const anyBad = LIFTS.some((l) => rows[l].weight.trim() !== '' && ests[l] === null);
 
   const save = async () => {
-    if (!barOk || anyBad) return;
+    if (bar === null || anyBad) return;
     setSaving(true);
     const tms: Partial<Record<LiftId, number>> = {};
     for (const l of LIFTS) {
@@ -62,6 +80,7 @@ export function SetupView() {
       bar: { barKg: bar, plateUnit, plates: [...(plateUnit === 'lb' ? LB_PLATES : KG_PLATES)] },
       weightUnit: plateUnit,
       tms,
+      time: { days: defaultDaysFor(days), strengthMin: strength, cardioMin: cardio },
     });
     toast(t('setup.saved'));
   };
@@ -119,21 +138,72 @@ export function SetupView() {
 
       <section className="card stack-sm" aria-labelledby="setup-bar">
         <h2 id="setup-bar">{t('setup.bar')}</h2>
-        <label className="field">
-          <span className="field-label">{t('setup.barKg')}</span>
-          <input className="input num" inputMode="decimal" value={barKg} aria-invalid={!barOk || undefined} onChange={(e) => setBarKg(e.target.value)} />
-        </label>
         <div className="setup-head">
           <span className="field-label">{t('setup.plates')}</span>
           <UnitSwitch value={plateUnit} onChange={setPlateUnit} label={t('setup.plates')} />
         </div>
         <p className="small muted num">{(plateUnit === 'lb' ? LB_PLATES : KG_PLATES).join(' · ')} {plateUnit}</p>
+        <BarField value={barIn} unit={plateUnit} ok={barOk} onChange={setBarIn} />
+      </section>
+
+      <section className="card stack-sm" aria-labelledby="time-h">
+        <h2 id="time-h">{tg('time.title')}</h2>
+        <p className="small muted">{tg('time.hint')}</p>
+        <div className="field">
+          <span className="field-label" id="time-days">
+            {tg('time.days')}
+          </span>
+          <div className="segmented" role="radiogroup" aria-labelledby="time-days">
+            {[3, 4, 5].map((n) => (
+              <button key={n} type="button" role="radio" aria-checked={days === n} onClick={() => setDays(n)}>
+                {n}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="setup-inputs time-inputs">
+          <MinutesSelect label={tg('time.strength')} value={strength} rule={AVAILABILITY_RULES.strengthMin} onChange={setStrength} />
+          <MinutesSelect label={tg('time.cardio')} value={cardio} rule={AVAILABILITY_RULES.cardioMin} onChange={setCardio} />
+        </div>
       </section>
 
       <button type="button" className="btn btn-primary btn-block" disabled={saving || !barOk || anyBad} onClick={() => void save()}>
         {t('setup.save')}
       </button>
     </div>
+  );
+}
+
+/** Story 29 (D-052, item 5): the empty bar in the plate unit, with a field error (also in Settings › Training). */
+export function BarField({ value, unit, ok, onChange }: { value: string; unit: PlateUnit; ok: boolean; onChange: (v: string) => void }) {
+  const errId = `bar-err-${unit}`;
+  const lo = Math.ceil(toUnit(BAR_KG.min, unit));
+  const hi = Math.floor(toUnit(BAR_KG.max, unit));
+  return (
+    <label className="field">
+      <span className="field-label">{t('setup.barIn', { unit })}</span>
+      <input className="input num" inputMode="decimal" value={value} aria-invalid={!ok || undefined} aria-describedby={ok ? undefined : errId} onChange={(e) => onChange(e.target.value)} />
+      {!ok && (
+        <span id={errId} className="field-error" role="alert">
+          {t('setup.barError', { min: lo, max: hi, unit })}
+        </span>
+      )}
+    </label>
+  );
+}
+
+function MinutesSelect({ label, value, rule, onChange }: { label: string; value: number; rule: { min: number; max: number; step: number }; onChange: (n: number) => void }) {
+  return (
+    <label className="field">
+      <span className="field-label">{label}</span>
+      <select className="input num" value={value} onChange={(e) => onChange(Number(e.target.value))}>
+        {Array.from({ length: (rule.max - rule.min) / rule.step + 1 }, (_, i) => rule.min + i * rule.step).map((n) => (
+          <option key={n} value={n}>
+            {n}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 

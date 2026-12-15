@@ -194,3 +194,11 @@ export async function setExtras(page: Page, on: boolean) {
     db.close();
   }, on);
 }
+
+/**
+ * Story 29 (D-052, item 5): setup's unit switches start in lb on a US-English phone (Playwright's default
+ * locale). Specs written for kg lift numbers switch the lift entry to kg first.
+ */
+export async function liftsInKg(page: Page) {
+  await page.getByRole('radiogroup', { name: 'Unit for these numbers' }).getByRole('radio', { name: 'kg' }).click();
+}

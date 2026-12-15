@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fresh, noHorizontalScroll, openSettings, seedWeights, tab, openProgressGroup } from './helpers';
+import { fresh, noHorizontalScroll, openSettings, seedWeights, tab, openProgressGroup, liftsInKg } from './helpers';
 
 /**
  * Story 15: Update goals. Progress › Goals › Update goals → now (unchanged or new) → target →
@@ -50,6 +50,7 @@ async function startCycleOne(page: Page) {
   await tab(page, 'Home').click();
   await main(page).getByRole('button', { name: /^Workout/ }).click();
   const lift = (name: string) => main(page).getByRole('group', { name });
+  await liftsInKg(page);
   await lift('Back squat').getByLabel('Weight (kg)').fill('150');
   await lift('Bench press').getByLabel('Weight (kg)').fill('100');
   await lift('Romanian deadlift').getByLabel('Weight (kg)').fill('115');

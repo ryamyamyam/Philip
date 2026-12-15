@@ -1,6 +1,8 @@
 /** Story 29 (D-052): repository changes (transactional session updates). */
 import { describe, expect, it } from 'vitest';
-import { sameSessionExercise, saveWorkoutSession, updateWorkoutSession } from './repo';
+import { sameSessionExercise, saveWorkoutSession, setUpTraining, updateWorkoutSession } from './repo';
+import { barKgFrom, defaultBarIn, defaultUnit } from '../lib/training/plates';
+import { defaultDaysFor } from '../lib/training/schedule';
 import { buildSession } from '../lib/training/session';
 import { createSession } from '../lib/training/sessionLog';
 import { freshDb } from '../test/helpers';
@@ -68,5 +70,48 @@ describe('Story 29 item 4: updateWorkoutSession', () => {
   it('returns null for a session that is gone', async () => {
     const db = await freshDb();
     expect(await updateWorkoutSession('nope', (x) => x, db)).toBeNull();
+  });
+});
+
+describe('Story 29 items 9 and 11: setup', () => {
+  const base = { bar: { barKg: 20, plateUnit: 'kg' as const, plates: [25, 20] }, weightUnit: 'kg' as const, tms: { squat: 100 } };
+
+  it('fresh device: setup turns the strength board on', async () => {
+    const db = await freshDb();
+    await setUpTraining(base, db);
+    expect((await db.meta.get('extras'))?.value).toEqual({ strengthBoard: true });
+  });
+
+  it('an existing extras row is left as it is', async () => {
+    const db = await freshDb();
+    await db.meta.put({ key: 'extras', value: { strengthBoard: false, gyms: true } });
+    await setUpTraining(base, db);
+    expect((await db.meta.get('extras'))?.value).toEqual({ strengthBoard: false, gyms: true });
+  });
+
+  it('days a week and minutes are saved with the program', async () => {
+    const db = await freshDb();
+    await setUpTraining({ ...base, time: { days: defaultDaysFor(5), strengthMin: 50, cardioMin: 20 } }, db);
+    const p = (await db.trainingProgram.get('me'))!;
+    expect(p.trainingDays).toEqual(defaultDaysFor(5));
+    expect(p.trainingDays).toHaveLength(5);
+    expect(p.availability).toEqual({ strengthMin: 50, cardioMin: 20 });
+  });
+});
+
+describe('Story 29 item 5: bar in the plate unit', () => {
+  it('lb plates + 45 → 20.41 kg; kg + 20 → 20; 100 is not a bar', () => {
+    expect(barKgFrom(45, 'lb')).toBe(20.41);
+    expect(barKgFrom(20, 'kg')).toBe(20);
+    expect(barKgFrom(100, 'kg')).toBeNull();
+    expect(barKgFrom(100, 'lb')).toBeNull();
+    expect(barKgFrom(null, 'kg')).toBeNull();
+  });
+  it('one default for both switches: lb in US English, else kg', () => {
+    expect(defaultUnit('en-US')).toBe('lb');
+    expect(defaultUnit('en-GB')).toBe('kg');
+    expect(defaultUnit('zh-TW')).toBe('kg');
+    expect(defaultBarIn('lb')).toBe(45);
+    expect(defaultBarIn('kg')).toBe(20);
   });
 });

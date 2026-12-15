@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fresh, noHorizontalScroll, seedWeights, tab, openSettings } from './helpers';
+import { fresh, noHorizontalScroll, seedWeights, tab, openSettings, liftsInKg } from './helpers';
 
 /** Story 6 (T-020): training calendar, done stamp, delete log, goal day, training days. */
 const main = (page: Page) => page.getByRole('main');
@@ -19,6 +19,7 @@ async function atMonday(page: Page) {
 async function setUpAndStart(page: Page) {
   await openWorkout(page);
   const lift = (name: string) => main(page).getByRole('group', { name });
+  await liftsInKg(page);
   await lift('Back squat').getByLabel('Weight (kg)').fill('150');
   await lift('Bench press').getByLabel('Weight (kg)').fill('100');
   await lift('Romanian deadlift').getByLabel('Weight (kg)').fill('115');

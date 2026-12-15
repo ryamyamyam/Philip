@@ -1,5 +1,5 @@
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
-import { fresh, seedWeights, tab } from './helpers';
+import { fresh, seedWeights, tab, liftsInKg } from './helpers';
 
 /**
  * Story 8 (T-025): efficiency budgets. Chromium only (CDP). Numbers are printed as `PERF {...}`
@@ -93,6 +93,7 @@ test.describe('Efficiency budgets (Story 8)', () => {
     await tab(page, 'Home').click();
     await main(page).getByRole('button', { name: /^Workout/ }).click();
     const lift = (name: string) => main(page).getByRole('group', { name });
+    await liftsInKg(page);
     await lift('Back squat').getByLabel('Weight (kg)').fill('150');
     await lift('Bench press').getByLabel('Weight (kg)').fill('100');
     await lift('Overhead press').getByLabel('Weight (kg)').fill('50');

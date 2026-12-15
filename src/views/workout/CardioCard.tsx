@@ -19,6 +19,7 @@ export function CardioCard({
   budgetMin,
   onChange,
   onTreadmill,
+  simple = false,
 }: {
   cardio: CardioLog;
   cut: boolean;
@@ -27,6 +28,8 @@ export function CardioCard({
   onChange: (next: CardioLog) => void;
   /** Story 17 (OBS-A4F4B9): remember the machine Philip read (the default next time). */
   onTreadmill?: (m: Treadmill) => Promise<void> | void;
+  /** Story 28 (D-051): treadmill conversion is an extra; off = minutes, incline and speed only. */
+  simple?: boolean;
 }) {
   // Story 10 (OBS-E19B38): the speed is the machine's own number; Philip projects mph next to it.
   // Story 17 (OBS-A4F4B9): the incline too, when the machine's incline isn't already a %.
@@ -119,10 +122,10 @@ export function CardioCard({
       ) : (
         <div className={`set-row${cardio.done ? ' is-done' : ''}`}>
           <div className="cardio-fields">
-            <label className="field cardio-machine">
+            {!simple && <label className="field cardio-machine">
               <span className="field-label">{t17('tread.machine')}</span>
               <input className="input" value={name} maxLength={TREADMILL_LIMITS.nameChars} onChange={(e) => setName(e.target.value)} />
-            </label>
+            </label>}
             <label className="field">
               <span className="field-label">{t('cardio.minutes')}</span>
               <input className="input num" inputMode="numeric" value={min} placeholder={String(cardio.planMin)} onChange={(e) => edit(e.target.value, incline, speed)} />
@@ -142,7 +145,7 @@ export function CardioCard({
                 {t17('tread.inclinePct', { pct: cardio.inclinePct })}
               </p>
             )}
-            {canAsk ? (
+            {simple ? null : canAsk ? (
               <button type="button" className="btn btn-sm btn-secondary cardio-read" disabled={!name.trim() || asking} onClick={() => void ask()}>
                 {asking ? t17('tread.reading') : t17('tread.read')}
               </button>
@@ -162,7 +165,7 @@ export function CardioCard({
                 </button>
               </div>
             )}
-            {machine.scale !== 'mph' && (
+            {!simple && machine.scale !== 'mph' && (
               <p className="small muted num cardio-mph" aria-live="polite">
                 {(() => {
                   const mph = settingToMph(parse(speed), machine);

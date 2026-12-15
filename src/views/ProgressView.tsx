@@ -1,3 +1,4 @@
+import { useExtras } from '../features/extras/flags';
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Icon } from '../components/Icon';
 import { NamePlate } from '../components/NamePlate';
@@ -88,6 +89,7 @@ const STATUS_TONE: Record<WeightStatus, string> = {
  */
 export default function ProgressView() {
   defaultBodyOpen();
+  const extras = useExtras();
   const plans = useTargetPlans();
   const profile = useProfile();
   const entries = useWeightEntries();
@@ -159,11 +161,11 @@ export default function ProgressView() {
               </>
             )}
           </StatPanel>
-          <WeighIn lb={lb} unit={unit} onLogged={(date, kg) => setLogged((cur) => ({ n: (cur?.n ?? 0) + 1, date, kg }))} />
+          <WeighIn tapeOn={extras.measurements} lb={lb} unit={unit} onLogged={(date, kg) => setLogged((cur) => ({ n: (cur?.n ?? 0) + 1, date, kg }))} />
           {logged && loggedIn && latest && (
             <WeighInTake key={logged.n} plans={plans} profile={profile} entries={entries} today={today} unit={unit} toUnit={toUnit} latestKg={latest.weightKg} onDone={() => setLogged(null)} />
           )}
-          <Measurements entries={entries} />
+          {extras.measurements && <Measurements entries={entries} />}
           {entries.length > 0 && <WeightHistory entries={entries} fmtW={fmtW} unit={unit} />}
         </CollapsibleGroup>
         <CollapsibleGroup id="progress-strength" title={t('progress.strength')} lazy>
@@ -176,11 +178,13 @@ export default function ProgressView() {
           <GoalHistory unit={unit === 'lb' ? 'lb' : 'kg'} />
           <StrengthGoal />
         </CollapsibleGroup>
-        <CollapsibleGroup id="progress-estimate" title={t18('progress.estimate')} lazy>
-          <Suspense fallback={<div className="est-placeholder" aria-hidden="true" />}>
-            <ProgressEstimation />
-          </Suspense>
-        </CollapsibleGroup>
+        {extras.planTools && (
+          <CollapsibleGroup id="progress-estimate" title={t18('progress.estimate')} lazy>
+            <Suspense fallback={<div className="est-placeholder" aria-hidden="true" />}>
+              <ProgressEstimation />
+            </Suspense>
+          </CollapsibleGroup>
+        )}
       </div>
     </div>
   );
@@ -191,7 +195,7 @@ function signed(n: number): string {
   return n > 0 ? `+${v}` : n < 0 ? `−${v}` : v;
 }
 
-function WeighIn({ lb, unit, onLogged }: { lb: boolean; unit: string; onLogged: (date: string, kg: number) => void }) {
+function WeighIn({ lb, unit, onLogged, tapeOn }: { lb: boolean; unit: string; onLogged: (date: string, kg: number) => void; tapeOn: boolean }) {
   const toast = useToast();
   const today = todayYmd();
   const [value, setValue] = useState('');
@@ -246,8 +250,8 @@ function WeighIn({ lb, unit, onLogged }: { lb: boolean; unit: string; onLogged: 
           min={range.min}
           max={range.max}
         />
-        <NumberField label={t24('body.waist')} value={waist} onChange={(x) => { setWaist(x); setTapeError(null); }} error={tapeError} min={MEASURE_CM.min} max={MEASURE_CM.max} />
-        <NumberField label={t24('body.shoulders')} value={shoulders} onChange={(x) => { setShoulders(x); setTapeError(null); }} error={null} min={MEASURE_CM.min} max={MEASURE_CM.max} />
+        {tapeOn && <NumberField label={t24('body.waist')} value={waist} onChange={(x) => { setWaist(x); setTapeError(null); }} error={tapeError} min={MEASURE_CM.min} max={MEASURE_CM.max} />}
+        {tapeOn && <NumberField label={t24('body.shoulders')} value={shoulders} onChange={(x) => { setShoulders(x); setTapeError(null); }} error={null} min={MEASURE_CM.min} max={MEASURE_CM.max} />}
         <div className="field">
           <label className="field-label" htmlFor={dateId}>
             {t('entry.date')}

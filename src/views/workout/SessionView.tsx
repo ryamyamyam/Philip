@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useExtras } from '../../features/extras/flags';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { DialogBar } from '../../components/DialogBar';
 import { GymCharacter } from '../../components/GymCharacter';
@@ -511,6 +512,8 @@ function LiveSession({
   const alertSub = useMeta<StoredSubscription>(META.restAlertSub) ?? null;
   // Story 28 (D-051): the optional iPhone timer (a Shortcut), started inside the tap that starts the rest.
   const iphoneTimer = useMeta<{ on: boolean }>(IPHONE_TIMER_KEY)?.on === true;
+  // Story 28: gyms, machine photos and treadmill conversion are an extra (off by default).
+  const extras = useExtras();
   const push = pushConfig();
   const [timesUp, setTimesUp] = useState<{ endedAt: number; shownAt: number } | null>(null);
   const alertPending = useRef(false);
@@ -873,7 +876,7 @@ function LiveSession({
           {t('session.overTime')}
         </DialogBar>
       )}
-      {(program.gyms?.length ?? 0) > 0 && !session.editing && (
+      {extras.gyms && (program.gyms?.length ?? 0) > 0 && !session.editing && (
         <Suspense fallback={null}>
           <GymChip program={program} session={session} onChange={(g) => save({ ...session, gymId: g })} />
         </Suspense>
@@ -911,9 +914,9 @@ function LiveSession({
           unit={unit}
           bar={bar}
           onChange={(next) => editExercise(i, next)}
-          onMachine={ex.slot === 'main' ? undefined : () => setMachineOpen(machineOpen === i ? null : i)}
+          onMachine={ex.slot === 'main' || !extras.gyms ? undefined : () => setMachineOpen(machineOpen === i ? null : i)}
           machinePanel={
-            machineOpen === i || ex.machineId || lastMachine(ex) ? (
+            extras.gyms && (machineOpen === i || ex.machineId || lastMachine(ex)) ? (
               <Suspense fallback={null}>
                 {machineOpen === i ? (
                   <MachinePicker program={program} ex={ex} gymId={gymId} onPicked={(m, r) => pickMachine(i, m?.id ?? null, r)} onClose={() => setMachineOpen(null)} />
@@ -951,7 +954,7 @@ function LiveSession({
         />
       ))}
       <Suspense fallback={null}>
-        <CardioCard cardio={cardio} cut={cycle.phase === 'lose'} treadmill={program.treadmill} budgetMin={program.availability?.strengthMin ?? SESSION_BUDGET_MIN} onChange={(next) => save({ ...session, cardio: next })} onTreadmill={(m) => updateTrainingProgram({ treadmill: m })} />
+        <CardioCard simple={!extras.gyms} cardio={cardio} cut={cycle.phase === 'lose'} treadmill={program.treadmill} budgetMin={program.availability?.strengthMin ?? SESSION_BUDGET_MIN} onChange={(next) => save({ ...session, cardio: next })} onTreadmill={(m) => updateTrainingProgram({ treadmill: m })} />
       </Suspense>
       <section className="card stack-sm" aria-label={tp('session.dayNote')}>
         <NoteField label={tp('session.dayNote')} value={session.note ?? ''} savedAt={session.noteSavedAt ?? null} testId="day-note" onSave={(note) => save({ ...session, note, noteSavedAt: Date.now() })} />

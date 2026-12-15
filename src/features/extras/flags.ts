@@ -1,0 +1,22 @@
+/**
+ * Story 28 (D-051): "Extra features". Owner feedback: the app looked overwhelming at the gym, so the
+ * extras are hidden until switched on in Settings › App › Extra features. Off only hides the screens
+ * and buttons: data, history and the engine's defaults stay as they are, and switching back on shows
+ * everything again. Device setting (meta `extras`, not in backups). All off by default (owner's choice).
+ */
+import { useMeta } from '../../hooks/useData';
+
+export const EXTRAS_KEY = 'extras';
+
+export const EXTRA_IDS = ['strengthBoard', 'gyms', 'planTools', 'measurements', 'calibration'] as const;
+export type ExtraId = (typeof EXTRA_IDS)[number];
+export type Extras = Record<ExtraId, boolean>;
+
+export const DEFAULT_EXTRAS: Extras = { strengthBoard: false, gyms: false, planTools: false, measurements: false, calibration: false };
+
+export const readExtras = (stored: Partial<Extras> | null | undefined): Extras => ({ ...DEFAULT_EXTRAS, ...(stored ?? {}) });
+
+/** The switches as they stand (defaults while the meta row loads or is absent). */
+export function useExtras(): Extras {
+  return readExtras(useMeta<Partial<Extras>>(EXTRAS_KEY));
+}

@@ -44,8 +44,8 @@ async function startCycleOne(page: Page) {
 
 const openAsk = async (page: Page) => {
   await tab(page, 'Home').click();
-  await main(page).getByRole('button', { name: 'Ask Philip' }).click();
-  await expect(page.getByRole('heading', { name: 'Ask Philip', level: 1 })).toBeVisible();
+  await main(page).getByRole('button', { name: 'Talk to Philip' }).click();
+  await expect(page.getByRole('heading', { name: 'Talk to Philip', level: 1 })).toBeVisible();
 };
 const replan = (page: Page) => main(page).getByRole('button', { name: 'Update goals' });
 

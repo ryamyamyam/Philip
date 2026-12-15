@@ -168,7 +168,7 @@ function OwnSession({ session, sessions, unit }: { session: WorkoutSession; sess
         </button>
       )}
       {restEnds !== null && (
-        <div className="own-rest" role="timer" aria-live="off">
+        <div className="rest-bar" role="timer" aria-live="off">
           <span className="num">{to('rest', { time: fmtRest(left) })}</span>
           <button
             type="button"
@@ -252,7 +252,10 @@ function OwnCard({
             bodyweight={bw}
             timed={!!info.timed}
             unit={unit}
-            onChange={(kg, reps) => onChange({ ...ex, actual: ex.actual.map((x, k) => (k === j ? { ...x, kg, reps } : x)) })}
+            onChange={(kg, reps) =>
+              // A weight typed on a set carries to the later sets that have none yet.
+              onChange({ ...ex, actual: ex.actual.map((x, k) => (k === j ? { ...x, kg, reps } : k > j && !x.done && x.kg === null && kg !== null ? { ...x, kg } : x)) })
+            }
             onTick={() => {
               const nowDone = !a.done;
               if (nowDone && !canTick(a, bw)) return;
@@ -306,6 +309,11 @@ function SetRow({
 }) {
   const [w, setW] = useState(() => inputValue(kg, unit));
   const [r, setR] = useState(() => (reps === null ? '' : String(reps)));
+  const wRef = useRef<HTMLInputElement>(null);
+  // A weight carried in from an earlier set shows here (never while he is typing in this box).
+  useEffect(() => {
+    if (document.activeElement !== wRef.current) setW(inputValue(kg, unit));
+  }, [kg, unit]);
   const commit = (ws: string, rs: string) => {
     const wv = parseDecimal(ws);
     const rv = parseDecimal(rs);
@@ -318,6 +326,7 @@ function SetRow({
       <label className="field">
         <span className="field-label">{to('weight', { unit })}</span>
         <input
+          ref={wRef}
           className="input num"
           inputMode="decimal"
           value={w}

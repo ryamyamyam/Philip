@@ -15,6 +15,7 @@ A tiny Cloudflare Worker that sends the "Time's up." notification when a rest ti
 |---|---|---|---|
 | `PUT` | `/timer` | `{ subscription, fireAt, title, body }` | Replaces this device's pending timer. `fireAt` must be within 15 minutes. |
 | `DELETE` | `/timer` | `{ endpoint }` | Cancels it. |
+| `GET` | `/health` | — | Story 28: public facts for the app's "Check notifications" (version, routes, origin match, start of the public VAPID key, private key set). Any origin may read it. |
 
 **Guards:**
 - Only `ALLOWED_ORIGIN` may call the Worker (CORS plus an Origin check).
@@ -22,6 +23,8 @@ A tiny Cloudflare Worker that sends the "Time's up." notification when a rest ti
 - Text is capped at 120 characters.
 - Each device gets 120 requests an hour.
 - Requests over 4 KB are refused.
+
+**After Story 28:** redeploy once (`cd push-worker && npm run deploy`) so the app's check finds `/health`.
 
 ## One-time setup (owner)
 

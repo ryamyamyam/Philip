@@ -13,8 +13,12 @@ function serviceWorker(): Plugin {
     name: 'philip-service-worker',
     apply: 'build',
     generateBundle(_options, bundle) {
-      const files = Object.keys(bundle).filter((f) => !f.endsWith('.map'));
-      const publicFiles = ['manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'favicon.svg'];
+      // Story 28 (D-051): not precached, fetched (and then cached by the service worker) only when used:
+      // the accented-letters subset of the pixel font (English copy never needs it; a typed food name with
+      // an accent loads it on demand) and the 512 px install icon (read by iOS at install, not offline).
+      const notPrecached = (f: string) => /latin-ext-.*\.woff2$/.test(f);
+      const files = Object.keys(bundle).filter((f) => !f.endsWith('.map') && !notPrecached(f));
+      const publicFiles = ['manifest.webmanifest', 'icon-192.png', 'apple-touch-icon.png', 'favicon.svg'];
       const precache = ['./', ...files.map((f) => `./${f}`), ...publicFiles.map((f) => `./${f}`)];
       const version = createHash('sha256').update(precache.join('|') + Date.now()).digest('hex').slice(0, 12);
       const template = readFileSync(new URL('./src/sw-template.js', import.meta.url), 'utf8');

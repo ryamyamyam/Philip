@@ -1,7 +1,7 @@
 /**
  * Story 23 (D-046 addendum): reminders through the push Worker (meals not logged, workout still open). The
  * Worker keeps the settings and Philip's lines, which meals were logged today and the last set time;
- * no food or lift data. Every call is fire-and-forget with a 3 s timeout: offline means no reminder
+ * no food or lift data. Every call is fire-and-forget with a 6 s timeout: offline means no reminder
  * change, and the next app open sends the settings again (`resyncReminders`).
  */
 import { db } from '../../db/db';
@@ -45,7 +45,7 @@ async function call(path: string, method: string, body: unknown): Promise<boolea
   const cfg = pushConfig();
   if (!cfg) return false;
   const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), 3000);
+  const timer = setTimeout(() => ctl.abort(), 6000);
   try {
     const res = await fetch(`${cfg.url}${path}`, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctl.signal });
     return res.ok;

@@ -1,0 +1,9 @@
+/* Story 28 (D-051): the notification check's steps (loaded with the settings chunk). Tokens only. */
+.push-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1, 4px); }
+.push-steps li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; padding: 6px 8px; border: 2px solid var(--color-border-strong); background: var(--color-surface); }
+.push-steps li.ok .push-step-state { color: var(--color-success); }
+.push-steps li.bad { border-color: var(--color-danger); background: var(--color-danger-soft); }
+.push-steps li.bad .push-step-state { color: var(--color-danger); }
+.push-steps li p { grid-column: 1 / -1; margin: 0; overflow-wrap: anywhere; }
+.push-step-state { font-weight: 700; }
+.push-howto { margin: 0; padding-inline-start: 1.4em; }

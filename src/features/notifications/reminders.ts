@@ -4,9 +4,9 @@
  * no food or lift data. Every call is fire-and-forget with a 3 s timeout: offline means no reminder
  * change, and the next app open sends the settings again (`resyncReminders`).
  */
-import { db } from '../db/db';
-import { todayYmd } from '../lib/date';
-import { t23r, type S23RKey } from '../i18n/s23reminders';
+import { db } from '../../db/db';
+import { todayYmd } from '../../lib/date';
+import { t23r, type S23RKey } from './internal/i18n';
 import { pushConfig, scheduleRestAlert, type PushConfig, type StoredSubscription } from './restPush';
 
 /** Device setting in `meta` (not in backups, like the push subscription). */

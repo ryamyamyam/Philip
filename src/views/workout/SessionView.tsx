@@ -12,7 +12,7 @@ import { exerciseHistory } from '../../lib/coach/brief';
 import { useCycles, useMeta, useProfile, useWeightEntries, useWorkoutSessions } from '../../hooks/useData';
 import { historyFor, loadProfileFrom, roundingFor, sessionLoadCheck, traitsOf } from '../../lib/playbook/loadContext';
 import { pushback } from '../../lib/playbook/loads';
-import { beep, cancelRestAlert, pushConfig, type StoredSubscription } from '../../services/restPush';
+import { beep, cancelRestAlert, pushConfig, type StoredSubscription } from '../../features/notifications/restPush';
 import { newId } from '../../db/db';
 import type { ActualSet, CycleRecord, SessionExercise, TmRecord, TrainingProgram, WorkoutSession } from '../../db/types';
 import { incrementKg, roundToStep } from '../../lib/training/plates';
@@ -31,10 +31,10 @@ import { applyOrder, orderOf } from '../../lib/training/order';
 // Story 22: lazy, so the workout chunk has room (D-030 budgets).
 const ReorderList = lazy(() => import('./ReorderList'));
 // Story 23 (D-046 addendum): reminders service (meals, workout still open, the 10 s rest alert).
-const reminders = () => import('../../services/reminders');
+const reminders = () => import('../../features/notifications/reminders');
 // Story 23 (D-046): gym chip, "When did you leave?", end time, machine picker and calibration line.
-const S23 = () => import('./Story23');
-const PairLine = lazy(() => import('./Story24'));
+const S23 = () => import('./SessionParts');
+const PairLine = lazy(() => import('./PairLine'));
 const GymChip = lazy(() => S23().then((m) => ({ default: m.GymChip })));
 const LeaveAsk = lazy(() => S23().then((m) => ({ default: m.LeaveAsk })));
 const FinishTime = lazy(() => S23().then((m) => ({ default: m.FinishTime })));
@@ -74,7 +74,7 @@ import { UnitSwitch } from './SetupView';
 import { fmtBoth, fmtIn, fromDisplay, fmtRest } from './units';
 import { useCloudPaired } from '../../hooks/useCoach';
 import { t22 } from '../../i18n/s22';
-import { useS27 } from './useS27';
+import { useCheckinChunk } from './useCheckinChunk';
 
 const LIFT_KEY: Record<LiftId, StringKey> = { squat: 'exercise.squat', bench: 'exercise.bench', rdl: 'exercise.rdl', ohp: 'exercise.ohp' };
 
@@ -459,7 +459,7 @@ function LiveSession({
   /** Story 27 (OBS-62FA80): Philip's line after a first-time estimate was re-set from the first set. */
   const [calNote, setCalNote] = useState<{ index: number; text: string } | null>(null);
   // Story 27 (D-050): its fixes load with the session (own lazy chunk); null only for the first moment.
-  const s27 = useS27();
+  const s27 = useCheckinChunk();
   const [restEnds, setRestEnds] = useState<number | null>(null);
   // Story 8: the header only shows whole minutes, so the session itself ticks once a minute.
   const now = useNow(60_000);

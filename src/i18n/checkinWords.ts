@@ -4,7 +4,7 @@
  */
 import type { Vars } from './index';
 
-export const s27wStrings = {
+export const checkinWordStrings = {
   // OBS-62FA80: a first-time estimate is re-set from the first set
   'cal.reset': 'Now I know where you stand on this one. Rest of the sets: {w} × {reps}.',
   'cal.same': 'Right on my guess. Keep it rolling.',
@@ -37,9 +37,9 @@ export const s27wStrings = {
   'rest.more': 'Noted. 30 seconds more rest on the sets left here, and I will look at your rest after the workout.',
 } as const;
 
-export type S27WKey = keyof typeof s27wStrings;
+export type CheckinWordKey = keyof typeof checkinWordStrings;
 
-export function t27w(key: S27WKey, vars?: Vars): string {
-  const s: string = s27wStrings[key];
+export function t27w(key: CheckinWordKey, vars?: Vars): string {
+  const s: string = checkinWordStrings[key];
   return vars ? s.replace(/\{(\w+)\}/g, (m, n: string) => (n in vars ? String(vars[n]) : m)) : s;
 }

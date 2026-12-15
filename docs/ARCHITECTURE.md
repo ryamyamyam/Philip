@@ -179,7 +179,7 @@ Pure modules, all tested: `program.ts` (blocks, waves, deload, RDL caps, TM prog
 - **Calendar:** `workout/WorkoutCalendar.tsx` — cells (stamp / lift tag / goal flower via `components/PixelStamp.tsx`) and a day box (done, resume, start, planned, goal with the cycle goal snapshot, past logs with Delete log; finished cycles locked).
 - **Delete + undo:** `repo.applyReview(sessionId, changes)` records `reviewApplied`; `repo.deleteWorkoutSession(id)` appends `undo` TM rows, lowers `cycle.restBonusSec`, deletes the row (`LockedSessionError` outside the current cycle). `repo.setTrainingDays`.
 - **Starting weights:** `lib/training/startLoad.ts` (`startRule`, `startingKg`, rounding down) feeds `session.ts#accessory` when an exercise has no log; `program.ts#nextTargetReps`. `sessionLog.ts#swapInSession` swaps one accessory until its first set is ticked.
-- **Rest alerts:** `services/restPush.ts` (config from `VITE_PUSH_URL`/`VITE_PUSH_VAPID_KEY`, subscribe, `scheduleRestAlert`/`cancelRestAlert` with a 3 s timeout, `beep`). The service worker handles `push` (type `rest`) and `notificationclick`. Server: `push-worker/` (Cloudflare Worker + Durable Object alarm; see its README).
+- **Rest alerts:** `features/notifications/restPush.ts` (config from `VITE_PUSH_URL`/`VITE_PUSH_VAPID_KEY`, subscribe, `scheduleRestAlert`/`cancelRestAlert` with a 3 s timeout, `beep`). The service worker handles `push` (type `rest`) and `notificationclick`. Server: `push-worker/` (Cloudflare Worker + Durable Object alarm; see its README).
 
 ## Philip's memory (Story 9, D-031)
 
@@ -200,7 +200,7 @@ Pure modules, all tested: `program.ts` (blocks, waves, deload, RDL caps, TM prog
 
 Two destinations, both optional; the app works fully offline without them:
 - **Gemini** (`services/foodAnalysis/gemini.ts`), with the owner's key. Since Story 9 coaching prompts carry Philip's brief (training history, notes, recent chats, and body/food data unless switched off).
-- **Rest-alert Worker** (`services/restPush.ts` → `push-worker/`), only when Rest alerts are on: the push subscription, the rest end time and the next-set text. Apple/Google/Mozilla push services deliver the notification.
+- **Rest-alert Worker** (`features/notifications/restPush.ts` → `push-worker/`), only when Rest alerts are on: the push subscription, the rest end time and the next-set text. Apple/Google/Mozilla push services deliver the notification.
 
 ## Offline / PWA
 
@@ -273,7 +273,7 @@ These are the seams that keep parallel work safe. Changing any of them is an arc
 - **Time away:** `lib/training/breaks.ts` (PB-9.1 tiers `pb9For`, `gapToAsk`, `activeReentry`, `applyReentry`, `inBreak`), `PB_BREAK` in `rules.ts`, writes in `db/breakRepo.ts` (`previewBreak`, `logBreak`, `undoBreak`, `dismissGap`). `planDates` takes `breaks`. UI: `views/workout/TimeAway.tsx` (lazy: `AwayPrompt`, `TimeAwayPanel`, `BreaksCard` in Cycle plan); calendar BREAK tag; session start line; projection re-entry. `goalCheck#goalEvent` is quiet on break days; `coach/brief.ts` lists breaks.
 - **Units:** `projectionData#useProjection` returns the program in the switch's unit for display; `StrengthPanel` / `StrengthGoal` read `profile.unitPrefs.weight`.
 - **Charts:** `StrengthPanel#LiftChart` (scale, PR reference line, legend, break band). Panel « » only with tabs (`components.css`).
-- **Strings:** lazy packs `i18n/s19.ts` (`t19`), `i18n/s19away.ts` (`ta`); technique cues `i18n/cues.ts` (lazy, cached in `ExerciseCard`).
+- **Strings:** lazy packs `i18n/s19.ts` (`t19`), `i18n/away.ts` (`ta`); technique cues `i18n/cues.ts` (lazy, cached in `ExerciseCard`).
 
 
 ## Story 20 (D-043)
@@ -306,20 +306,20 @@ These are the seams that keep parallel work safe. Changing any of them is an arc
 
 ## Story 23 (D-046)
 - **End time:** `ActualSet.doneAt` stamped in `ExerciseCard#setActual`. `lib/training/machines.ts` (light, in the workout chunk): `LEAVE_ASK_MIN`, `shouldAskLeave`, `defaultGymId`, `barAt`, `memoryKey`, `photoKey`. `lib/training/machineCalc.ts` (Story 23 chunk): `suggestedEnd`, `lastDoneAt`, `endFromClock`, `clockOf`. `SessionView` shows `LeaveAsk` and passes `FinishTime` into `FinishCheck` (`endField`, `yesDisabled`); `finish()` uses the chosen time; a reopened log can change its `finishedAt`.
-- **Gyms:** `TrainingProgram.gyms/gymId`, `WorkoutSession.gymId`; new sessions start at `defaultGymId`; `GymChip` (lazy) on the session screen; `barAt` gives the gym's plate set to every rounding in the session. Settings › Training › Gyms: `views/workout/GymSettings.tsx` (lazy) + `db/gymSettingsRepo.ts`, strings `i18n/s23gym.ts`.
-- **Machines (PB-8.6):** `TrainingProgram.machines/machineLast`, photos in `meta` (`machinePhoto:<id>`). Workout side: `db/gymRepo.ts` (`addMachine`, `pickMachine`, `forgetMachineChoice`, `setMachineRatio`, `machinePhoto`, `setCurrentGym`), `views/workout/Story23.tsx` (`MachinePicker`, `MachineLine`, `GymChip`, `LeaveAsk`, `FinishTime`; re-exports `onMachine/offMachine/feelerFrom/setMachineRatio` for `SessionView`, which loads them on demand). `machineCalc.ts#onMachine/offMachine/feelerRatio/feelerFrom/machinesFor`. `ExerciseCard` props `onMachine`, `machinePanel`.
+- **Gyms:** `TrainingProgram.gyms/gymId`, `WorkoutSession.gymId`; new sessions start at `defaultGymId`; `GymChip` (lazy) on the session screen; `barAt` gives the gym's plate set to every rounding in the session. Settings › Training › Gyms: `views/workout/GymSettings.tsx` (lazy) + `db/gymSettingsRepo.ts`, strings `i18n/gyms.ts`.
+- **Machines (PB-8.6):** `TrainingProgram.machines/machineLast`, photos in `meta` (`machinePhoto:<id>`). Workout side: `db/gymRepo.ts` (`addMachine`, `pickMachine`, `forgetMachineChoice`, `setMachineRatio`, `machinePhoto`, `setCurrentGym`), `views/workout/SessionParts.tsx` (`MachinePicker`, `MachineLine`, `GymChip`, `LeaveAsk`, `FinishTime`; re-exports `onMachine/offMachine/feelerFrom/setMachineRatio` for `SessionView`, which loads them on demand). `machineCalc.ts#onMachine/offMachine/feelerRatio/feelerFrom/machinesFor`. `ExerciseCard` props `onMachine`, `machinePanel`.
 - **Progress:** `sessionLog.ts#forProgress` (single place): used by `lastSetsFor/lastSessionIdFor/countsForProgress`, `loadContext#historyFor`, `strength/e1rm.ts#sessionE1rm/lastWeekLine`, `StrengthStrip`, `projection.ts`.
 - **Backup:** `trainingBackup.ts` validates the new fields and `machinePhotos` (JPEG/PNG data URLs only); `exportTraining` reads photos from `meta`; `restoreTraining` writes them (replace clears old ones). `backup.ts` export/restore transactions include `meta`.
-- **Strings:** `i18n/s23.ts` (`t23`, Story 23 chunk) and `i18n/s23gym.ts` (`t23g`, GymSettings chunk).
+- **Strings:** `i18n/s23.ts` (`t23`, Story 23 chunk) and `i18n/gyms.ts` (`t23g`, GymSettings chunk).
 
 ## Story 23, reminders (D-046 addendum)
 - **Worker:** `push-worker/src/reminders.js` (`checkConfig`, `zoned`, `atLocal`, `mealEvents`, `due`, `checkMeal`, `checkWorkout`, `prune`; types in `reminders.d.ts` for the app's contract test); `index.js` `remindersRoute` + `Reminders` Durable Object (binding `REMINDERS`, migration `v3`). `/timer` passes `silent`.
-- **App:** `services/reminders.ts` (settings in `meta` `reminders`, `configBody`, `saveReminders`, `resyncReminders`, `mealLogged`, `workoutPing`, `stopReminders`, `scheduleRest`), strings `i18n/s23reminders.ts` (`t23r`). `components/reminderHook.ts#watchMeals` (Dexie hook, from `PlaybookWatcher`). `SessionView` loads the service on demand for the rest push, ticked sets, finish and discard. `views/ReminderSettings.tsx` (lazy, in Training › Rest). `restPush.scheduleRestAlert(…, silent)`. `sw-template.js`: `type: 'reminder'`, `silent`, every push shown.
+- **App:** `features/notifications/reminders.ts` (settings in `meta` `reminders`, `configBody`, `saveReminders`, `resyncReminders`, `mealLogged`, `workoutPing`, `stopReminders`, `scheduleRest`), strings `features/notifications/internal/i18n.ts` (`t23r`). `features/notifications/reminderHook.ts#watchMeals` (Dexie hook, from `PlaybookWatcher`). `SessionView` loads the service on demand for the rest push, ticked sets, finish and discard. `features/notifications/ReminderSettings.tsx` (lazy, in Training › Rest). `restPush.scheduleRestAlert(…, silent)`. `sw-template.js`: `type: 'reminder'`, `silent`, every push shown.
 - **Leave question:** `machines.ts#shouldAskLeave` also after `IDLE_ASK_MIN` (30) since the last ticked set.
 
 ## Story 24 (D-047)
 - **Movers:** `lib/training/movers.ts` (eager, small): `moverOf` (pattern from the menu row + `OWN` exceptions; own exercises by their row), `restClass` / `restFor` (PB-5.6), `canPair` / `pairIndexes` (PB-5.7). `session.ts`: accessories rest by type; `SessionInput.dropOffs` (PB-4.10: +30 s, two in a row one set fewer, `Prescribed.dropOff`); `estimateSeconds` pairs accessories in slot order (any slots, not only A1/A2).
-- **Session log:** `sessionLog.ts#pairUp` (in his order; skips main, `continues`, `single`, skipped, ended; split pairs), `partnerOf`, `splitPairs` (from this cycle's logs), `dropOffsFor`, `hardReps`, `droppedOff`, `hardSetCount`. `createSession(…, { split })`. `SessionView#restAfter` (first of a pair: no timer while the partner has sets left; second: the round's rest), `splitPair`; reorder and swaps call `pairUp`. Card line: lazy `views/workout/Story24.tsx` via `ExerciseCard.extra`.
+- **Session log:** `sessionLog.ts#pairUp` (in his order; skips main, `continues`, `single`, skipped, ended; split pairs), `partnerOf`, `splitPairs` (from this cycle's logs), `dropOffsFor`, `hardReps`, `droppedOff`, `hardSetCount`. `createSession(…, { split })`. `SessionView#restAfter` (first of a pair: no timer while the partner has sets left; second: the round's rest), `splitPair`; reorder and swaps call `pairUp`. Card line: lazy `views/workout/PairLine.tsx` via `ExerciseCard.extra`.
 - **Focus:** `Muscle` has `lats` and `midBack` (no `back`); `rowMuscle` D2-A1 mid back, D4-A1 lats; `muscleOf` reads the mover in back rows; `FOCUS_POOL.lats/midBack`; upper chest uses `low-to-high-cable-fly`. `lib/training/focusMigrate.ts` (lazy): `migrateFocus`, `migrateStoredFocus` (from `PlaybookWatcher`); `trainingBackup.focus` accepts `back` and migrates. `FocusSetting.replan` → a line in Focus, the Cycle plan card and Settings › Training until confirmed. `focus.ts#hardWeek` → Focus "Last 7 days: hard sets".
 - **Goals:** `views/goal/rateText.ts` (pace vs band), used by `GoalSheet` (+ "Use <date> instead") and `UpdateGoalsSheet`; `views/goal/RateCheck.tsx` (lazy, Progress › Goals, `meta` `rateCheck24`).
 - **Body:** `WeightEntry.waistCm`, `shoulderCm` (`MEASURE_CM`); `logWeight(…, tape)`; Progress weigh-in fields + `Measurements` panel.
@@ -343,12 +343,12 @@ These are the seams that keep parallel work safe. Changing any of them is an arc
 
 ## Story 27 (D-050)
 - **QA share:** `modules/qa-feedback/prompt/shareFiles.ts#loadPromptScreenshots` (loaded with the prompt builder) reads a prompt's screenshots from `prompt.observationIds`, never the Inbox selection.
-- **Check-in additions:** `lib/training/checkin27.ts` (`usefulLoadOptions`, `lightestOptions`, `isFirstEstimateSet`, `estimateCalibration`, `noteLoad`, `needMoreTime`), `lib/training/whyLine.ts`, words in `i18n/s27w.ts`; loaded together as `views/workout/story27.ts` through `useS27()` (own lazy chunk). `TodayChange` gains `calibrate` and `setKg`; `SessionExercise.restMore`; `reviewSession` reads it.
+- **Check-in additions:** `lib/training/checkinLoads.ts` (`usefulLoadOptions`, `lightestOptions`, `isFirstEstimateSet`, `estimateCalibration`, `noteLoad`, `needMoreTime`), `lib/training/whyLine.ts`, words in `i18n/checkinWords.ts`; loaded together as `views/workout/checkinChunk.ts` through `useCheckinChunk()` (own lazy chunk). `TodayChange` gains `calibrate` and `setKg`; `SessionExercise.restMore`; `reviewSession` reads it.
 - **Workout chunks:** `PlanView` and `CardioCard` are lazy (`cardioValue` moved to `views/workout/cardioValue.ts`).
-- **Push health:** `services/pushHealth.ts` (`checkPush`, `browserPush`), `reminders.ts#healAndResync` (from `components/reminderHook.ts`), meta `pushHealth`; the service worker posts `{ type: 'push-seen' }` to open windows on each push; Settings › Rest alerts shows the test result and Reconnect.
+- **Push health:** `features/notifications/pushHealth.ts` (`checkPush`, `browserPush`), `reminders.ts#healAndResync` (from `features/notifications/reminderHook.ts`), meta `pushHealth`; the service worker posts `{ type: 'push-seen' }` to open windows on each push; Settings › Rest alerts shows the test result and Reconnect.
 - **Time away:** `PB_BREAK.askAfterDays` 2; Home's Philip line `home.line.away` / `home.awayAction` (gap check imported after the first paint).
 - **Weigh-in:** `ProgressView#WeighInTake` applies `refreshPlan` on mount once per weigh-in (keyed by a counter, shown when the live list has the new entry), Undo appends the previous plan effective today.
 - **Enter yourself:** route `mealsType` (`#/meals/type`, lazy `views/TypeFoodView.tsx`, `views/SuggestBox.tsx`), `lib/foodSuggest.ts`, `lib/keyboard.ts`. `AddPanel` takes `renderBox` and `onReview`.
 - **Home Strength board:** `views/home/TodayLine.tsx#LiftChart` draws at the measured width (`useWidth`, ResizeObserver).
-- **Words:** `i18n/s27.ts` (Settings, Progress, Enter yourself), `i18n/s27w.ts` (workout).
+- **Words:** `i18n/s27.ts` (Settings, Progress, Enter yourself), `i18n/checkinWords.ts` (workout).
 

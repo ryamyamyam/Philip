@@ -4,14 +4,14 @@
  * the rest push comes 10 s early.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { db } from '../db/db';
-import { addFoodEntry } from '../db/repo';
-import { todayYmd } from '../lib/date';
-import { s23reminderStrings } from '../i18n/s23reminders';
+import { db } from '../../db/db';
+import { addFoodEntry } from '../../db/repo';
+import { todayYmd } from '../../lib/date';
+import { s23reminderStrings } from './internal/i18n';
 import { configBody, DEFAULT_REMINDERS, mealLogged, readReminders, REMINDERS_KEY, resyncReminders, saveReminders, scheduleRest, workoutPing } from './reminders';
-import { watchMeals } from '../components/reminderHook';
+import { watchMeals } from './reminderHook';
 // The Worker's validator (plain JS, no deps).
-import { checkConfig, due } from '../../push-worker/src/reminders.js';
+import { checkConfig, due } from '../../../push-worker/src/reminders.js';
 
 const sub = { endpoint: 'https://web.push.apple.com/QWER', keys: { p256dh: 'BP'.padEnd(87, 'A'), auth: 'A'.repeat(22) } };
 const calls: { url: string; method: string; body: Record<string, unknown> }[] = [];

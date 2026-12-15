@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { markPlaybookFresh, needsPlaybookUpdate, type UpdateKind } from '../db/playbookRepo';
 import { useUI } from '../ui';
-import { watchMeals } from './reminderHook';
+import { watchMeals } from '../features/notifications/reminderHook';
 
 /**
  * Story 16 §3.2: on the first launch of 0.16.1, an install with a plan or a program gets the

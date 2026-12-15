@@ -6,7 +6,7 @@ import { dismissGap, logBreak, previewBreak, undoBreak, type BreakPreview } from
 import type { CycleRecord, TrainingProgram, WorkoutSession, YMD } from '../../db/types';
 import { t20 } from '../../i18n/s20';
 import { t } from '../../i18n';
-import { ta, type S19AwayKey } from '../../i18n/s19away';
+import { ta, type AwayKey } from '../../i18n/away';
 import { addDays, daysBetween, todayYmd, toYmd } from '../../lib/date';
 import { fmtDate } from '../../lib/format';
 import { breakDays, gapToAsk, pastGaps, UNDO_MS, type BreakActivity, type BreakChoice, type BreakRange } from '../../lib/training/breaks';
@@ -84,7 +84,7 @@ export function TimeAwayPanel({ cycle, initial, onClose }: { cycle: CycleRecord;
   };
 
   const back = preview?.back ?? 0;
-  const tierLine = preview ? ta(`away.tier.${preview.tier}` as S19AwayKey, { n: preview.reentry?.sessions ?? 0 }) : null;
+  const tierLine = preview ? ta(`away.tier.${preview.tier}` as AwayKey, { n: preview.reentry?.sessions ?? 0 }) : null;
   return (
     <section className="card stack-sm" aria-labelledby={`${id}-h`} data-testid="time-away">
       <h2 id={`${id}-h`}>{ta('away.title')}</h2>

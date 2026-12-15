@@ -4,8 +4,8 @@
  * PlaybookWatcher (lazy), so nothing is added to the first screen (D-030). The reminder service itself
  * loads on demand.
  */
-import { db } from '../db/db';
-import { todayYmd } from '../lib/date';
+import { db } from '../../db/db';
+import { todayYmd } from '../../lib/date';
 
 let on = false;
 
@@ -15,9 +15,9 @@ export function watchMeals(): void {
   db.foodEntries.hook('creating', (_key, entry) => {
     if (entry.date !== todayYmd() || entry.meal === 'snack') return;
     // After the write's transaction; a network call never runs inside it.
-    setTimeout(() => void import('../services/reminders').then((m) => m.mealLogged(entry.date, entry.meal)), 0);
+    setTimeout(() => void import('./reminders').then((m) => m.mealLogged(entry.date, entry.meal)), 0);
   });
   // Each app open: the push subscription is checked and renewed if iOS dropped it (Story 27), then the
   // settings (time zone, wording) and meals already logged today (offline logs) go to the Worker.
-  setTimeout(() => void import('../services/reminders').then((m) => m.healAndResync()), 3000);
+  setTimeout(() => void import('./reminders').then((m) => m.healAndResync()), 3000);
 }

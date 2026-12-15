@@ -3,9 +3,9 @@
  * is sent to the push Worker; offline, the next app open sends it.
  */
 import { useEffect, useState } from 'react';
-import { useToast } from '../components/Toast';
-import { t23r, type S23RKey } from '../i18n/s23reminders';
-import { MEALS, readReminders, saveReminders, type ReminderSettings as Settings } from '../services/reminders';
+import { useToast } from '../../components/Toast';
+import { t23r, type S23RKey } from './internal/i18n';
+import { MEALS, readReminders, saveReminders, type ReminderSettings as Settings } from './reminders';
 
 export default function ReminderSettings({ alertsOn }: { alertsOn: boolean }) {
   const toast = useToast();

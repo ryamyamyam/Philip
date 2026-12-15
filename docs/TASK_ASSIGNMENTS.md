@@ -11,6 +11,7 @@ Base branch for new work: `main`.
 
 | ID | Feature | Role | Status | Branch | Depends on |
 |---|---|---|---|---|---|
+| T-036 | Story 29 optimizations: 17 fixes from the 0.28.1 code review (D-052) | Core | In progress | `story-29-optimizations` | `main` @ `1c516a0` |
 | T-035 | Story 17 QA batch: gym-day food, TDEE, treadmill read, bodyweight progression, lift swaps, today's line (D-040) | Core + Feature + QA | Ready for owner review (WebKit on the Mac pending) | `feat/T-035-qa-batch` | `main` @ `04d250b` |
 | T-034 | Story 16 Philip's Playbook, sane loads, notes, strength on track (D-039) | Core + Feature + QA | Ready for owner review (WebKit on the Mac pending) | `feat/T-034-playbook` | `main` @ `c5eba7d` |
 | T-028 | Story 11 goal reached → next goal → Philip's plan; Philip in the cloud (D-034) | Core + Feature + QA | Ready for owner review | `feat/T-028-next-goal` | `main` @ `1130a6f` |
@@ -30,6 +31,16 @@ Base branch for new work: `main`.
 | T-009 | Design system v2 (handheld-RPG look): tokens, components, Today, Progress, Settings, Targets, QA theme, docs | Feature (+ shared files, owner-approved) | Ready for owner review on device | `feat/T-009-design-system` | — |
 
 ---
+
+### T-036 — Story 29: optimizations from the 0.28.1 code review (D-052)
+- **Role:** Core Development (owner approved the scope 2026-12-15).
+- **Description:** 17 fixes in seven phases: crash safety (error boundary, lazy-chunk retry, SW update on request), instant and safe set logging (transactional session updates, field sync, wake lock), progress never stalls (unrated rated sets, setTm from chat), training within five minutes (weigh-in in the briefing, food targets later, bar in the plate unit, days/minutes in setup, strength board for new lifters, training-first tour), Philip's voice (button labels, one coaching card, outside flag, lifter's unit), performance (indexed reads, budget headroom). Item list: D-052.
+- **Allowed files:** `src/**` (except `src/modules/qa-feedback/**`, `src/lib/targets.ts` safety rules), `e2e/**`, `vite.config.ts`, `scripts/size-budget.mjs` (no budget raise), `package.json`/`package-lock.json` (version only), `docs/**`.
+- **Excluded files:** `push-worker/**`, wrangler config, secrets.
+- **Owner approval needed:** dependencies, deleting files, backup `schemaVersion`, Dexie versions, any budget raise, `lib/targets.ts` safety rules, the precache list change (item 16 step 2).
+- **Interfaces:** additive only (`updateWorkoutSession`, `coachReady`, `splitOutside`, optional `outside`, optional `keepScreenOn`, `TmReason` gains `'unrated'`).
+- **Status:** In progress · **Branch:** `story-29-optimizations` from `main` @ `1c516a0`.
+- **Log:** 2026-12-15 Core (cloud clone): baseline 846/846 unit, typecheck, build; size with the push settings JS 176.7/177, CSS 15.6/16, lazy 29.1/30, precache 1427.4/1435.
 
 ### T-035 — Story 17: QA batch + today's line (D-040), 0.17.1
 - **Role:** Core + Feature + QA (one session). **Branch:** `feat/T-035-qa-batch` on `main` @ `04d250b`. **Status:** Built, awaiting WebKit on the Mac and owner review.

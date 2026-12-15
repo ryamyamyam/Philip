@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { useExtras } from '../features/extras/flags';
 import { takeFocusEditorRequest } from './workout/focusOpen';
 import { SwapMore } from './workout/SwapMore';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -43,12 +44,13 @@ export function TrainingSettings() {
   const sessions = useWorkoutSessions();
   const choices = useSlotChoices();
   const { navigate } = useUI();
+  const extras = useExtras();
   if (program === undefined || !sessions || !choices) return null;
   return (
     // OBS-46BCAD: the Settings group around it is the "Training" region and header.
     <div className="stack">
       {/* Story 21: Focus first (it was easy to miss near the bottom). */}
-      {program && <Focus program={program} sessions={sessions} choices={Object.fromEntries(choices.map((c) => [c.slotKey, c.exerciseId])) as Record<string, ExerciseId>} />}
+      {program && extras.planTools && <Focus program={program} sessions={sessions} choices={Object.fromEntries(choices.map((c) => [c.slotKey, c.exerciseId])) as Record<string, ExerciseId>} />}
       <TrainingAge />
       {!program ? (
         <button type="button" className="btn btn-secondary btn-block" onClick={() => navigate('workout')}>
@@ -63,10 +65,14 @@ export function TrainingSettings() {
           </Suspense>
           <Retest program={program} />
           <BarSettings program={program} />
-          <Suspense fallback={null}>
-            <GymSettings program={program} />
-          </Suspense>
-          <TreadmillSettings program={program} />
+          {extras.gyms && (
+            <>
+              <Suspense fallback={null}>
+                <GymSettings program={program} />
+              </Suspense>
+              <TreadmillSettings program={program} />
+            </>
+          )}
           <Menu program={program} choices={Object.fromEntries(choices.map((c) => [c.slotKey, c.exerciseId])) as Record<string, ExerciseId>} />
           <Danger program={program} sessions={sessions} />
         </>

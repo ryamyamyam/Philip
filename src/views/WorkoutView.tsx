@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
+import { useExtras } from '../features/extras/flags';
 import { CornerButton } from '../components/CornerButton';
 import { DialogBar } from '../components/DialogBar';
 import { GymCharacter } from '../components/GymCharacter';
@@ -42,6 +43,7 @@ const DeloadUndo = lazy(() => import('./workout/DeloadAsk').then((m) => ({ defau
  */
 export default function WorkoutView({ plan = false }: { plan?: boolean }) {
   const { navigate, openSheet } = useUI();
+  const extras = useExtras();
   // Owner feedback (Nov 5): Workout opens on a calendar; today's session is one tap away.
   const [inSession, setInSession] = useState(false);
   // Story 6 §2: the cycle briefing can open on a day whose workout is already done (no training today).
@@ -180,9 +182,11 @@ export default function WorkoutView({ plan = false }: { plan?: boolean }) {
         right={
           !plan && program ? (
             <div className="workout-head-actions">
-              <button type="button" className="btn btn-sm btn-ghost" onClick={() => openSheet({ kind: 'exportWorkout' })}>
-                {t18('export.button')}
-              </button>
+              {extras.planTools && (
+                <button type="button" className="btn btn-sm btn-ghost" onClick={() => openSheet({ kind: 'exportWorkout' })}>
+                  {t18('export.button')}
+                </button>
+              )}
               <button type="button" className="btn btn-sm btn-ghost" onClick={() => navigate('workoutPlan')}>
                 {t('workout.openPlan')}
               </button>

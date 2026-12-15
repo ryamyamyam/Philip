@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { useExtras } from '../features/extras/flags';
 import { DialogBar } from '../components/DialogBar';
 import { GymCharacter } from '../components/GymCharacter';
 import { Icon } from '../components/Icon';
@@ -113,7 +114,9 @@ export function HomeView() {
       live = false;
     };
   }, [program, cycle, sessions, today, card?.kind]);
-  const calibAsk = !!calib && !goalAsk(goal) && card?.kind !== 'resume';
+  // Story 28 (D-051): the calorie check-in and the strength board are extras (off by default).
+  const extras = useExtras();
+  const calibAsk = extras.calibration && !!calib && !goalAsk(goal) && card?.kind !== 'resume';
 
   const goToMeals = () => {
     setDate(today);
@@ -139,14 +142,14 @@ export function HomeView() {
       />
       <div className="stack home-stack">
         {/* Story 17: with a goal running, today's line below says all this (and more); the text line stays otherwise. */}
-        {!(program && cycle) && (
+        {!(program && cycle && extras.strengthBoard) && (
           <p className="home-goal num" data-tour="home-goal">
             {goalLine(profile, cycle?.goal ?? null, cycle ? (cycle.goal.deadline ?? addDays(fmtYmd(cycle.startedAt), 28)) : null, weights ?? [], today, unit)}
             {cycle && weights && etaText(goalEta(cycle, weights, today))}
           </p>
         )}
 
-        {program && cycles && sessions && (
+        {extras.strengthBoard && program && cycles && sessions && (
           <Suspense fallback={<div className="tl tl-placeholder" aria-hidden="true" />}>
             <TodayLine today={today} cycle={cycle} cycles={cycles} sessions={sessions} unit={unit} />
           </Suspense>

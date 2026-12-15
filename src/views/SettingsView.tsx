@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Icon } from '../components/Icon';
 import { useToast } from '../components/Toast';
@@ -30,6 +30,9 @@ import { openQaFeedback } from '../modules/qa-feedback';
 import { DEFAULT_GEMINI_MODEL, listGeminiModels, normalizeModel, SUGGESTED_GEMINI_MODELS, testGeminiKey } from '../services/foodAnalysis/gemini';
 import '../i18n/lazyEn';
 
+// Story 28 (D-051): the extra-feature switches.
+const ExtrasSettings = lazy(() => import('../features/extras/ExtrasSettings'));
+
 /**
  * OBS-46BCAD: Settings in five blocks instead of ten. Targets stays open on top (the one used most); the
  * rest are collapsible groups, closed until tapped: Training · Philip & AI (photo analysis, cloud,
@@ -53,6 +56,9 @@ export default function SettingsView() {
           <MemorySettings />
         </SettingsGroup>
         <SettingsGroup id="settings-app" title={t('settings.group.app')}>
+          <Suspense fallback={null}>
+            <ExtrasSettings />
+          </Suspense>
           <UnitsSection />
           <HelpSection />
           <QaSection />

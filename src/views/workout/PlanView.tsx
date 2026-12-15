@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 
+import { useExtras } from '../../features/extras/flags';
 import type { CycleRecord, TmRecord, TrainingProgram, WorkoutSession } from '../../db/types';
 import { t, type StringKey } from '../../i18n';
 import { tg } from '../../i18n/goal';
@@ -47,6 +48,7 @@ export function PlanView({
   tmHistory: readonly TmRecord[];
   choices: Readonly<Record<string, ExerciseId>>;
 }) {
+  const extras = useExtras();
   const unit = program.weightUnit;
   const tms = tmsForCycle(tmHistory, cycle.index);
   const profile = useProfile();
@@ -62,9 +64,11 @@ export function PlanView({
       <section className="card stack-sm plan-replan" aria-label={tg('replan.button')}>
         <ReplanButton line />
       </section>
-      <Suspense fallback={null}>
-        <FocusCard levels={program.focus?.levels} replan={!!program.focus?.replan} />
-      </Suspense>
+      {extras.planTools && (
+        <Suspense fallback={null}>
+          <FocusCard levels={program.focus?.levels} replan={!!program.focus?.replan} />
+        </Suspense>
+      )}
       <Suspense fallback={null}>
         <BreaksCard cycle={cycle} sessions={sessions} program={program} />
       </Suspense>

@@ -66,7 +66,11 @@ export interface ExerciseCardProps {
   block: Block;
   unit: PlateUnit;
   bar: BarSetup;
-  onChange: (next: SessionExercise) => void;
+  /**
+   * Story 29 (D-052, item 4): `next` is the change applied to this card's copy (for Philip's checks), `apply`
+   * the same change as a function, which the session applies to the stored exercise inside a transaction.
+   */
+  onChange: (next: SessionExercise, apply: (fresh: SessionExercise) => SessionExercise) => void;
   onRest: (sec: number) => void;
   /** Story 22 (OBS-E46BD9): his note named another machine; open the swap list with Philip's line. */
   swapNudge?: boolean;
@@ -139,12 +143,15 @@ export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, 
     return a.done && a.kg !== null && p?.kind === 'accessory' && p.kg !== null && p.kg > 0 && !p.assist && a.kg > p.kg * 1.1;
   });
 
+  const change = (fn: (e: SessionExercise) => SessionExercise) => onChange(fn(stored), fn);
   const setActual = (order: number, next: ActualSet, restAfter?: number) => {
     const was = ex.actual.find((a) => a.order === order);
     // Story 23: a set ticked done remembers when (for "When did you leave?"); unticked forgets it.
     const at: ActualSet = next.done ? (was?.done && was.doneAt ? { ...next, doneAt: was.doneAt } : { ...next, doneAt: Date.now() }) : { ...next, doneAt: undefined };
-    const updated = { ...stored, actual: stored.actual.map((a) => (a.order === order ? (info.noLoad ? { ...at, kg: null } : at) : a)) };
-    onChange(updated);
+    // Only this set changes on the stored exercise, so a quick edit to another set is never overwritten.
+    const put = (e: SessionExercise) => ({ ...e, actual: e.actual.map((a) => (a.order === order ? (info.noLoad ? { ...at, kg: null } : at) : a)) });
+    const updated = put(stored);
+    onChange(updated, put);
     if (restAfter) onRest(restAfter);
     if (next.done && !was?.done) onMissed?.(order, updated);
   };
@@ -157,17 +164,17 @@ export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, 
   const useOld = () => {
     if (!corrected) return;
     const from = corrected.c.fromKg;
-    onChange({
-      ...ex,
-      originalPrescription: ex.originalPrescription ?? ex.prescription,
-      prescription: ex.prescription.map((p) => (p.corrected && !ex.actual.find((a) => a.order === p.order)?.done ? { ...p, kg: from, corrected: undefined } : p)),
+    change((e) => ({
+      ...e,
+      originalPrescription: e.originalPrescription ?? e.prescription,
+      prescription: e.prescription.map((p) => (p.corrected && !e.actual.find((a) => a.order === p.order)?.done ? { ...p, kg: from, corrected: undefined } : p)),
+    }));
+  };
+  const hurts = () =>
+    change((e) => {
+      const target = e.actual.find((a) => !a.done) ?? e.actual[e.actual.length - 1];
+      return target ? { ...e, actual: e.actual.map((a) => (a.order === target.order ? { ...a, pain: true } : a)) } : e;
     });
-  };
-  const hurts = () => {
-    const target = ex.actual.find((a) => !a.done) ?? ex.actual[ex.actual.length - 1];
-    if (!target) return;
-    onChange({ ...ex, actual: ex.actual.map((a) => (a.order === target.order ? { ...a, pain: true } : a)) });
-  };
 
   return (
     <section className={`card ex-card${ex.skipped ? ' is-skipped' : ''}`} aria-labelledby={titleId}>
@@ -234,10 +241,10 @@ export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, 
             <>
               <p className="small">{t19('heavy.ask')}</p>
               <div className="row-wrap">
-                <button type="button" className="btn btn-sm btn-secondary" onClick={() => (onMachine ? onMachine() : onChange({ ...ex, otherMachine: true, heavyOk: undefined }))}>
+                <button type="button" className="btn btn-sm btn-secondary" onClick={() => (onMachine ? onMachine() : change((e) => ({ ...e, otherMachine: true, heavyOk: undefined })))}>
                   {t19('heavy.machine')}
                 </button>
-                <button type="button" className="btn btn-sm btn-secondary" onClick={() => onChange({ ...ex, heavyOk: true, otherMachine: undefined })}>
+                <button type="button" className="btn btn-sm btn-secondary" onClick={() => change((e) => ({ ...e, heavyOk: true, otherMachine: undefined }))}>
                   {t19('heavy.count')}
                 </button>
               </div>
@@ -292,7 +299,7 @@ export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, 
         </p>
       )}
 
-      {noteOpen && <NoteField label={t('session.note')} value={ex.note} savedAt={ex.noteSavedAt ?? null} onSave={(note) => onChange({ ...ex, note, noteSavedAt: Date.now() })} />}
+      {noteOpen && <NoteField label={t('session.note')} value={ex.note} savedAt={ex.noteSavedAt ?? null} onSave={(note) => change((e) => ({ ...e, note, noteSavedAt: Date.now() }))} />}
 
       {swapOpen && menu && (
         <div ref={swapRef} className="ex-swap" role="group" aria-label={t('session.swapTitle')}>
@@ -350,11 +357,11 @@ export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, 
           </button>
         )}
         {slot && !ex.skipped && (
-          <button type="button" className="btn btn-sm btn-ghost" aria-pressed={!!ex.otherMachine} onClick={() => (onMachine ? onMachine() : onChange({ ...ex, otherMachine: ex.otherMachine ? undefined : true, heavyOk: undefined }))}>
+          <button type="button" className="btn btn-sm btn-ghost" aria-pressed={!!ex.otherMachine} onClick={() => (onMachine ? onMachine() : change((e) => ({ ...e, otherMachine: e.otherMachine ? undefined : true, heavyOk: undefined })))}>
             {t19('machine.btn')}
           </button>
         )}
-        <button type="button" className="btn btn-sm btn-ghost" onClick={() => onChange({ ...ex, skipped: !ex.skipped })}>
+        <button type="button" className="btn btn-sm btn-ghost" onClick={() => change((e) => ({ ...e, skipped: !e.skipped }))}>
           {t(ex.skipped ? 'session.unskip' : 'session.skip')}
         </button>
         <button type="button" className="btn btn-sm btn-ghost" aria-expanded={noteOpen} onClick={() => setNoteOpen((v) => !v)}>
@@ -467,6 +474,9 @@ const KIND_KEY: Record<Prescribed['kind'], StringKey> = {
   accessory: 'session.kind.accessory',
 };
 
+/** Story 29: a typed set is saved this long after the last key (also on blur and on Done). */
+const TYPE_SAVE_MS = 400;
+
 function SetRow({
   p,
   a,
@@ -501,6 +511,8 @@ function SetRow({
   const [talk, setTalk] = useState(false);
   const [kg, setKg] = useState(inputValue(a.kg, unit));
   const [reps, setReps] = useState(a.reps === null ? '' : String(a.reps));
+  const kgRef = useRef<HTMLInputElement>(null);
+  const repsRef = useRef<HTMLInputElement>(null);
   const plates = barbell && p.kg !== null ? loadFor(p.kg, bar) : null;
   const n = p.order + 1;
 
@@ -512,16 +524,79 @@ function SetRow({
     const x = parseDecimal(v);
     return x === null || !Number.isFinite(x) || x < 0 ? null : Math.round(x);
   };
-  // Typing changes the owner's own numbers: a copied set stops being "as ordered", and a done set reopens.
+  // Story 29 (D-052, item 4): typed text stays in this row and is written on blur, on Done, or 400 ms after
+  // the last key, so a keystroke doesn't save and re-render the whole session.
+  const [dirty, setDirty] = useState(false);
+  const pending = useRef<{ kg: string; reps: string } | null>(null);
+  const timer = useRef<number | null>(null);
+  const latest = useRef({ a, onChange, parsedKg, parsedReps });
+  latest.current = { a, onChange, parsedKg, parsedReps };
+  const typed = (v: { kg: string; reps: string }) => {
+    const l = latest.current;
+    return { kg: l.parsedKg(v.kg), reps: l.parsedReps(v.reps) };
+  };
+  const flush = () => {
+    if (timer.current !== null) window.clearTimeout(timer.current);
+    timer.current = null;
+    const v = pending.current;
+    if (!v) return;
+    pending.current = null;
+    setDirty(false);
+    // Typing changes the owner's own numbers: a copied set stops being "as ordered", and a done set reopens.
+    const next: ActualSet = { ...latest.current.a, ...typed(v), copiedFromOrder: false, done: false };
+    written.current = next;
+    latest.current.onChange(next);
+  };
+  // A tap on Done blurs the field first: the click must build on what the blur just wrote, not on the
+  // set as last rendered (the new render may not have arrived yet).
+  const written = useRef<ActualSet | null>(null);
+  useEffect(() => {
+    const w = written.current;
+    // Forget it once the stored set shows it (an older write arriving first must not clear it).
+    if (w && w.kg === a.kg && w.reps === a.reps && w.done === a.done) written.current = null;
+  }, [a]);
+  const flushRef = useRef(flush);
+  flushRef.current = flush;
+  useEffect(() => () => flushRef.current(), []);
   const edit = (nextKg: string, nextReps: string) => {
     setKg(nextKg);
     setReps(nextReps);
-    onChange({ ...a, kg: parsedKg(nextKg), reps: parsedReps(nextReps), copiedFromOrder: false, done: false });
+    pending.current = { kg: nextKg, reps: nextReps };
+    setDirty(true);
+    if (timer.current !== null) window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => flushRef.current(), TYPE_SAVE_MS);
   };
-  const ready = canMarkDone(a, bodyweight);
+  // Story 29 (D-052, item 15): the stored set can change elsewhere (a weight from a note, "I need more
+  // time", an accepted check-in). Follow it unless he is typing in that field.
+  useEffect(() => {
+    if (pending.current) return;
+    if (document.activeElement !== kgRef.current) setKg(inputValue(a.kg, unit));
+    if (document.activeElement !== repsRef.current) setReps(a.reps === null ? '' : String(a.reps));
+  }, [a.kg, a.reps, unit]);
+  // Until the stored set comes back, show what was just written (a blur right before a tap on Done).
+  const shown: ActualSet = dirty ? { ...a, ...typed({ kg, reps }), done: false } : (written.current ?? a);
+  const ready = canMarkDone(shown, bodyweight);
+  const toggleDone = () => {
+    if (pending.current) {
+      // Done writes the typed numbers at once, ticked.
+      const v = pending.current;
+      if (timer.current !== null) window.clearTimeout(timer.current);
+      timer.current = null;
+      pending.current = null;
+      setDirty(false);
+      const next: ActualSet = { ...a, ...typed(v), copiedFromOrder: false, done: true };
+      written.current = next;
+      onChange(next, p.restSec);
+      return;
+    }
+    const base = written.current ?? a;
+    const next: ActualSet = { ...base, done: !base.done };
+    if (written.current) written.current = next;
+    onChange(next, base.done ? undefined : p.restSec);
+  };
 
   return (
-    <li className={`set-row${a.done ? ' is-done' : ''}${p.kind === 'warmup' ? ' is-warmup' : ''}`}>
+    <li className={`set-row${shown.done ? ' is-done' : ''}${p.kind === 'warmup' ? ' is-warmup' : ''}`}>
       <div className="set-order">
         <span className="set-n">{t('session.setN', { n })}</span>
         <span className="set-kind small">{t(KIND_KEY[p.kind])}</span>
@@ -554,8 +629,12 @@ function SetRow({
         <label className="set-field">
           <span className="visually-hidden">{t(pair ? 'session.yourKgHand' : 'session.yourKg', { n, unit })}</span>
           <input
+            ref={kgRef}
             className="input num"
             inputMode="decimal"
+            enterKeyHint="next"
+            autoComplete="off"
+            onBlur={flush}
             value={kg}
             placeholder={p.kg !== null ? inputValue(p.kg, unit) : unit}
             disabled={locked}
@@ -568,15 +647,19 @@ function SetRow({
         <label className="set-field">
           <span className="visually-hidden">{t('session.yourReps', { n })}</span>
           <input
+            ref={repsRef}
             className="input num"
             inputMode="numeric"
+            enterKeyHint="next"
+            autoComplete="off"
+            onBlur={flush}
             value={reps}
             placeholder={p.kind === 'amrap' ? '?' : String(p.targetReps ?? p.repMax)}
             disabled={locked}
             onChange={(e) => edit(kg, e.target.value)}
           />
         </label>
-        {canCopyOrder(p, bodyweight || loadKind === 'band' || loadKind === 'timed') && !a.done && (
+        {canCopyOrder(p, bodyweight || loadKind === 'band' || loadKind === 'timed') && !shown.done && (
           <button
             type="button"
             className="btn btn-sm btn-secondary"
@@ -584,6 +667,10 @@ function SetRow({
             aria-label={t('session.asOrderedN', { n })}
             onClick={() => {
               const next = copyOrder(p, a);
+              if (timer.current !== null) window.clearTimeout(timer.current);
+              timer.current = null;
+              pending.current = null;
+              setDirty(false);
               setKg(next.kg === null ? '' : inputValue(next.kg, unit));
               setReps(String(next.reps));
               onChange(next, p.restSec);
@@ -595,12 +682,12 @@ function SetRow({
         <button
           type="button"
           className="btn btn-sm set-check"
-          aria-pressed={a.done}
-          aria-label={t(a.done ? 'session.undoneN' : 'session.doneN', { n })}
-          disabled={locked || (!a.done && !ready)}
-          onClick={() => onChange({ ...a, done: !a.done }, a.done ? undefined : p.restSec)}
+          aria-pressed={shown.done}
+          aria-label={t(shown.done ? 'session.undoneN' : 'session.doneN', { n })}
+          disabled={locked || (!shown.done && !ready)}
+          onClick={toggleDone}
         >
-          {a.done ? '✓' : t('session.done')}
+          {shown.done ? '✓' : t('session.done')}
         </button>
       </div>
       {rate && a.done && (

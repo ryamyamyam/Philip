@@ -213,6 +213,8 @@ export interface TrainingProgram {
   machineLast?: Record<string, string>;
   /** Story 28 (D-051): 'own' = he builds each workout himself ("My own menu"). Absent = Philip's plan. */
   mode?: 'own';
+  /** Story 29 (D-052, item 12): false = let the screen lock during workouts. Absent = keep it on. */
+  keepScreenOn?: boolean;
   createdAt: number;
   updatedAt: number;
 }

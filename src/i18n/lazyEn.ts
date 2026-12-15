@@ -6,6 +6,9 @@
 import { addStrings } from './index';
 
 export const lazyStrings = {
+  // Story 29 (D-052, item 12): Settings › Training.
+  'training.keepScreenOn': 'Keep screen on during workouts',
+  'training.keepScreenOnHint': 'The phone stays awake while a workout is open, so the rest timer stays in view. Uses a little more battery.',
   'suggest.title': 'What to eat next',
   'suggest.loading': 'Deciding what you’re eating…',
   'suggest.noKey': 'Suggestions use Gemini. Add a free API key in Settings → Photo & text analysis.',

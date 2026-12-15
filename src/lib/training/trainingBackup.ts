@@ -172,6 +172,8 @@ function program(x: unknown): TrainingProgram | null {
     ...(o.machineLast != null ? { machineLast: machineLast(o.machineLast, `${p}.machineLast`) } : {}),
     // Story 28 (optional; schemaVersion stays 1).
     ...(o.mode === 'own' ? { mode: 'own' as const } : {}),
+    // Story 29 (optional; schemaVersion stays 1).
+    ...(typeof o.keepScreenOn === 'boolean' ? { keepScreenOn: o.keepScreenOn } : {}),
   };
 }
 

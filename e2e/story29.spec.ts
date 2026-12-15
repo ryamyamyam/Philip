@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
-import { fresh, tab } from './helpers';
+import { expect, test, type Page } from '@playwright/test';
+import { fresh, seedWeights, tab } from './helpers';
 
 /**
  * Story 29 (D-052): optimizations from the 0.28.1 code review.
@@ -32,5 +32,104 @@ test.describe('Story 29 item 3: crash safety', () => {
     await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
     // The chunk loaded, so the next deploy gets its own reload again.
     expect(await page.evaluate(() => sessionStorage.getItem('philip-chunk-reload'))).toBeNull();
+  });
+});
+
+const main = (page: Page) => page.getByRole('main');
+
+/** Setup with TMs in kg (plates in lb, the default), cycle 1, Day 1 open (as story25.spec.ts). */
+async function startDay1(page: Page) {
+  await page.clock.setFixedTime(new Date('2026-11-02T10:00:00'));
+  await fresh(page);
+  await tab(page, 'Home').click();
+  await main(page).getByRole('button', { name: /^Workout/ }).click();
+  const lift = (name: string) => main(page).getByRole('group', { name });
+  await lift('Back squat').getByLabel('Weight (kg)').fill('150');
+  await lift('Bench press').getByLabel('Weight (kg)').fill('100');
+  await lift('Romanian deadlift').getByLabel('Weight (kg)').fill('115');
+  await lift('Overhead press').getByLabel('Weight (kg)').fill('50');
+  await main(page).getByRole('button', { name: 'Save my numbers' }).click();
+  await seedWeights(page, [75, 75.2, 74.8]);
+  await page.reload();
+  await main(page).getByRole('button', { name: 'Start cycle 1' }).click();
+  await main(page).getByRole('button', { name: /(?:Today’s workout|Train today anyway): Day 1/ }).click();
+  await main(page).getByRole('button', { name: 'Start workout' }).click();
+  return main(page).getByRole('region', { name: 'Back squat', exact: true });
+}
+
+async function resume(page: Page) {
+  await tab(page, 'Home').click();
+  await main(page).getByRole('button', { name: /^Workout/ }).click();
+  await main(page).getByRole('button', { name: /Resume:|(?:Today’s workout|Train today anyway)/ }).click();
+  return main(page).getByRole('region', { name: 'Back squat', exact: true });
+}
+
+test.describe('Story 29 items 4 and 15: set fields', () => {
+  test('typing key by key and fill() both survive Done and a reload', async ({ page }) => {
+    const squat = await startDay1(page);
+    const kg = (n: number) => squat.getByRole('textbox', { name: `Set ${n}: your weight in lb` });
+    const reps = (n: number) => squat.getByRole('textbox', { name: `Set ${n}: your reps` });
+    await expect(kg(1)).toHaveAttribute('enterkeyhint', 'next');
+    await expect(kg(1)).toHaveAttribute('autocomplete', 'off');
+
+    // Key by key, as on the phone's keyboard, then Done straight away (no pause).
+    await kg(1).pressSequentially('135', { delay: 60 });
+    await reps(1).pressSequentially('5', { delay: 60 });
+    await squat.getByRole('button', { name: 'Set 1: mark done' }).click();
+    await expect(squat.getByRole('button', { name: 'Set 1: done' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(kg(1)).toHaveValue('135');
+
+    // fill() (a paste or autofill) on the next set.
+    await kg(2).fill('185');
+    await reps(2).fill('3');
+    await squat.getByRole('button', { name: 'Set 2: mark done' }).click();
+    await expect(squat.getByRole('button', { name: 'Set 2: done' })).toHaveAttribute('aria-pressed', 'true');
+
+    // Typed but not ticked: saved after the pause.
+    await reps(3).pressSequentially('2', { delay: 60 });
+    await page.waitForTimeout(700);
+
+    await page.reload();
+    const again = await resume(page);
+    const kg2 = (n: number) => again.getByRole('textbox', { name: `Set ${n}: your weight in lb` });
+    const reps2 = (n: number) => again.getByRole('textbox', { name: `Set ${n}: your reps` });
+    await expect(kg2(1)).toHaveValue('135');
+    await expect(reps2(1)).toHaveValue('5');
+    await expect(again.getByRole('button', { name: 'Set 1: done' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(kg2(2)).toHaveValue('185');
+    await expect(reps2(2)).toHaveValue('3');
+    await expect(again.getByRole('button', { name: 'Set 2: done' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(reps2(3)).toHaveValue('2');
+  });
+
+  test('a field follows a change to the stored set made elsewhere', async ({ page }) => {
+    const squat = await startDay1(page);
+    const kg = (n: number) => squat.getByRole('textbox', { name: `Set ${n}: your weight in lb` });
+    await expect(kg(3)).toHaveValue('');
+    // Change set 3's weight in the database, as an accepted check-in or a note's weight would.
+    await page.evaluate(async () => {
+      const db: IDBDatabase = await new Promise((res, rej) => {
+        const r = indexedDB.open('philip');
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => rej(r.error);
+      });
+      const tx = db.transaction('workoutSessions', 'readwrite');
+      const store = tx.objectStore('workoutSessions');
+      const all: { status: string; exercises: { slot: string; actual: { order: number; kg: number | null }[] }[] }[] = await new Promise((res) => {
+        const r = store.getAll();
+        r.onsuccess = () => res(r.result);
+      });
+      const s = all.find((x) => x.status === 'in_progress')!;
+      const ex = s.exercises.find((e) => e.slot === 'main')!;
+      ex.actual = ex.actual.map((a) => (a.order === 2 ? { ...a, kg: 70 } : a));
+      store.put(s);
+      await new Promise((res) => (tx.oncomplete = res));
+      db.close();
+    });
+    // Any save through the app re-reads the session; set 3 shows the stored number.
+    await squat.getByRole('textbox', { name: 'Set 1: your reps' }).fill('5');
+    await squat.getByRole('textbox', { name: 'Set 1: your reps' }).blur();
+    // 70 kg in the lifter's plate unit (lb).
+    await expect(kg(3)).toHaveValue(/^154(\.\d)?$/);
   });
 });

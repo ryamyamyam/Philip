@@ -8,7 +8,7 @@ import { SwapMore } from './SwapMore';
 import { t19 } from '../../i18n/s19';
 import { activeReentry, applyReentry } from '../../lib/training/breaks';
 import { StatRow } from '../../components/StatRow';
-import { addTm, allCoachNotes, applyCheckin, applyReview, deleteWorkoutSession, isPastCycleLog, META, saveWorkoutSession, setDayOrder, setNextLoad, setSlotChoice, updateTrainingProgram, type ReviewChange } from '../../db/repo';
+import { addTm, allCoachNotes, applyCheckin, applyReview, deleteWorkoutSession, isPastCycleLog, META, sameSessionExercise, saveWorkoutSession, setDayOrder, setNextLoad, setSlotChoice, updateTrainingProgram, updateWorkoutSession, type ReviewChange } from '../../db/repo';
 import { exerciseHistory } from '../../lib/coach/brief';
 import { useCycles, useMeta, useProfile, useWeightEntries, useWorkoutSessions } from '../../hooks/useData';
 import { historyFor, loadProfileFrom, roundingFor, sessionLoadCheck, traitsOf } from '../../lib/playbook/loadContext';
@@ -77,6 +77,7 @@ import { fmtBoth, fmtIn, fromDisplay, fmtRest } from './units';
 import { useCloudPaired } from '../../hooks/useCoach';
 import { t22 } from '../../i18n/s22';
 import { useCheckinChunk } from './useCheckinChunk';
+import { useWakeLock } from '../../hooks/useWakeLock';
 import { lazyRetry } from '../../lib/lazyRetry';
 
 const LIFT_KEY: Record<LiftId, StringKey> = { squat: 'exercise.squat', bench: 'exercise.bench', rdl: 'exercise.rdl', ohp: 'exercise.ohp' };
@@ -453,6 +454,8 @@ function LiveSession({
   const [discarding, setDiscarding] = useState(false);
   const [unit, setUnit] = useState(program.weightUnit);
   const profile = useProfile();
+  // Story 29 (D-052, item 12): the phone stays awake through the rests (Settings › Training).
+  useWakeLock(program.keepScreenOn !== false && !session.editing);
   const cloud = useCloudPaired();
   const bodyWeightKg = useBodyWeightKg();
   const [pending, setPending] = useState<{ index: number; order: number; proposal: CheckinProposal } | null>(null);
@@ -477,9 +480,15 @@ function LiveSession({
   const [calibrated, setCalibrated] = useState<number | null>(null);
   /** Story 23 (PB-8.6): his numbers on a machine are rounded like the exercise's usual load. */
   const roundFor = (id: string) => roundingFor(id, program.weightUnit, bar).round;
-  const withEx = (i: number, ex: SessionExercise) => ({ ...session, exercises: session.exercises.map((e, j) => (j === i ? ex : e)) });
-  const editExercise = (i: number, next: SessionExercise) => {
-    save(withEx(i, next));
+  // Story 29 (D-052, item 4): every edit is a change applied to the stored session in one transaction,
+  // matched by exercise (slot + exercise + continues), not by position; the day can be reordered.
+  const update = (change: (s: WorkoutSession) => WorkoutSession) => updateWorkoutSession(session.id, change);
+  const updateEx = (ref: SessionExercise | undefined, change: (e: SessionExercise) => SessionExercise) => {
+    if (!ref) return Promise.resolve(null);
+    return update((s) => ({ ...s, exercises: s.exercises.map((e) => (sameSessionExercise(e, ref) ? change(e) : e)) }));
+  };
+  const editExercise = (i: number, next: SessionExercise, apply: (fresh: SessionExercise) => SessionExercise) => {
+    void updateEx(session.exercises[i], apply);
     // Story 23: a newly ticked set pushes "workout still open" back to 30 min from now.
     const was = session.exercises[i];
     if (!session.editing && next.actual.some((a) => a.done && !was?.actual.find((x) => x.order === a.order)?.done)) void reminders().then((m) => m.workoutPing(Date.now()));
@@ -489,7 +498,7 @@ function LiveSession({
     void S23().then((m) => {
       const r = m.feelerFrom(next);
       if (r === null) return;
-      save(withEx(i, m.onMachine(next, mid, r, roundFor(next.exerciseId))));
+      void updateEx(next, (e) => m.onMachine(e, mid, r, roundFor(e.exerciseId)));
       void m.setMachineRatio(mid, next.exerciseId, r);
       setCalibrated(i);
     });
@@ -499,7 +508,7 @@ function LiveSession({
     if (!ex) return;
     setMachineOpen(null);
     setCalibrated(null);
-    void S23().then((m) => save(withEx(i, machineId ? m.onMachine(ex, machineId, ratio, roundFor(ex.exerciseId)) : m.offMachine(ex))));
+    void S23().then((m) => updateEx(ex, (e) => (machineId ? m.onMachine(e, machineId, ratio, roundFor(e.exerciseId)) : m.offMachine(e))));
   };
   const lastMachine = (ex: SessionExercise) => {
     if (!gymId || ex.machineId || ex.slot === 'main' || ex.actual.some((a) => a.done)) return null;
@@ -559,7 +568,6 @@ function LiveSession({
     cancelAlert();
   };
 
-  const save = (next: WorkoutSession) => void saveWorkoutSession(next);
   // Story 24 (PB-5.7): supersets. The first of a pair goes straight to its partner; the round's rest
   // (the longer of the two) runs after the second. Split pairs stay apart for the rest of the cycle.
   const split = splitPairs(sessions, session.cycle);
@@ -570,7 +578,7 @@ function LiveSession({
     const i = restOf.current;
     const ex = i === null ? undefined : session.exercises[i];
     if (i === null || !ex || !s27) return;
-    save(withEx(i, s27.needMoreTime(ex, bar, program.weightUnit)));
+    void updateEx(ex, (e) => s27.needMoreTime(e, bar, program.weightUnit));
     setCalNote({ index: i, text: s27.t27w('rest.more') });
   };
   const restAfter = (i: number, sec: number) => {
@@ -584,8 +592,10 @@ function LiveSession({
   const splitPair = (i: number) => {
     const p = partnerOf(session, i);
     if (!p) return;
-    const single = (e: SessionExercise, k: number) => (k === i || k === p.j ? { ...e, single: true } : e);
-    save({ ...session, exercises: pairUp(session.exercises.map(single), split) });
+    const a = session.exercises[i];
+    const b = session.exercises[p.j];
+    const single = (e: SessionExercise) => ((a && sameSessionExercise(e, a)) || (b && sameSessionExercise(e, b)) ? { ...e, single: true } : e);
+    void update((s) => ({ ...s, exercises: pairUp(s.exercises.map(single), split) }));
   };
   const pairLine = (i: number, ex: SessionExercise) => {
     const p = partnerOf(session, i);
@@ -614,12 +624,14 @@ function LiveSession({
     const { plan } = planFor(program, cycle, sessions, tmHistory, nextChoices, session.week, session.day, bodyWeightKg);
     const fresh = plan?.exercises.find((e) => e.slot === slot);
     if (!fresh) return;
-    const next = swapInSession(session, index, fresh);
-    if (!next) return;
+    if (!swapInSession(session, index, fresh)) return;
     setSwapNudge(null);
     setPending(null);
     if (keep) void setSlotChoice(slotKey(session.day, slot, session.block), to);
-    save({ ...next, exercises: pairUp(next.exercises, split) });
+    void update((s) => {
+      const next = swapInSession(s, s.exercises.findIndex((e) => sameSessionExercise(e, ex)), fresh);
+      return next ? { ...next, exercises: pairUp(next.exercises, split) } : s;
+    });
   };
   // Owner tells Philip how a set went (Nov 5). OBS-097D6D: a flag tap answers at once with Philip's
   // options (rules, no network); a typed note can also go to Gemini, whose read is added as one more option.
@@ -655,9 +667,10 @@ function LiveSession({
     // Story 27 (OBS-03B5D8): "Too heavy" brings the reps he got; the set's weight is the order's unless he typed one.
     const ordered = ex.prescription.find((x) => x.order === order);
     const withReps = (a: ActualSet): ActualSet => (reps === undefined ? a : { ...a, reps, kg: a.kg ?? ordered?.kg ?? null });
-    const logged = ex.actual.map((a) => (a.order === order ? { ...withReps(a), flag: flag ?? undefined, note: note || undefined, pain: a.pain || flag === 'pain' } : a));
-    const updated = { ...ex, actual: logged };
-    save({ ...session, exercises: session.exercises.map((e, i) => (i === index ? updated : e)) });
+    const logSet = (e: SessionExercise) => ({ ...e, actual: e.actual.map((a) => (a.order === order ? { ...withReps(a), flag: flag ?? undefined, note: note || undefined, pain: a.pain || flag === 'pain' } : a)) });
+    const updated = logSet(ex);
+    const logged = updated.actual;
+    void updateEx(ex, logSet);
     if (flag === 'pain') {
       setPending(null);
       return; // Hurts: the exercise stops with plain text, no proposal.
@@ -724,7 +737,7 @@ function LiveSession({
       );
       const reply = parseCoachReply(raw);
       if (reply?.stop) {
-        save({ ...session, exercises: session.exercises.map((e, i) => (i === index ? { ...updated, actual: logged.map((x) => (x.order === order ? { ...x, pain: true } : x)) } : e)) });
+        void updateEx(ex, (e) => ({ ...e, actual: e.actual.map((x) => (x.order === order ? { ...x, pain: true } : x)) }));
         setPending(null);
       } else if (reply?.change.endAll) {
         offer(index, order, updated, 'stop', reply.message || t22(updated.slot === 'main' ? 'rule.stopMain' : 'rule.stop'));
@@ -753,7 +766,7 @@ function LiveSession({
       }
       const next = applyTodayChange(ex, c, bar, program.weightUnit);
       const p = remainingWork(next)[0];
-      save(withEx(index, next));
+      void updateEx(ex, (e) => applyTodayChange(e, c, bar, program.weightUnit));
       if (p && p.kg !== null) setCalNote({ index, text: s27.t27w('cal.reset', { w: fmtIn(p.kg, unit), reps: p.targetReps ?? p.repMin }) });
       return;
     }
@@ -804,7 +817,12 @@ function LiveSession({
   const saveOrder = (exercises: SessionExercise[]) => {
     setReordering(false);
     setPending(null);
-    save({ ...session, exercises: pairUp(exercises, split) });
+    // The new order, applied to the stored exercises (an edit that landed meanwhile is kept).
+    void update((s) => {
+      const fresh = exercises.map((x) => s.exercises.find((e) => sameSessionExercise(e, x)) ?? x);
+      const rest = s.exercises.filter((e) => !exercises.some((x) => sameSessionExercise(e, x)));
+      return { ...s, exercises: pairUp([...fresh, ...rest], split) };
+    });
     void setDayOrder(session.day, orderOf(exercises));
   };
   // Story 22 (PB-5.4): the main lift can move too.
@@ -818,14 +836,18 @@ function LiveSession({
   const longRun = !session.editing && Date.now() - session.startedAt >= LEAVE_ASK_MIN * 60_000;
   const [endAt, setEndAt] = useState<number | null>(null);
   const [endBad, setEndBad] = useState(false);
-  const finish = () => {
+  const finish = async () => {
     cancelAlert();
     void reminders().then((m) => m.workoutPing(null));
     // Story 10 (OBS-7BAD75): a reopened log keeps its original finish time unless he changed it (Story 23).
     const finishedAt = endAt ?? leftAt ?? (session.editing && session.finishedAt ? session.finishedAt : Date.now());
-    const done: WorkoutSession = { ...session, status: 'done', finishedAt };
-    delete done.editing;
-    save(done);
+    const close = (s: WorkoutSession): WorkoutSession => {
+      const done: WorkoutSession = { ...s, status: 'done', finishedAt };
+      delete done.editing;
+      return done;
+    };
+    // The stored session, so the summary includes a set written a moment ago (Story 29).
+    const done = (await update(close)) ?? close(session);
     onFinished({ s: summarize(done, sessions, finishedAt), lift, session: done });
   };
   // OBS-7BAD75: Finish first shows what was logged; "Yes" completes, "No" goes back to editing.
@@ -851,7 +873,7 @@ function LiveSession({
           ) : null
         }
         yesDisabled={endBad}
-        onYes={finish}
+        onYes={() => void finish()}
         onNo={() => {
           setChecking(false);
           window.scrollTo({ top: 0 });
@@ -879,7 +901,7 @@ function LiveSession({
       )}
       {extras.gyms && (program.gyms?.length ?? 0) > 0 && !session.editing && (
         <Suspense fallback={null}>
-          <GymChip program={program} session={session} onChange={(g) => save({ ...session, gymId: g })} />
+          <GymChip program={program} session={session} onChange={(g) => void update((s) => ({ ...s, gymId: g }))} />
         </Suspense>
       )}
       {shouldAskLeave(session, now) && (
@@ -891,7 +913,7 @@ function LiveSession({
               setEndAt(ms);
               setChecking(true);
             }}
-            onStay={() => save({ ...session, stayAck: Date.now() })}
+            onStay={() => void update((s) => ({ ...s, stayAck: Date.now() }))}
           />
         </Suspense>
       )}
@@ -914,7 +936,7 @@ function LiveSession({
           block={session.block}
           unit={unit}
           bar={bar}
-          onChange={(next) => editExercise(i, next)}
+          onChange={(next, apply) => editExercise(i, next, apply)}
           onMachine={ex.slot === 'main' || !extras.gyms ? undefined : () => setMachineOpen(machineOpen === i ? null : i)}
           machinePanel={
             extras.gyms && (machineOpen === i || ex.machineId || lastMachine(ex)) ? (
@@ -955,10 +977,10 @@ function LiveSession({
         />
       ))}
       <Suspense fallback={null}>
-        <CardioCard simple={!extras.gyms} cardio={cardio} cut={cycle.phase === 'lose'} treadmill={program.treadmill} budgetMin={program.availability?.strengthMin ?? SESSION_BUDGET_MIN} onChange={(next) => save({ ...session, cardio: next })} onTreadmill={(m) => updateTrainingProgram({ treadmill: m })} />
+        <CardioCard simple={!extras.gyms} cardio={cardio} cut={cycle.phase === 'lose'} treadmill={program.treadmill} budgetMin={program.availability?.strengthMin ?? SESSION_BUDGET_MIN} onChange={(next) => void update((s) => ({ ...s, cardio: next }))} onTreadmill={(m) => updateTrainingProgram({ treadmill: m })} />
       </Suspense>
       <section className="card stack-sm" aria-label={tp('session.dayNote')}>
-        <NoteField label={tp('session.dayNote')} value={session.note ?? ''} savedAt={session.noteSavedAt ?? null} testId="day-note" onSave={(note) => save({ ...session, note, noteSavedAt: Date.now() })} />
+        <NoteField label={tp('session.dayNote')} value={session.note ?? ''} savedAt={session.noteSavedAt ?? null} testId="day-note" onSave={(note) => void update((s) => ({ ...s, note, noteSavedAt: Date.now() }))} />
       </section>
       <button type="button" className="btn btn-primary btn-block" onClick={() => setChecking(true)}>
         {t(session.editing ? 'session.finishEdit' : 'session.finish')}
@@ -1286,7 +1308,7 @@ function Review({ session, cycle, tmHistory, unit, program }: { session: Workout
               <button
                 type="button"
                 className="btn btn-sm btn-ghost"
-                onClick={() => void saveWorkoutSession({ ...session, reviewed: true }).then(() => setAnswered(true))}
+                onClick={() => void updateWorkoutSession(session.id, (s) => ({ ...s, reviewed: true })).then(() => setAnswered(true))}
               >
                 {t('dayReview.no')}
               </button>

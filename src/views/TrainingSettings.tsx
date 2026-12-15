@@ -71,6 +71,7 @@ export function TrainingSettings() {
           <Suspense fallback={null}>
             <NotificationSettings />
           </Suspense>
+          <KeepScreenOn program={program} />
           <Retest program={program} />
           <BarSettings program={program} />
           {extras.gyms && (
@@ -85,6 +86,19 @@ export function TrainingSettings() {
           <Danger program={program} sessions={sessions} />
         </>
       )}
+    </div>
+  );
+}
+
+/** Story 29 (D-052, item 12): the wake lock during workouts, on unless switched off. */
+function KeepScreenOn({ program }: { program: TrainingProgram }) {
+  return (
+    <div className="stack-sm">
+      <label className="review-item">
+        <input type="checkbox" checked={program.keepScreenOn !== false} onChange={(e) => void updateTrainingProgram({ keepScreenOn: e.target.checked })} />
+        <span>{t('training.keepScreenOn')}</span>
+      </label>
+      <p className="small muted">{t('training.keepScreenOnHint')}</p>
     </div>
   );
 }

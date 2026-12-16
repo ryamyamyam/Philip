@@ -36,7 +36,7 @@ export class ErrorBoundary extends Component<Props, State> {
       <div className="view error-fallback" role="alert">
         <div className="banner banner-danger">
           <div className="stack-sm">
-            <p>{t(this.props.where === 'session' ? 'crash.session' : 'crash.app')}</p>
+            <p>{t(navigator.onLine === false ? 'crash.offline' : this.props.where === 'session' ? 'crash.session' : 'crash.app')}</p>
             <ActionButton variant="primary" onClick={() => window.location.reload()}>
               {t('crash.reload')}
             </ActionButton>

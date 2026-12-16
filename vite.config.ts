@@ -1,12 +1,39 @@
 /// <reference types="vitest/config" />
 import { defineConfig, type Plugin } from 'vite';
+import type { OutputBundle } from 'rollup';
 import react from '@vitejs/plugin-react';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 /**
- * Generates dist/sw.js with a precache list of every emitted file.
- * Hand-rolled instead of a PWA plugin to keep dependencies minimal.
+ * Story 29 (D-052, item 16; owner approved 2026-12-16): the JS and CSS the service worker precaches: the
+ * entry chunk and what it imports, and the workout screen (the chunk holding SessionView, what it imports and
+ * what it loads lazily). Every other chunk (Settings, Progress, Talk to Philip, Targets, sheets) is cached by
+ * the fetch handler the first time it is opened.
+ */
+function precachedCode(bundle: OutputBundle): Set<string> {
+  const keep = new Set<string>();
+  const add = (f: string) => {
+    const c = bundle[f];
+    if (!c || keep.has(f)) return;
+    keep.add(f);
+    if (c.type !== 'chunk') return;
+    c.imports.forEach(add);
+    c.viteMetadata?.importedCss.forEach((css) => keep.add(css));
+  };
+  const chunks = Object.values(bundle).filter((c) => c.type === 'chunk');
+  for (const c of chunks) if (c.isEntry) add(c.fileName);
+  for (const c of chunks) {
+    if (!Object.keys(c.modules).some((m) => m.endsWith('/src/views/workout/SessionView.tsx'))) continue;
+    add(c.fileName);
+    c.dynamicImports.forEach(add);
+  }
+  return keep;
+}
+
+/**
+ * Generates dist/sw.js with its precache list (shell, entry, workout screen, fonts and images; see
+ * precachedCode). Hand-rolled instead of a PWA plugin to keep dependencies minimal.
  */
 function serviceWorker(): Plugin {
   return {
@@ -17,7 +44,9 @@ function serviceWorker(): Plugin {
       // the accented-letters subset of the pixel font (English copy never needs it; a typed food name with
       // an accent loads it on demand) and the 512 px install icon (read by iOS at install, not offline).
       const notPrecached = (f: string) => /latin-ext-.*\.woff2$/.test(f);
-      const files = Object.keys(bundle).filter((f) => !f.endsWith('.map') && !notPrecached(f));
+      const code = precachedCode(bundle);
+      const isCode = (f: string) => f.endsWith('.js') || f.endsWith('.css');
+      const files = Object.keys(bundle).filter((f) => !f.endsWith('.map') && !notPrecached(f) && (!isCode(f) || code.has(f)));
       const publicFiles = ['manifest.webmanifest', 'icon-192.png', 'apple-touch-icon.png', 'favicon.svg'];
       const precache = ['./', ...files.map((f) => `./${f}`), ...publicFiles.map((f) => `./${f}`)];
       const version = createHash('sha256').update(precache.join('|') + Date.now()).digest('hex').slice(0, 12);

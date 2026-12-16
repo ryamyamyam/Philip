@@ -23,8 +23,9 @@ function session(): FlagStore | null {
 }
 
 /** True when this failure should reload the page (first time); false when it already did (show the error). */
-export function reloadOnce(store: FlagStore | null = session(), reload: () => void = () => window.location.reload()): boolean {
-  if (!store) return false;
+export function reloadOnce(store: FlagStore | null = session(), reload: () => void = () => window.location.reload(), online: boolean = typeof navigator === 'undefined' || navigator.onLine !== false): boolean {
+  // Offline, a reload can't fetch it either (a screen not opened online yet, D-052): show the boundary.
+  if (!store || !online) return false;
   try {
     if (store.getItem(CHUNK_RELOAD_FLAG)) return false;
     store.setItem(CHUNK_RELOAD_FLAG, '1');

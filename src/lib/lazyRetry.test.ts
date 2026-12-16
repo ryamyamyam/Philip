@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { CHUNK_RELOAD_FLAG, retryLoad } from './lazyRetry';
+import { CHUNK_RELOAD_FLAG, reloadOnce, retryLoad } from './lazyRetry';
 
 function memoryStore() {
   const m = new Map<string, string>();
@@ -38,6 +38,12 @@ describe('lazyRetry (Story 29, item 3)', () => {
     const mod = { default: () => null };
     await expect(retryLoad(() => Promise.resolve(mod), store)).resolves.toBe(mod);
     expect(store.getItem(CHUNK_RELOAD_FLAG)).toBeNull();
+  });
+
+  it('offline it does not reload (a reload could not fetch it either)', async () => {
+    const reload = vi.fn();
+    expect(reloadOnce(memoryStore(), reload, false)).toBe(false);
+    expect(reload).not.toHaveBeenCalled();
   });
 
   it('without storage it never reloads', async () => {

@@ -37,14 +37,15 @@ test('OBS-46BCAD: Settings is Targets plus four collapsible groups, closed until
   const groups = page.locator('details.settings-group');
   await expect(groups).toHaveCount(4);
   await expect(groups.locator('summary')).toHaveText(['Training', 'Philip & AI', 'Units, help & feedback', 'Your data']);
-  await expect(page.getByRole('textbox', { name: 'Gemini API key' })).toBeHidden();
+  // Story 29 (D-052, item 6): the key sits in Philip's brain at the top, always open.
+  await expect(page.getByRole('region', { name: 'Philip’s brain' }).getByRole('textbox', { name: 'Gemini API key' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Philip’s memory' })).toBeHidden();
   await groups.filter({ hasText: 'Philip & AI' }).locator('summary').click();
-  await expect(page.getByRole('textbox', { name: 'Gemini API key' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Philip’s memory' })).toBeVisible();
   // Open groups stay open when coming back.
   await tab(page, 'Home').click();
   await tab(page, 'Settings').click();
-  await expect(page.getByRole('textbox', { name: 'Gemini API key' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Philip’s memory' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Export backup' })).toBeHidden();
 });
 

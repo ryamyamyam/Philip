@@ -186,6 +186,11 @@ button {
 .muted {
   color: var(--color-text-2);
 }
+/* Story 29: Settings › Philip's brain, outlined for a moment when a button points at it. */
+#settings-brain[data-flash] {
+  outline: 3px solid var(--color-brand);
+  outline-offset: 2px;
+}
 /* Story 29 (PB-0.3): Philip's own take, under the bubble. */
 .outside-tag {
   display: block;

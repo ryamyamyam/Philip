@@ -78,7 +78,8 @@ Test evidence: on `0cdd351`, `tsc -b` clean, 177/177 unit tests and 54/54 Chromi
 - Client-side Gemini key (documented trade-off for a single-user app).
 - English only (CJK font fallbacks exist; no translations).
 - Light mode only.
-- No "update available" prompt (strings exist; callback not wired in `main.tsx`).
+- Since Story 29 (D-052) a new version waits: it takes over at once with no workout open, or from a "New version ready" bar during one.
+- Since Story 29 the service worker precaches only the shell, the entry and the workout screen; other screens are cached the first time they open online (offline before that they say so).
 - Sheets are not in browser history; iOS back-swipe doesn't close them.
 
 ## Important constraints
@@ -87,13 +88,13 @@ See CLAUDE.md "Stack & constraints" and "Owner approval required", and DECISIONS
 
 ## Features currently being developed
 
-`release/voice-emoji-docs` (T-007, T-008) is ready to ship. Nothing else in progress.
+Story 29 (T-036, D-052, 0.29.1) on `story-29-optimizations`: 17 fixes from the 0.28.1 code review. Ready for owner review; WebKit on the Mac and the real-iPhone checks (T-003) pending.
 
 ## Outstanding technical issues
 
 1. WebKit e2e green (3 skips need the real iPhone: swipe, offline reload, clipboard). Real-device checklist unrun.
 2. SW `caches.match` without `ignoreVary` → lazy chunks may fail offline if the host sends `Vary` (❓ on GitHub Pages).
-3. Update prompt not wired.
+3. ~~Update prompt not wired~~ — Story 29 (D-052): `SKIP_WAITING` on request, update bar during a workout.
 4. Dead code removed 2026-11-03 (T-005): `CalorieChart`, `CalorieRing`, `MacroBars`, `MyFoodsSheet`, `SavedFoodSheet` (+ their sheet kinds), the `TargetsView` default export. Kept on purpose: `lib/history.ts` (tested; may return with M5), `MealsView.tsx` (`TodayView` imports `MealCard`), unused `en.ts` keys and old CSS classes (harmless).
 5. E2E is not run in CI.
 6. `node_modules` on the Mac is macOS-native; Linux sandboxes need their own clone + `npm ci`.

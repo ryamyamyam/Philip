@@ -11,7 +11,7 @@ Base branch for new work: `main`.
 
 | ID | Feature | Role | Status | Branch | Depends on |
 |---|---|---|---|---|---|
-| T-036 | Story 29 optimizations: 17 fixes from the 0.28.1 code review (D-052) | Core | In progress | `story-29-optimizations` | `main` @ `1c516a0` |
+| T-036 | Story 29 optimizations: 17 fixes from the 0.28.1 code review (D-052) | Core | Ready for owner review (WebKit on the Mac pending) | `story-29-optimizations` | `main` @ `1c516a0` |
 | T-035 | Story 17 QA batch: gym-day food, TDEE, treadmill read, bodyweight progression, lift swaps, today's line (D-040) | Core + Feature + QA | Ready for owner review (WebKit on the Mac pending) | `feat/T-035-qa-batch` | `main` @ `04d250b` |
 | T-034 | Story 16 Philip's Playbook, sane loads, notes, strength on track (D-039) | Core + Feature + QA | Ready for owner review (WebKit on the Mac pending) | `feat/T-034-playbook` | `main` @ `c5eba7d` |
 | T-028 | Story 11 goal reached → next goal → Philip's plan; Philip in the cloud (D-034) | Core + Feature + QA | Ready for owner review | `feat/T-028-next-goal` | `main` @ `1130a6f` |
@@ -39,8 +39,9 @@ Base branch for new work: `main`.
 - **Excluded files:** `push-worker/**`, wrangler config, secrets.
 - **Owner approval needed:** dependencies, deleting files, backup `schemaVersion`, Dexie versions, any budget raise, `lib/targets.ts` safety rules, the precache list change (item 16 step 2).
 - **Interfaces:** additive only (`updateWorkoutSession`, `coachReady`, `splitOutside`, optional `outside`, optional `keepScreenOn`, `TmReason` gains `'unrated'`).
-- **Status:** In progress · **Branch:** `story-29-optimizations` from `main` @ `1c516a0`.
+- **Status:** Ready for owner review (WebKit and real iPhone pending) · **Branch:** `story-29-optimizations` from `main` @ `1c516a0`.
 - **Log:** 2026-12-15 Core (cloud clone): baseline 846/846 unit, typecheck, build; size with the push settings JS 176.7/177, CSS 15.6/16, lazy 29.1/30, precache 1427.4/1435.
+  2026-12-16 Core: all 17 items built (7 phase commits), owner approved the precache option "shell + workout only". Unit 879/879, typecheck, build, size (JS 173.8, CSS 15.7, lazy 26.1, precache 1041.0 with the push settings). Chromium e2e 180 passed, 2 failed as on unmodified `1c516a0` (offline after first load; story17 AC 1–2). WebKit pending on the Mac. Version 0.29.1.
 
 ### T-035 — Story 17: QA batch + today's line (D-040), 0.17.1
 - **Role:** Core + Feature + QA (one session). **Branch:** `feat/T-035-qa-batch` on `main` @ `04d250b`. **Status:** Built, awaiting WebKit on the Mac and owner review.
@@ -241,6 +242,7 @@ Base branch for new work: `main`.
 ### T-003 — Real-iPhone verification
 - **Role:** Ryan (device) + QA (checklist, reporting)
 - **Description:** ROADMAP.md Stage 8 real-device checklist, plus Story 3 flows: camera → review → save, saved meal, swipe actions, QA panel.
+- **Story 29 (D-052) checks:** (1) Home Screen app: the screen stays on through a rest during a workout (Settings › Training › Keep screen on), and locks normally with it off. (2) Typing into set fields with the iPhone keyboard (next key, no autofill bar), then Done at once: numbers kept after reopening. (3) Deploy a new version while a workout is open: the "New version ready" bar shows; Reload keeps the workout. With no workout open the app reloads by itself. (4) Error-boundary fallback: in airplane mode open a screen never opened before (e.g. Settings on a fresh install): plain message, Reload, Details.
 - **Status:** Proposed · **Depends on:** T-001
 
 ### T-004 — Live Gemini verification

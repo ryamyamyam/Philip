@@ -566,24 +566,26 @@ Format: **Decision · Reason · Alternatives · Consequences · Date · Decided 
 - **Date:** 2026-12-15 · **By:** Ryan (owner asks and answers) · **Status:** Implemented, 0.28.1
 
 ## D-052 — Story 29: optimizations from the 0.28.1 code review (0.29.1)
-- **Context:** code review of 0.28.1 (`1c516a0`), 17 findings ranked by the owner on 2026-12-15, built as one story on `story-29-optimizations`.
-- **Items (by rank):**
-  1. Training max no longer freezes when the last-set effort is skipped: unrated sets are asked for at Finish and in the cycle briefing, RirAsk shows once reps are typed (no clear on second tap), `TmReason` gains `'unrated'`.
-  2. Training can start without nutrition setup: weigh-in field in the cycle briefing, "Food targets later" switch (`targetPlanId: null`).
-  3. Never lose a workout to a crash: `ErrorBoundary` (routes and session screen), `lazyRetry` for every lazy screen, service-worker update only on request (`SKIP_WAITING`), "New version ready" bar during a workout (roadmap M3).
-  4. Set saves are transactional: `repo.updateWorkoutSession(id, change)`; SetRow writes on blur, Done or 400 ms idle.
-  5. Bar weight in the plate unit with a field error.
-  6. One "Philip's brain" card in Settings (cloud pairing + device key), `coachReady()`, no-key messages open it.
-  7. Prompts name buttons by their current labels ("Update goals").
-  8. Philip can propose a starting training max from lifts the lifter names in chat (`setTm`); the app computes the number.
-  9. Setup asks days per week and minutes per session (`YourTime`).
-  10. Off-playbook replies carry an `outside` flag and a muted tag instead of the "Outside my core playbook:" prefix (updates D-039's labelling rule; owner approved in the Story 29 brief).
-  11. Strength board on for new lifters (setup writes the extras row only when none exists).
-  12. Screen stays on during workouts (Wake Lock, Settings switch, on by default).
-  13. Training-first tour (first step asks Training or Food).
-  14. Philip's brief and answers in the lifter's unit; a number typed in the message must be used.
-  15. Set fields follow outside changes; WebKit key-by-key typing spec.
-  16. Budget headroom (precache list change needs the owner's approval first).
-  17. Indexed session reads instead of reading every workout.
-- **Date:** 2026-12-15 · **By:** Ryan (owner scope) · **Status:** In progress
-
+- **Context:** code review of 0.28.1 (`1c516a0`), 17 findings ranked by the owner on 2026-12-15, built as one story on `story-29-optimizations` (T-036).
+- **Decision (by rank):**
+  1. **No TM freeze from unrated sets:** FinishCheck lists done rated sets (`Prescribed.rated`) with no RIR (rating optional); `RirAsk` shows as soon as reps are in and a second tap no longer clears it; the cycle briefing lists the ended cycle's rated sets for every lift held as `unrated` and recomputes live (`ratedSets.ts`, writes through `updateWorkoutSession`); `TmReason` gains `'unrated'` (`nextTm`), backups accept it, the brief says such a TM was held, not stalled. `tm.unrated` reworded.
+  2. **Training before nutrition:** the briefing takes today's weight in place (`logWeight`); "Food targets later" (on by default with no target plan) skips `addTargetPlan` and stores `targetPlanId: null`.
+  3. **Crash safety and updates (M3):** `ErrorBoundary` around the routes and the session screen; `lazyRetry` replaces `React.lazy` (one reload per failed chunk, a flag in sessionStorage cleared by the next chunk that loads — clearing it right after the first render, as briefed, could loop when the failing chunk loads after that render; no reload offline). `modules/qa-feedback` keeps its own `lazy` (portable module, may not import Philip code). The service worker waits; the page sends `SKIP_WAITING` at once with no workout open, else shows "New version ready" with Reload.
+  4. **Transactional set saves:** `repo.updateWorkoutSession(id, change)` (one `rw` transaction, frozen orders shared with `saveWorkoutSession`); every partial session edit in `SessionView` is a change function matched by slot + exercise + continues; `SetRow` writes on blur, Done or 400 ms idle. `applyCheckin` (accepting a proposal, a full write by design) is unchanged.
+  5. **Bar in the plate unit:** field "Empty bar (lb|kg)", default 45 lb / 20 kg, converted and checked as 5–30 kg with a field error; one helper (`defaultUnit`: lb for en-US, else kg) defaults both setup switches; same field in Settings › Training. The e2e specs that type kg lift numbers switch the lift unit first (`liftsInKg`).
+  6. **Philip's brain:** one card at the top of Settings (cloud pairing + the key on this phone, status cloud / this phone / off); the photo section says it uses that key; `coachReady()` / `useCoachReady()` replace the per-screen checks; the four no-key messages (report, treadmill, suggestions, goal) end with "Open Philip's brain" (lands on the card; a module flag, not a URL query, since routes are plain hashes).
+  7. **Button labels in prompts:** `REPLAN_LABEL` ("Update goals") in `i18n/labels.ts`, shared by the goal pack and both prompts that name a button (Talk to Philip, check-ins). No other prompt names a button.
+  8. **setTm from chat:** Talk to Philip may return `setTm` for lifts the brief lists as "not set yet", only from numbers in the lifter's message; the app validates (known lift, blank today, setup's ranges, the number appears in his message, kg or lb) and computes the TM with setup's own function; a card asks Yes/No, Yes adds a `setup` TM row.
+  9. **Days and minutes in setup:** a "Your time" card in setup (days a week, lifting and cardio minutes) saved by `setUpTraining` in the same transaction.
+  10. **Off-playbook tag (updates D-039's labelling rule):** replies carry `outside: true`; `splitOutside` strips an old prefix; a small "My take, not from the playbook" tag shows under the bubble. Optional `outside` on chat, report and thread messages and goal proposals; backups keep it (`schemaVersion` 1).
+  11. **Strength board for new lifters:** setup writes `{strengthBoard: true}` only when this device has no extras row; the default stays off.
+  12. **Wake lock:** `useWakeLock` while a workout is open; Settings › Training "Keep screen on during workouts" (`TrainingProgram.keepScreenOn`, absent = on; in backups).
+  13. **Training-first tour:** first step "What brought you here?" (Training / Food, kept in meta `tutorialFocus`); Training: hello, the Workout card, what setup asks and Start (on the Workout card: the Start button only exists after setup), Progress, bye; Food: the tour as before.
+  14. **Brief in his unit:** loads in the plate unit with the unit on every value; the prompt asks for his unit and his own numbers.
+  15. **Set fields follow outside changes** when not focused; `enterKeyHint="next"`, `autoComplete="off"`; typing spec with `pressSequentially` and `fill` (`e2e/story29.spec.ts`).
+  16. **Budget headroom:** 324 strings used only by lazy screens moved from `en.ts` to `lazyEn.ts`; the workout calendar is its own chunk. **Precache (owner approved 2026-12-16, option "shell + workout only"):** the service worker precaches the shell, the entry chunk and its imports, and the workout screen (the chunk holding `SessionView`, its imports and lazy chunks), plus fonts (not latin-ext), images and public files. Other chunks (Settings, Progress, Talk to Philip, Targets, sheets, Enter yourself) are cached by the fetch handler the first time they open online; offline before that, the error boundary says the screen is not saved on this phone yet. `npm run size` counts that list; limit unchanged (D-030).
+  17. **Indexed reads:** the brief reads the current and two previous cycles (`[cycle+week+day]`) plus 84 days (`date`, for own-menu sessions); the gym-day context reads the last week; Your time counts open workouts by `status`. Full reads stay where history is the point: backup, calendar and strength views, insights (need the latest e1RM before the period), goal planning, playbook sweep, breaks and deload (on-demand, planners take full lists).
+- **Consequences:** no Dexie version change, no new dependency, no file deleted, `lib/targets.ts` untouched, backup `schemaVersion` 1 (optional fields only: `keepScreenOn`, `outside`, `reportOutside`, TM reason `unrated`). New meta `tutorialFocus` (device only).
+- **Budgets (with the push settings):** first-screen JS 176.7 → 173.8 / 177 KB; CSS 15.6 → 15.7 / 16; largest lazy chunk 29.1 → 26.1 / 30; precache 1427.4 → 1041.0 / 1435 (all code, as precached before: 1452.9, +25.5 KB for this story's code).
+- **Tests (cloud clone):** unit 879 passed (93 files; new `db/story29.test.ts`, `lib/coach/story29.test.ts`, `lib/lazyRetry.test.ts`, `lib/wakeLock.test.ts`, additions to `story25`, `tutorial`, `playbook`, `insights`, `story9` tests); typecheck clean; Chromium e2e: 180 passed, 2 failed, both failing the same way on unmodified `1c516a0` in this sandbox (`food-logging` "works offline after first load", `story17` "AC 1–2"). WebKit could not run here; owner to run `--project=webkit-iphone` on the Mac.
+- **Date:** 2026-12-16 · **By:** Ryan (owner scope 2026-12-15; precache option 2026-12-16) · **Status:** Implemented, 0.29.1

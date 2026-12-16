@@ -87,6 +87,8 @@ Implemented in `src/modules/qa-feedback` (unit tests in `qa-feedback.test.ts`, b
 - OBS-AFF348 (Progress date out of screen): fixed with `.input-date` on every date input plus a weigh-in grid that stacks below ~2×9.5rem. Chromium doesn't reproduce iOS's intrinsic date-input width, so the e2e guard (`e2e/obs-nov3.spec.ts`) passes on old and new code; confirm on WebKit and a real iPhone.
 - Philip's tour (T-010): Pixelify's "fi" ligature draws like "A"; ligatures are off inside the tour only (`.pm-tour-text`). Philip's pose art varies in outfit between poses and has no mouth frames.
 - Story 4/5 branches: Chromium e2e 80/80 in a cloud clone; **WebKit not yet run** (Playwright's WebKit can't be downloaded in the cloud or the Mac's Linux VM). Run `npx playwright test --project=webkit-iphone` on the Mac before merging.
+- Story 29 (D-052): the service worker precaches only the shell, the entry and the workout screen. Settings, Progress, Talk to Philip, Targets and the sheets are cached the first time they open online; offline before that they show a plain "not saved on this phone yet" message.
+- Story 29: setup's unit switches default to lb on a US-English phone (Playwright's default locale too); e2e specs that type kg lift numbers call `liftsInKg(page)` first.
 - `node_modules` on the Mac is built for macOS; a Linux sandbox (e.g. Cowork's shell) can't run `npm test` against it. Run tests in Terminal on the Mac or in a separate clone.
 
 ## Next task

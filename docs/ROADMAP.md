@@ -79,6 +79,10 @@ QA batch on 0.26.1: the QA tool shares the screenshots again (read from the prom
 
 Modules phase 1 (`src/features/`, boundary test, story-named files renamed), Check notifications with a Worker `/health` (redeploy the Worker), optional iPhone timer via a Shortcut, "My own menu" mode, Extra features hidden by default, clearer strength card, Talk to Philip with weekly, monthly and long-term check-ins. See DECISIONS.md D-051 and ARCHITECTURE.md "Story 28". WebKit and a real-iPhone pass still to run.
 
+## Story 29 (D-052, 0.29.1)
+
+17 fixes from the 0.28.1 code review: crash safety (error boundary, lazy chunks reload once after a deploy, service-worker update on request with a "New version ready" bar during a workout: milestone M3), set logging saved in one transaction with fields that follow outside changes, screen kept on during workouts, no TM freeze from unrated B/D sets, a blank TM from Talk to Philip, training before any food setup, bar in the plate unit, days and minutes in setup, strength board for new lifters, a training-first tour, Philip's brain card, button labels and units in prompts, an off-playbook tag instead of a prefix, indexed session reads, and a smaller precache (shell, entry, workout screen; owner approved). See DECISIONS.md D-052 and ARCHITECTURE.md "Story 29". WebKit and a real-iPhone pass still to run.
+
 ## Dependencies and technical prerequisites
 
 - Anything that changes persisted data needs: a new Dexie version + upgrade + migration test, and optional backup fields (schemaVersion stays 1 unless approved).

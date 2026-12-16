@@ -157,6 +157,8 @@ export const en = {
   'brain.open': 'Open Philip’s brain',
   'crash.app': 'Something broke on this screen. Your logs are saved on this phone. Reload to carry on.',
   'crash.session': 'Something broke on this screen. Every set you logged is saved on this phone. Reload to carry on.',
+  // Story 29 (D-052, item 16): screens outside the precache are saved the first time they open online.
+  'crash.offline': 'This screen is not saved on this phone yet. Open it once with a connection, and it works offline after that.',
   'crash.reload': 'Reload',
   'crash.details': 'Details',
 

@@ -3,10 +3,28 @@
  * chunk names that no longer exist. The first failed import reloads the page once (a fresh page asks for
  * the new names); if the flag is already set, the error goes to the nearest ErrorBoundary instead of a loop.
  * The flag is cleared by the next chunk that loads, so a later deploy gets its own reload.
+ * A chunk that fails because the page is already leaving (reload, navigation) is the browser cancelling it,
+ * not a deploy: no reload and no error (a second reload there interrupted the first; WebKit e2e, 2026-12-17).
  */
 import { lazy, type LazyExoticComponent } from 'react';
 
 export const CHUNK_RELOAD_FLAG = 'philip-chunk-reload';
+
+let leaving = false;
+if (typeof window !== 'undefined') {
+  const mark = () => {
+    leaving = true;
+  };
+  window.addEventListener('beforeunload', mark);
+  window.addEventListener('pagehide', mark);
+  // Back from the back/forward cache: the page is live again.
+  window.addEventListener('pageshow', () => {
+    leaving = false;
+  });
+}
+
+/** True once the page has started to unload (its in-flight chunk loads get cancelled then). */
+export const isLeaving = (): boolean => leaving;
 
 interface FlagStore {
   getItem(key: string): string | null;
@@ -45,14 +63,15 @@ export function clearChunkReload(store: FlagStore | null = session()): void {
 }
 
 /** Wraps a dynamic import: clears the flag on success, reloads once on failure. Exported for tests. */
-export function retryLoad<T>(load: () => Promise<T>, store: FlagStore | null = session(), reload?: () => void): Promise<T> {
+export function retryLoad<T>(load: () => Promise<T>, store: FlagStore | null = session(), reload?: () => void, pageLeaving: () => boolean = isLeaving): Promise<T> {
   return load().then(
     (mod) => {
       clearChunkReload(store);
       return mod;
     },
     (err: unknown) => {
-      // The page is reloading: never settle, so nothing renders an error in the meantime.
+      // The page is leaving or reloading: never settle, so nothing renders an error in the meantime.
+      if (pageLeaving()) return new Promise<T>(() => undefined);
       if (reloadOnce(store, reload)) return new Promise<T>(() => undefined);
       throw err;
     },

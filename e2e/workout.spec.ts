@@ -170,7 +170,7 @@ test.describe('Workout T-014: briefing, plan, strength, settings', () => {
     // OBS-1F8106: red dot = the PR entered at setup, blue dot = this week's best estimate.
     // Story 19 (OBS-AC2F9A): the PR is also a red reference line; the caption names the estimate.
     await expect(main(page)).toContainText('Back squat: PR you entered');
-    await expect(main(page)).toContainText('Estimated 1RM now');
+    await expect(main(page)).toContainText('Latest week’s estimate');
     const squat = main(page).getByRole('img', { name: /^Back squat:/ });
     await expect(squat.locator('rect[data-dot="pr"]')).toHaveCount(1);
     await expect(squat.locator('rect[data-dot="est"]')).toHaveCount(1);

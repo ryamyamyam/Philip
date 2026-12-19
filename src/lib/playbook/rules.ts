@@ -351,6 +351,11 @@ export const PB_LOADS = {
   e1rmMaxRepsPlusRir: 12,
   /** Story 21 (PB-8.1): besides + and top sets, work sets ordered at this RIR or closer to failure count on the charts. */
   chartMaxRir: 3,
+  /**
+   * Story 30 (PB-8.1 update, D-053): a logged RIR on a set after earlier straight sets at the same load is read
+   * as a fresh set would be: + `PB_EFFORT.fatiguePerSet` per earlier set, at most this many reps (practice).
+   */
+  e1rmFatigueCap: 3,
   /** PB-8.4 step 4: "too heavy" = the load for +2 RIR; "too easy" = −2 RIR. */
   pushbackRir: 2,
   /** RIR a set is assumed to have had when the lifter fell short of the order. */
@@ -383,6 +388,20 @@ export function e1rmEpley(kg: number, reps: number, rir = 0): number | null {
   if (effort > PB_LOADS.e1rmMaxRepsPlusRir) return null;
   return kg * (1 + effort / 30);
 }
+
+/**
+ * Story 30 (PB-8.1 update, D-053): e1RM of a set with his logged RIR, after `setsBefore` earlier straight sets at
+ * that load. The cutoff is checked on the raw reps + RIR (what he did); the fatigue the earlier sets left is then
+ * added back (`PB_EFFORT.fatiguePerSet` each, at most `PB_LOADS.e1rmFatigueCap`). Null when the set doesn't qualify.
+ */
+export function e1rmLogged(kg: number, reps: number, rir: number, setsBefore: number): number | null {
+  if (e1rmEpley(kg, reps, rir) === null) return null;
+  const fatigue = Math.min(PB_LOADS.e1rmFatigueCap, PB_EFFORT.fatiguePerSet * Math.max(0, setsBefore));
+  return kg * (1 + (reps + Math.max(0, rir) + fatigue) / 30);
+}
+
+/** Story 30 (PB-8.1 update): a logged "5" means five or more, so its e1RM is a lower bound. */
+export const isLowerBoundRir = (rir: number): boolean => rir >= PB_EFFORT.maxRir;
 
 /** PB-8.4 step 2: the load for these reps + RIR from an e1RM (inverse Epley). */
 export const loadForEffort = (e1rm: number, reps: number, rir: number): number => e1rm / (1 + (reps + Math.max(0, rir)) / 30);

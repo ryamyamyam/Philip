@@ -42,11 +42,12 @@ export const s19Strings = {
   'chart.legendPlan': 'Grey dashes: planned line',
   'chart.legendAway': 'Shaded: time away',
   'chart.est': 'Est. {w}',
-  'chart.estAria': 'Estimated 1RM {w}',
+  'chart.estAria': 'Estimated 1RM, latest week: {w}',
   'chart.axis': '{min} to {max}, {from} to {to}',
   'chart.prLine': '{lift}: PR you entered {pr} ({date}).',
-  'chart.estLine': 'Estimated 1RM now {est} ({date}), from {weeks} weeks of your hardest sets.',
-  'chart.estLineOne': 'Estimated 1RM now {est} ({date}).',
+  // Story 30 (D-053): the best set of the latest logged week, not a PR and not a prediction.
+  'chart.estLine': 'Latest week’s estimate {est} ({date}), from {weeks} weeks of your hardest sets.',
+  'chart.estLineOne': 'Latest week’s estimate {est} ({date}).',
   'chart.oneWeek': 'One week logged so far: the line starts with your next one.',
 
   // Time away (PB-9.1): the panel's copy is in away.ts (lazy)

@@ -26,7 +26,7 @@ Allowed when **all** are true: one or two files, no shared file from DEVELOPMENT
 1. Ryan asks → the session confirms role and scope in one line.
 2. Implement on a short-lived branch (or on the current task branch if it's in scope).
 3. `npm test` + `npm run typecheck` (+ the related e2e spec if UI).
-4. Add a one-line entry under "Recently completed" in TASK_ASSIGNMENTS.md.
+4. Set the task's row to Completed in TASK_ASSIGNMENTS.md and add one line to ROADMAP.md (see CLAUDE.md "Keeping docs small").
 
 When in doubt, use the standard process.
 

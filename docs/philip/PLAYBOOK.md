@@ -1,5 +1,7 @@
 # Philip's Playbook (v1, 2026-11-14)
 
+> **Reading this file:** don't read it whole. Run `grep -n '^##' docs/philip/PLAYBOOK.md` and read the PB section you need; the numbers themselves live in `src/lib/playbook/rules.ts`.
+
 > The single source of truth for what Philip knows and how he decides. Owner: Ryan. Fact-checked on 2026-11-14 against the research; corrections and owner decisions are folded in.
 > Human-readable here; the numbers the code reads live in `src/lib/playbook/rules.ts`. Every rule has an ID; code, tests and Philip's prompts cite the ID.
 

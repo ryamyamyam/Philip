@@ -5,8 +5,8 @@
  */
 import type { SessionExercise, WorkoutSession } from '../../db/types';
 import { setRir } from '../playbook/effort';
-import { e1rmEpley, PB_LOADS } from '../playbook/rules';
-import { isKeySet, type LiftId } from './program';
+import { e1rmEpley, e1rmLogged, isLowerBoundRir, PB_LOADS } from '../playbook/rules';
+import { DELOAD_WEEK, isKeySet, type LiftId } from './program';
 import type { E1rmPoint } from './progress';
 import { mainAfterWork } from './mainOrder';
 import { exerciseEfforts } from './sessionLog';
@@ -17,6 +17,8 @@ import { exerciseEfforts } from './sessionLog';
  * order (+ sets: RIR 0 at the target, less past it). Counts + sets, top sets and work sets ordered at
  * RIR ≤ PB_LOADS.chartMaxRir; warm-ups and lighter sets never pull the line down. Different-machine and
  * skipped exercises are left out.
+ * Story 30 (D-053): a deload session's point only counts when it beats the lift's last point (a deload is
+ * light on purpose and is no test of strength), and a logged "5+" counts only when it raises the line.
  */
 export function e1rmPoints(sessions: readonly WorkoutSession[], liftOf: (exerciseId: string) => LiftId | null): E1rmPoint[] {
   const pts: E1rmPoint[] = [];
@@ -24,16 +26,16 @@ export function e1rmPoints(sessions: readonly WorkoutSession[], liftOf: (exercis
   // Story 22 (PB-5.4): sessions in date order, so a fatigued day compares with the point before it.
   for (const s of [...sessions].sort((a, b) => a.date.localeCompare(b.date))) {
     if (s.status !== 'done') continue;
-    const fatigued = mainAfterWork(s);
+    // A main lift done after other work, or in the deload week, only counts when it beats the last point.
+    const onlyIfHigher = mainAfterWork(s) || s.week === DELOAD_WEEK;
     for (const ex of s.exercises) {
       if (ex.slot !== 'main' || ex.skipped || ex.otherMachine) continue;
       const lift = liftOf(ex.exerciseId);
       if (!lift) continue;
-      const q = bestQualifyingSet(ex);
+      const q = bestQualifyingSet(ex, last[lift]);
       if (q === null) continue;
       const best = q.e1rm;
-      // A main lift done after other work only counts when it beats the last point (never pulls it down).
-      if (fatigued && last[lift] !== undefined && best < (last[lift] as number)) continue;
+      if (onlyIfHigher && last[lift] !== undefined && best < (last[lift] as number)) continue;
       pts.push({ date: s.date, lift, e1rmKg: best, ...(q.measured ? { measured: true as const } : {}) });
       last[lift] = best;
     }
@@ -48,13 +50,30 @@ export function e1rmPoints(sessions: readonly WorkoutSession[], liftOf: (exercis
  * the order's RIR, and any other set only when its effort (the order's RIR, never less than PB-4.11's
  * estimate from the load) is within `PB_LOADS.chartMaxRir`: an old order labelled RIR 2 at 58 % of 1RM no
  * longer drags the line down.
+ * Story 30 (PB-8.1 update, D-053): a logged RIR is read with the fatigue of the earlier straight sets added back
+ * (`e1rmLogged`), and a logged "5+" is a lower bound: it counts only when it beats `floor` (the lift's last
+ * point; without one it doesn't count).
  */
-export function bestQualifyingE1rm(ex: Pick<SessionExercise, 'actual' | 'prescription'> & Partial<Pick<SessionExercise, 'exerciseId'>>): number | null {
-  return bestQualifyingSet(ex)?.e1rm ?? null;
+export function bestQualifyingE1rm(ex: Pick<SessionExercise, 'actual' | 'prescription'> & Partial<Pick<SessionExercise, 'exerciseId'>>, floor?: number): number | null {
+  return bestQualifyingSet(ex, floor)?.e1rm ?? null;
+}
+
+/**
+ * Story 30: earlier done work sets that left fatigue for set `order`: straight sets at the same load before it,
+ * and, for a Block C back-off, the top set too (as `EFFORT_TARGETS.Cback` counts it).
+ */
+function setsBefore(ex: Pick<SessionExercise, 'actual' | 'prescription'>, order: number, kg: number): number {
+  const me = ex.prescription.find((p) => p.order === order);
+  return ex.actual.filter((a) => {
+    if (a.order >= order || !a.done || a.kg === null || a.reps === null) return false;
+    const p = ex.prescription.find((x) => x.order === a.order);
+    if (!p || p.kind === 'warmup' || p.timed) return false;
+    return Math.abs(a.kg - kg) < 1e-6 || (me?.kind === 'backoff' && p.kind === 'top');
+  }).length;
 }
 
 /** Story 25: the best qualifying set's e1RM and whether its RIR was logged (measured) or estimated. */
-export function bestQualifyingSet(ex: Pick<SessionExercise, 'actual' | 'prescription'> & Partial<Pick<SessionExercise, 'exerciseId'>>): { e1rm: number; measured: boolean } | null {
+export function bestQualifyingSet(ex: Pick<SessionExercise, 'actual' | 'prescription'> & Partial<Pick<SessionExercise, 'exerciseId'>>, floor?: number): { e1rm: number; measured: boolean } | null {
   const effort = new Map(exerciseEfforts({ exerciseId: ex.exerciseId ?? '', prescription: ex.prescription, actual: ex.actual }).map((e) => [e.order, e]));
   let best = 0;
   let measured = false;
@@ -64,16 +83,22 @@ export function bestQualifyingSet(ex: Pick<SessionExercise, 'actual' | 'prescrip
     const order = ex.prescription.find((p) => p.order === a.order);
     if (!order || order.kind === 'warmup' || order.timed || !a.done || a.kg === null || a.reps === null || a.kg <= 0) continue;
     if (anyLogged && a.rir === undefined && order.kind !== 'amrap') continue;
-    const e = effort.get(order.order);
-    let rir: number;
-    if (a.rir !== undefined) rir = a.rir;
-    else if (order.kind === 'amrap') rir = setRir(order, a.reps);
-    else {
-      if (!isKeySet(order.kind) && order.rir > PB_LOADS.chartMaxRir) continue;
-      if (!e || e.rir > PB_LOADS.chartMaxRir) continue;
-      rir = e.rir;
+    let v: number | null;
+    if (a.rir !== undefined) {
+      v = e1rmLogged(a.kg, a.reps, a.rir, setsBefore(ex, a.order, a.kg));
+      // "5" = five or more: only a floor under his real max, so it may raise the line, never set it.
+      if (v !== null && isLowerBoundRir(a.rir) && !(floor !== undefined && v > floor)) continue;
+    } else {
+      const e = effort.get(order.order);
+      let rir: number;
+      if (order.kind === 'amrap') rir = setRir(order, a.reps);
+      else {
+        if (!isKeySet(order.kind) && order.rir > PB_LOADS.chartMaxRir) continue;
+        if (!e || e.rir > PB_LOADS.chartMaxRir) continue;
+        rir = e.rir;
+      }
+      v = e1rmEpley(a.kg, a.reps, rir);
     }
-    const v = e1rmEpley(a.kg, a.reps, rir);
     if (v !== null && v > best) {
       best = v;
       measured = a.rir !== undefined;
@@ -81,4 +106,3 @@ export function bestQualifyingSet(ex: Pick<SessionExercise, 'actual' | 'prescrip
   }
   return best > 0 ? { e1rm: Math.round(best * 10) / 10, measured } : null;
 }
-

@@ -283,7 +283,8 @@ describe('e1RM charts (PB-8.1 with PB-4.12)', () => {
     const q = bestQualifyingSet(logged)!;
     expect(q.measured).toBe(true);
     const last = logged.actual.at(-1)!;
-    expect(q.e1rm).toBeCloseTo(last.kg! * (1 + (last.reps! + 3) / 30), 0);
+    // Story 30 (D-053): set 4 of 4 straight sets gets the 3 earlier sets' fatigue added back.
+    expect(q.e1rm).toBeCloseTo(last.kg! * (1 + (last.reps! + 3 + 3) / 30), 0);
   });
   it('+ sets keep counting without a logged RIR; points carry the measured flag only when logged', () => {
     const a = doneDay('A', 1, 1, 1, 'full', (_a, i) => (i === 2 ? { reps: 8 } : {}));

@@ -5,7 +5,7 @@ When a story ships, add **one line** here (version, D-ID, a few words, state). D
 
 ## State (2026-12-19)
 
-- `origin/main`: Story 29 (0.29.2, `c6ce22d`), pushed 2026-12-19.
+- `main`: Story 30 (0.30.1), merged 2026-12-19. `origin/main`: Story 29 (0.29.2) until it's pushed.
 - Every earlier story branch is merged into `main`.
 
 ## Stories
@@ -30,7 +30,7 @@ When a story ships, add **one line** here (version, D-ID, a few words, state). D
 | 27 | 0.27.1 | D-050 | QA batch on 0.26.1 | On `origin/main` |
 | 28 | 0.28.1 | D-051 | Modules phase 1, notifications check, own menu, Talk to Philip | On `origin/main` |
 | 29 | 0.29.2 | D-052 | 17 fixes from the 0.28.1 code review; 0.29.2 fixes a double reload found by WebKit e2e | Shipped |
-| 30 | 0.30.1 | D-053 | Lighter docs, smaller files, honest strength estimates | Built on `story-30`; WebKit on the Mac pending |
+| 30 | 0.30.1 | D-053 | Lighter docs, smaller files, honest strength estimates | Merged into `main`; WebKit 175 passed, 0 failed |
 
 ## Open verification
 

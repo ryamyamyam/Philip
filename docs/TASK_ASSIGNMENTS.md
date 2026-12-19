@@ -9,7 +9,7 @@ Statuses: **Proposed** → **In progress** → **Ready for owner review** → **
 
 | ID | Feature | Status | Branch |
 |---|---|---|---|
-| T-037 | Story 30: lighter docs, smaller files, honest strength estimates (D-053) | Ready for owner review (unit 888/888, typecheck, build, size in a Linux copy; Chromium and WebKit e2e on the Mac pending) | `story-30` |
+| T-037 | Story 30: lighter docs, smaller files, honest strength estimates (D-053) | Merged into `main` 2026-12-19: unit 888/888, typecheck, build, size; WebKit 175 passed, 0 failed (Chromium not run) | `main` |
 | T-036 | Story 29: optimizations from the 0.28.1 code review (D-052) | Completed: 0.29.2 on `origin/main` (`c6ce22d`, 2026-12-19); WebKit 175 passed, 0 failed | `main` |
 | T-003 | Real-iPhone verification checklist | Proposed (owner) | — |
 | T-004 | Live Gemini key verification | In progress: "What should I eat?" works; photo, text and errors unchecked | — |

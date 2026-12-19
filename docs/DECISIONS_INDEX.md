@@ -1,0 +1,60 @@
+# Decision index
+
+One line per decision. Full text: `docs/DECISIONS.md` (search for the ID, e.g. `grep -n '^##* D-048' docs/DECISIONS.md`, then read only that entry).
+When you add a decision, add its full entry to DECISIONS.md **and** one line here.
+
+- D-001 — No backend, zero added cost
+- D-002 — IndexedDB via Dexie, reactive reads with `useLiveQuery`
+- D-003 — Minimal dependencies
+- D-004 — Hash-based routing
+- D-005 — Gemini optional, client-side, user's own free-tier key
+- D-006 — Mandatory review before saving AI results
+- D-007 — Local dates, metric storage, computed totals, append-only target plans
+- D-008 — Safety rules in the target calculator are owner-controlled
+- D-009 — QA & Feedback as a portable, isolated module
+- D-010 — WebKit is the primary e2e target
+- D-011 — `.npmrc` `legacy-peer-deps=true`
+- D-012 — New backup fields are optional; `schemaVersion` stays 1
+- D-013 — Philip's voice in UI copy, plain text for safety
+- D-014 — Navigation: 3 tabs (Today · Progress · Settings)
+- D-015 — Today may scroll
+- D-016 — Development operating system
+- D-017 — Today log buttons: Take photo · Choose photo · Enter yourself
+- D-018 — Units switch and 1-month target on the Targets page
+- D-019 — Gemini 3+ uses the default temperature
+- D-020 — Voice: dominant, campy coach; fewer words, more emoji
+- D-021 — QA capture simplified; manual archive; one project in the UI
+- D-022 — Handheld-RPG design system (T-009)
+- D-023 — No emoji in copy (guardrail)
+- D-024 — Philip's guided tour and gym-trainer character (T-010)
+- D-025 — Workouts engine: orders vs actuals, block rotation, 45-minute sessions (Story 5, T-012)
+- D-026 — Owner feedback round (Nov 5): finer pixel font, tour that can't be lost, clearer Targets
+- D-027 — Mid-workout check-in, end-of-day review, Workout opens on a calendar
+- D-028 — Story 6: one workout a day, projected training calendar, delete with undo, starting weights, mid-workout swaps, rest alerts
+- D-029 — Story 7: gym QA batch (order, cardio, Philip's report + chat, dumbbell pairs)
+- D-030 — Story 8: efficiency budgets
+- D-031 — Story 9: Philip's memory (brief, notes, Ask Philip)
+- D-032 — Story 10: QA batch 2026-11-11 (check-in options, realistic miss rule, read-back + edit log, drag reorder, treadmill mph, voice)
+- D-033 — QA batch 2026-11-13 (photo details, feedback undo, everyday meals, weigh-in reaction, load awareness, plan restructuring)
+- D-034 — Story 11: goal reached → next goal → Philip's plan; Philip in the cloud
+- D-035 — Story 12: Re-plan with Philip on demand, goal dates, your time, 60-minute sessions
+- D-036 — QA batch 2026-11-13 #2: Philip coaches bulk or cut, edit any log, Strength dots, top-left quick bar, Settings in groups (0.12.4)
+- D-037 — Story 14: goal choices that work; Philip the educator with evidence labels (0.14.1)
+- D-038 — Story 15: Update goals (now → target → Philip's plan → tick + Others → confirm), cycle kept (0.15.1)
+- D-039 — Story 16: Philip's Playbook as the source of truth, sane loads, notes that matter, strength on track (0.16.1)
+- D-040 — Story 17: food follows the real gym days, playbook TDEE, treadmill read, bodyweight progression, lift-day swaps, today's line (0.17.1)
+- D-041 — Story 18: Strength-only Home line, Progress groups, Progress estimation, workout CSV export (0.18.1)
+- D-042 — Story 19: QA batch + Time away (0.19.1)
+- D-043 — Story 20: Strength in green, telling Philip about a gap, PB-9.2 and Focus (0.20.1)
+- D-044 — Story 21: Home fit, Strength chart, Goals by goal, Est. 1RM view, custom export, time-driven Focus (0.21.1)
+- D-044 addendum — 0.21.2 (owner, 2026-12-01)
+- D-045 — Story 22: ending an exercise early, no-load core moves, swapping mid-exercise, main lift can move (0.22.1)
+- D-046 — Story 23: gyms, machines with calibration (PB-8.6), and the workout's end time (0.23.1)
+- D-046 addendum — Story 23: reminders (rest 10 s early, workout still open, meals not logged) (0.23.2)
+- D-047 — Story 24: V-taper training quality — rest by type, supersets, hard sets, lats and mid back, goal pace, measurements (0.24.1)
+- D-048 — Story 25: training engine correction — honest main-lift effort, logged RIR, TM progression in every block (0.25.1)
+- D-049 — Story 26: calorie learning loop — one weight trend, measured maintenance, weekly PB-2.4 calibration (0.26.1)
+- D-050 — Story 27: QA batch on 0.26.1 (0.27.1)
+- D-051 — Story 28: modules, notifications check, own menu, simpler app, Talk to Philip (0.28.1)
+- D-052 — Story 29: optimizations from the 0.28.1 code review (0.29.1)
+- D-052 addendum — 0.29.2: no second reload when the page is leaving (lazyRetry)

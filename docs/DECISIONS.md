@@ -1,5 +1,7 @@
 # Decision log
 
+> **Reading this file:** start from `docs/DECISIONS_INDEX.md` and read only the entries you need by ID.
+
 Significant product and architectural decisions. Never silently reverse one: propose a new entry that supersedes it, get the owner's approval, and mark the old entry "Superseded by D-0XX".
 
 Backfilled entries (D-001 – D-015) were reconstructed on 2026-11-02 from the repository (code, CLAUDE.md, ARCHITECTURE.md, commit history). Their dates are the commit in which they first appear; alternatives were not recorded at the time and are marked as such.
@@ -589,3 +591,6 @@ Format: **Decision · Reason · Alternatives · Consequences · Date · Decided 
 - **Budgets (with the push settings):** first-screen JS 176.7 → 173.8 / 177 KB; CSS 15.6 → 15.7 / 16; largest lazy chunk 29.1 → 26.1 / 30; precache 1427.4 → 1041.0 / 1435 (all code, as precached before: 1452.9, +25.5 KB for this story's code).
 - **Tests (cloud clone):** unit 879 passed (93 files; new `db/story29.test.ts`, `lib/coach/story29.test.ts`, `lib/lazyRetry.test.ts`, `lib/wakeLock.test.ts`, additions to `story25`, `tutorial`, `playbook`, `insights`, `story9` tests); typecheck clean; Chromium e2e: 180 passed, 2 failed, both failing the same way on unmodified `1c516a0` in this sandbox (`food-logging` "works offline after first load", `story17` "AC 1–2"). WebKit could not run here; owner to run `--project=webkit-iphone` on the Mac.
 - **Date:** 2026-12-16 · **By:** Ryan (owner scope 2026-12-15; precache option 2026-12-16) · **Status:** Implemented, 0.29.1
+
+## D-052 addendum — 0.29.2 (2026-12-17): no second reload when the page is leaving
+WebKit e2e found that a reload or navigation cancels in-flight lazy chunks, and `lazyRetry` read the cancellation as a deploy and reloaded again (two loads of `/`, "Frame load interrupted"; ~30 flaky specs in a full run). `lazyRetry` now marks the page as leaving on `beforeunload`/`pagehide` (cleared on `pageshow`); a chunk that fails then neither reloads nor errors, so the one reload stays for a real deploy. Also: `e2e/story17.spec.ts` setUp unticks "Food targets later" (item 2 default), which its AC 1–2 needs.

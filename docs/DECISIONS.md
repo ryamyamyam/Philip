@@ -594,3 +594,10 @@ Format: **Decision · Reason · Alternatives · Consequences · Date · Decided 
 
 ## D-052 addendum — 0.29.2 (2026-12-17): no second reload when the page is leaving
 WebKit e2e found that a reload or navigation cancels in-flight lazy chunks, and `lazyRetry` read the cancellation as a deploy and reloaded again (two loads of `/`, "Frame load interrupted"; ~30 flaky specs in a full run). `lazyRetry` now marks the page as leaving on `beforeunload`/`pagehide` (cleared on `pageshow`); a chunk that fails then neither reloads nor errors, so the one reload stays for a real deploy. Also: `e2e/story17.spec.ts` setUp unticks "Food targets later" (item 2 default), which its AC 1–2 needs.
+
+## D-053 — Story 30: lighter docs, smaller files, honest strength estimates (0.30.1)
+Owner, 2026-12-16 to 12-19.
+1. **Token diet:** every session reads only the short `CLAUDE.md`; the rest is read on demand (table in CLAUDE.md). `DECISIONS_INDEX.md` lists every decision in one line; finished tasks and the long roadmap moved to `docs/archive/2026-12-16/`; big docs carry a "Reading this file" line. End-of-story doc updates stay short (one ROADMAP row, one index line).
+2. **Smaller files, no behaviour change:** `views/workout/SessionView.tsx` (68 KB) → shell + `views/workout/session/` (StartScreen, LiveSession, Finish, shared); `lib/training/trainingBackup.ts` (39 KB) → re-export of `lib/training/backup/` (io, check, program, sessions, parse). Every moved declaration byte-identical; bundle sizes unchanged (chunks within 0.1 KB). The QA prompt reads only the ARCHITECTURE sections it needs.
+3. **Honest e1RM (PB-8.1, Story 30 row):** the RDL line dipped after full sessions because (a) the deload's last set, logged "5+", counted as a real test (62.5 × 5 → 83 kg), and (b) a logged RIR on set 4 of 4 was read as a fresh set (~8 % low). Now a logged RIR gets +1 per earlier straight set (cap 3; cutoff on the raw reps + RIR), a logged 5+ counts only when it raises the line, and a deload never lowers it. Training max, loads and the Home tile were never affected. The Strength caption says "Latest week's estimate". `practice`.
+

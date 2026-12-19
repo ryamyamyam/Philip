@@ -58,6 +58,8 @@ async function setUp(page: Page, profile: Record<string, unknown> = {}) {
   await main(page).getByRole('button', { name: 'Save my numbers' }).click();
   await seedWeights(page, [73.8, 74, 74.1]);
   await page.reload();
+  // Story 29 (D-052, item 2): with no target plan the briefing defaults to "Food targets later"; these tests need the food plan.
+  await main(page).getByRole('checkbox', { name: 'Food targets later' }).uncheck();
   await main(page).getByRole('button', { name: 'Start cycle 1' }).click();
 }
 

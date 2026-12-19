@@ -46,6 +46,21 @@ describe('lazyRetry (Story 29, item 3)', () => {
     expect(reload).not.toHaveBeenCalled();
   });
 
+  it('a chunk cancelled because the page is leaving neither reloads nor errors (no double reload)', async () => {
+    const store = memoryStore();
+    const reload = vi.fn();
+    let settled = false;
+    void retryLoad(() => Promise.reject(new TypeError('Importing a module script failed.')), store, reload, () => true).then(
+      () => (settled = true),
+      () => (settled = true),
+    );
+    await new Promise((r) => setTimeout(r, 0));
+    expect(reload).not.toHaveBeenCalled();
+    expect(settled).toBe(false);
+    // The one reload stays available for a real deploy.
+    expect(store.getItem(CHUNK_RELOAD_FLAG)).toBeNull();
+  });
+
   it('without storage it never reloads', async () => {
     const reload = vi.fn();
     await expect(retryLoad(() => Promise.reject(new Error('x')), null, reload)).rejects.toThrow('x');

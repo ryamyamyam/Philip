@@ -19,7 +19,7 @@ export const qaFeedbackConfig: QaFeedbackConfig = {
   appName: 'Philip',
   appVersion: __APP_VERSION__,
   appDescription:
-    'Local-first iPhone PWA for nutrition tracking. React 19 + TypeScript (strict) + Vite, plain CSS with design tokens, Dexie (IndexedDB), no backend. Read CLAUDE.md and docs/ARCHITECTURE.md first.',
+    'Local-first iPhone PWA for nutrition tracking. React 19 + TypeScript (strict) + Vite, plain CSS with design tokens, Dexie (IndexedDB), no backend. Read CLAUDE.md first, then only the docs/ARCHITECTURE.md sections the observations touch.',
   // Reuses the Gemini key and model the user already set in Settings → Photo analysis.
   ai: createGeminiProvider({
     getCredentials: async () => {

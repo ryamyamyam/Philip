@@ -19,7 +19,7 @@ export interface GoalState {
   pending: FiredPrompt | null;
   /** This cycle's reached / off-track plan request, when one is waiting or ready. Never a manual one (no Home reminder). */
   open: PlanChange | null;
-  /** Story 12: this cycle's manual (Re-plan with Philip) request, when one is waiting or ready. */
+  /** Story 12: this cycle's manual (Update goals) request, when one is waiting or ready. */
   openManual: PlanChange | null;
   /** Story 12: a plan was applied in the last 7 days (the sheet adds Philip's note). */
   recentPlan: boolean;

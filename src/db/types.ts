@@ -57,6 +57,8 @@ export interface Profile {
   bodyFatDate?: YMD | null;
   /** Story 16 (PB-2.3): years of consistent lifting, asked once (sets the bulk pace). Absent/null = not asked. */
   trainingYears?: number | null;
+  /** Story 31 (D-054): when he started lifting ("When did you start lifting?"). Optional; old answers keep trainingYears. */
+  trainingStart?: YMD | null;
 }
 
 export type TargetMethod = 'calculated' | 'manual';
@@ -215,8 +217,21 @@ export interface TrainingProgram {
   mode?: 'own';
   /** Story 29 (D-052, item 12): false = let the screen lock during workouts. Absent = keep it on. */
   keepScreenOn?: boolean;
+  /** Story 31 (D-054, PB-8.7): PRs he did and logged (Progress › Strength › Log a PR). Records only; never the TM. */
+  loggedPrs?: LoggedPr[];
   createdAt: number;
   updatedAt: number;
+}
+
+/** Story 31 (PB-8.7): one PR he did himself. `oneRmKg` = kg for 1 rep, else Epley from kg × reps (as setup does). */
+export interface LoggedPr {
+  id: string;
+  date: YMD;
+  lift: LiftId;
+  kg: number;
+  reps: number;
+  oneRmKg: number;
+  createdAt: number;
 }
 
 /** Story 23: a gym. `plateUnit` overrides the program's plate unit there (absent = the program's). */

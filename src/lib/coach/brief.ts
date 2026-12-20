@@ -16,6 +16,7 @@ import { tmsForCycle } from '../training/progress';
 import { loadKind } from '../training/exercises';
 import { KG_PER_LB } from '../training/plates';
 import { infoFor, liftOf } from '../training/sessionLog';
+import { REPLAN_LABEL } from '../../i18n/labels';
 import { weeklyTrend } from '../weight';
 import { measuredMaintenance } from '../goal/maintenance';
 
@@ -45,6 +46,10 @@ export interface BriefFoodDay {
   date: YMD;
   calories: number;
   proteinG: number;
+  /** Story 31 (OBS-466B8D): optional, for the "Today so far" line. */
+  fatG?: number;
+  carbsG?: number;
+  items?: number;
 }
 
 /** One chat line from any thread, with where it was said ("Ask" or the workout date). */
@@ -133,6 +138,15 @@ function lifterSection(i: BriefInput): string[] {
       const tgt = i.food.target ? `; target ${Math.round(i.food.target.calories)} kcal, ${Math.round(i.food.target.proteinG)} g protein` : '';
       lines.push(`Food, last 7 days: logged ${days.length} of 7 days; average on logged days ${avgK} kcal, ${avgP} g protein${tgt}.`);
     } else lines.push('Food, last 7 days: nothing logged.');
+    // Story 31 (OBS-466B8D): today's intake so far against today's target, so "how much is left" has an answer.
+    const now = i.food.days.find((d) => d.date === i.today);
+    const tg = i.food.target;
+    const of = (v: number, target: number | undefined) => `${Math.round(v)}${target !== undefined ? ` of ${Math.round(target)}` : ''}`;
+    lines.push(
+      now && now.calories > 0
+        ? `Today so far (${i.today}): ${of(now.calories, tg?.calories)} kcal, protein ${of(now.proteinG, tg?.proteinG)} g, fat ${of(now.fatG ?? 0, tg?.fatG)} g, carbs ${of(now.carbsG ?? 0, tg?.carbsG)} g${now.items ? ` from ${now.items} logged items` : ''}${tg ? `; left ${Math.round(tg.calories - now.calories)} kcal` : ''}.`
+        : `Today so far (${i.today}): nothing logged yet${tg ? `; target ${Math.round(tg.calories)} kcal, protein ${Math.round(tg.proteinG)} g, fat ${Math.round(tg.fatG)} g, carbs ${Math.round(tg.carbsG)} g` : ''}.`,
+    );
     // Story 26 (PB-2.4): maintenance measured from intake and the weight trend, when the logs allow.
     const away = (d: string) => i.cycles.some((c) => c.breaks?.some((b) => d >= b.start && d <= b.end));
     const m = measuredMaintenance({ today: i.today, food: i.food.days, weights: i.weights, skip: away });
@@ -157,7 +171,12 @@ function programSection(i: BriefInput): string[] {
     const first = tmsForCycle(i.tmHistory, 1);
     lines.push(`Cycle 1 training maxes: ${LIFTS.map((l) => { const v = first[l]; return `${l} ${v == null ? '?' : L(v, i)}`; }).join(', ')}.`);
   }
-  if (cycle?.goal) lines.push(`This cycle's goal: ${r1(cycle.goal.startWeightKg)} → ${r1(cycle.goal.endWeightKg)} kg${cycle.goal.bfLinePct !== null ? `, body fat line ${cycle.goal.bfLinePct}%` : ''}.`);
+  if (cycle?.goal) {
+    // Story 31 (OBS-466B8D): the deadline, and plainly when it has passed, so Philip doesn't plan towards it.
+    const dl = cycle.goal.deadline ?? null;
+    const when = dl ? (dl < i.today ? `; deadline ${dl} has passed (suggest ${REPLAN_LABEL} for a new date)` : `; deadline ${dl}`) : '';
+    lines.push(`This cycle's goal: ${r1(cycle.goal.startWeightKg)} → ${r1(cycle.goal.endWeightKg)} kg${cycle.goal.bfLinePct !== null ? `, body fat line ${cycle.goal.bfLinePct}%` : ''}${when}.`);
+  }
   // Story 19 (PB-9.1): time away, so Philip can say why loads are lighter on purpose.
   for (const b of cycle?.breaks ?? []) {
     lines.push(

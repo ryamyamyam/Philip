@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fresh, markBackedUp, openAdd, openTargets, pageToday, tab, openMealLog, openSettings } from './helpers';
+import { fresh, markBackedUp, openAdd, openTargets, pageToday, tab, openMealLog, openSettings, openProgressGroup } from './helpers';
 
 /**
  * QA round 2 + Story 3: navigation (Today · Progress · Settings), UX-1 heading, UX-2 Today reset,
@@ -87,6 +87,7 @@ test.describe('393×793 (iPhone 15 Pro, default text)', () => {
       await page.waitForTimeout(300);
       await page.screenshot({ path: `e2e/screenshots/${width}-s3-log.png` });
       await tab(page, 'Progress').click();
+      await openProgressGroup(page, 'body'); // Story 31: Body starts closed
       await page.getByRole('button', { name: 'Log weight' }).waitFor();
       await page.waitForTimeout(300);
       await page.screenshot({ path: `e2e/screenshots/${width}-s3-progress.png`, fullPage: true });
@@ -169,6 +170,7 @@ test('UX-2: tapping Today resets the date — from another tab and when already 
   await page.getByRole('button', { name: 'Previous day' }).click();
   await expect(page.getByRole('heading', { name: 'Yesterday' })).toBeVisible();
   await tab(page, 'Progress').click();
+  await openProgressGroup(page, 'body'); // Story 31: Body starts closed
   await openMealLog(page);
   await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
 });
@@ -259,6 +261,8 @@ test('F047E3: log weight (kg), one entry per date (overwrites), chart shows actu
   await page.getByRole('button', { name: 'Use these targets' }).click();
 
   await tab(page, 'Progress').click();
+
+  await openProgressGroup(page, 'body'); // Story 31: Body starts closed
   const weight = page.getByRole('region', { name: 'Weight log' });
   const form = page.getByRole('region', { name: 'Log weight' });
   await expect(weight.getByText('Log your weight a few times this week')).toBeVisible();

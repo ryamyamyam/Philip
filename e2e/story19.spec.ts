@@ -56,7 +56,7 @@ test('OBS-699DBC + OBS-AC2F9A: no « » on plain panel titles; Strength has one 
   expect(before === 'none' || before === 'normal').toBe(true);
   await group(page, 'Strength').getByRole('heading', { name: 'Strength' }).click();
   await expect(main(page).locator('.strength-legend')).toHaveCount(1);
-  await expect(main(page).locator('.strength-legend')).toContainText('Red line: PR you entered');
+  await expect(main(page).locator('.strength-legend')).toContainText('Red: the PR you entered at setup');
   // The entered PR is a reference line with its dot on it, and the chart has a scale.
   const squat = main(page).getByRole('region', { name: 'Back squat' });
   await expect(squat.locator('[data-line="pr"]')).toHaveCount(1);

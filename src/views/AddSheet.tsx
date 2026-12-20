@@ -135,8 +135,9 @@ export function AddPanel({
 /** Add food sheet (still used by Meals): one photo button (camera or library on iOS) + the same panel as Today. */
 export function AddSheet({ date, meal }: { date: YMD; meal: Meal }) {
   const { closeSheet, openSheet } = useUI();
-  const onPhoto = (file: File | undefined) => {
-    if (file) openSheet({ kind: 'photo', date, meal, file });
+  // Story 31 (D-054): several photos of one meal (at most PHOTO_MAX; the sheet trims and says so).
+  const onPhotos = (files: File[]) => {
+    if (files.length) openSheet({ kind: 'photo', date, meal, files });
   };
   return (
     <Sheet title={t('add.title')} onClose={closeSheet}>
@@ -145,7 +146,7 @@ export function AddSheet({ date, meal }: { date: YMD; meal: Meal }) {
           <label className="add-action">
             <Icon name="camera" />
             <span className="add-action-title">{t('add.library')}</span>
-            <input type="file" accept="image/*" className="visually-hidden" onChange={(e) => onPhoto(e.target.files?.[0])} />
+            <input type="file" accept="image/*" multiple className="visually-hidden" onChange={(e) => { onPhotos([...(e.target.files ?? [])]); e.target.value = ''; }} />
           </label>
         </div>
         <AddPanel date={date} meal={meal} />

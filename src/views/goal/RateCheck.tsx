@@ -12,6 +12,7 @@ import { todayYmd } from '../../lib/date';
 import { fmtDate, fmtNum } from '../../lib/format';
 import { ratesFor } from '../../lib/training/cycleGoal';
 import { useUI } from '../../ui';
+import { profileYears } from '../../lib/playbook/rules';
 
 const KEY = 'rateCheck24';
 
@@ -25,12 +26,12 @@ export default function RateCheck() {
   const g = c.goal;
   const id = `${c.index}-${g.endWeightKg}-${g.deadline ?? ''}`;
   if (seen === id || c.phase === 'maintain') return null;
-  const band = ratesFor({ trainingYears: profile.trainingYears ?? null, bfPct: profile.bodyFatPct ?? null, sex: profile.sex ?? null })[c.phase];
+  const band = ratesFor({ trainingYears: profileYears(profile), bfPct: profile.bodyFatPct ?? null, sex: profile.sex ?? null })[c.phase];
   const pct = Math.abs(g.weeklyRatePct);
   const hi = Math.max(Math.abs(band.min), Math.abs(band.max));
   if (!(pct > hi + 1e-9)) return null;
   const lo = Math.min(Math.abs(band.min), Math.abs(band.max));
-  const date = suggestDeadline(c.phase, g.startWeightKg, g.endWeightKg, todayYmd(), ratesFor({ trainingYears: profile.trainingYears ?? null, bfPct: profile.bodyFatPct ?? null, sex: profile.sex ?? null })).date;
+  const date = suggestDeadline(c.phase, g.startWeightKg, g.endWeightKg, todayYmd(), ratesFor({ trainingYears: profileYears(profile), bfPct: profile.bodyFatPct ?? null, sex: profile.sex ?? null })).date;
   return (
     <section className="card stack-sm" data-testid="rate-check">
       <p className="small warn-text num">{t24('rate.active', { pct: fmtNum(pct, 2), min: fmtNum(lo, 2), max: fmtNum(hi, 2), date: fmtDate(date, 'short') })}</p>

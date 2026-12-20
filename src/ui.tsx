@@ -6,7 +6,8 @@ import type { ReviewItem } from './views/photo/reviewModel';
 export type SheetState =
   | { kind: 'add'; date: YMD; meal: Meal }
   | { kind: 'entry'; date: YMD; meal: Meal; entryId?: string }
-  | { kind: 'photo'; date: YMD; meal: Meal; file: File }
+  /** Story 31 (D-054): one or more photos (at most PHOTO_MAX) of one meal. */
+  | { kind: 'photo'; date: YMD; meal: Meal; files: File[] }
   | { kind: 'handoff'; date: YMD; meal: Meal; file: File | null; details?: string | null }
   | {
       kind: 'review';
@@ -25,7 +26,7 @@ export type SheetState =
     }
   | { kind: 'suggest'; date: YMD }
   /** Story 11: goal reached / off the plan → next goal → Philip's plan. */
-  | { kind: 'goal'; /** Story 12: the owner asked for a fresh plan (Re-plan with Philip). */ manual?: boolean; /** 0.12.3: ask Philip as soon as the sheet opens (from a weigh-in). */ autoAsk?: boolean }
+  | { kind: 'goal'; /** Story 12: the owner asked for a fresh plan (Update goals, was Re-plan with Philip). */ manual?: boolean; /** 0.12.3: ask Philip as soon as the sheet opens (from a weigh-in). */ autoAsk?: boolean }
   /** Story 14 (OBS-92D8DB): "Why this plan", optionally for a phase picked on screen (the briefing). */
   | { kind: 'whyPlan'; phase?: 'lose' | 'maintain' | 'gain' }
   /** Story 16: today's plan under Philip's Playbook (shown once on 0.16.1; reopened from Settings). */

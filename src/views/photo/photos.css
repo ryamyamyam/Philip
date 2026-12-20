@@ -1,0 +1,32 @@
+/* Story 31 (D-054): several photos of one meal, a swipeable carousel (scroll snap, no library). */
+.photo-carousel {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  gap: var(--space-2);
+  scrollbar-width: none;
+}
+.photo-carousel::-webkit-scrollbar {
+  display: none;
+}
+.photo-slide {
+  flex: 0 0 100%;
+  scroll-snap-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.photo-dots {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.photo-dot {
+  width: var(--space-2);
+  height: var(--space-2);
+  border: 1px solid var(--color-ink);
+  background: var(--color-surface);
+}
+.photo-dot[aria-current='true'] {
+  background: var(--color-ink);
+}

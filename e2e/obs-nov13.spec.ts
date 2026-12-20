@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fresh, markBackedUp, openTargets, tab, openSettings } from './helpers';
+import { fresh, markBackedUp, openTargets, tab, openSettings, openProgressGroup } from './helpers';
 
 /** QA batch, Nov 13 2026. */
 
@@ -26,6 +26,7 @@ test('OBS-3037F2: after a weigh-in Philip checks the targets and offers new ones
   await markBackedUp(page);
   await calculatedTargets(page);
   await tab(page, 'Progress').click();
+  await openProgressGroup(page, 'body'); // Story 31: Body starts closed
   const form = page.getByRole('region', { name: 'Log weight' });
   const take = page.getByRole('region', { name: 'Philip’s take' });
   await expect(take).toHaveCount(0);
@@ -57,6 +58,7 @@ test('Story 27: Undo after a weigh-in renewed the targets puts the old ones back
   await markBackedUp(page);
   await calculatedTargets(page);
   await tab(page, 'Progress').click();
+  await openProgressGroup(page, 'body'); // Story 31: Body starts closed
   const form = page.getByRole('region', { name: 'Log weight' });
   const take = page.getByRole('region', { name: 'Philip’s take' });
   await form.getByLabel('Weight (kg)').fill('86');
@@ -71,6 +73,7 @@ test('OBS-3037F2: no calculated targets → Philip points to Targets', async ({ 
   await fresh(page);
   await markBackedUp(page);
   await tab(page, 'Progress').click();
+  await openProgressGroup(page, 'body'); // Story 31: Body starts closed
   const form = page.getByRole('region', { name: 'Log weight' });
   await form.getByLabel(/Weight \((kg|lb)\)/).fill('180');
   await form.getByRole('button', { name: 'Log weight' }).click();

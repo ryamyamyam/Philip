@@ -34,7 +34,6 @@ import { t18 } from '../i18n/s18';
 import { t24 } from '../i18n/s24';
 import { MEASURE_CM } from '../db/types';
 import { CollapsibleGroup } from '../components/CollapsibleGroup';
-import { openSettingsGroups } from '../lib/settingsGroups';
 import '../i18n/lazyEn';
 import { lazyRetry } from '../lib/lazyRetry';
 
@@ -42,13 +41,6 @@ import { lazyRetry } from '../lib/lazyRetry';
 const ProgressEstimation = lazyRetry(() => import('./progress/ProgressEstimation'));
 const RateCheck = lazyRetry(() => import('./goal/RateCheck'));
 
-// Body is open the first time Progress opens in a run (like Targets on top of Settings); then he decides.
-let bodyDefaulted = false;
-function defaultBodyOpen(): void {
-  if (bodyDefaulted) return;
-  bodyDefaulted = true;
-  openSettingsGroups.add('progress-body');
-}
 
 const STATUS_KEY: Record<WeightStatus, StringKey> = {
   onTrack: 'progress.status.onTrack',
@@ -89,7 +81,6 @@ const STATUS_TONE: Record<WeightStatus, string> = {
  * Targets and the calculator live in Settings › Daily nutrition targets.
  */
 export default function ProgressView() {
-  defaultBodyOpen();
   const extras = useExtras();
   const plans = useTargetPlans();
   const profile = useProfile();
@@ -122,7 +113,7 @@ export default function ProgressView() {
       <header className="view-header">
         <h1>{t('progress.title')}</h1>
       </header>
-      {/* Story 18 (D-041): Settings-style groups (closed until tapped, open while the app runs; Body starts open). */}
+      {/* Story 18 (D-041): Settings-style groups (closed until tapped, open while the app runs; Story 31: Body starts closed too). */}
       <div className="stack">
         <CollapsibleGroup id="progress-body" title={t('progress.body')}>
           <StatPanel title={t('progress.weight')}>

@@ -48,12 +48,15 @@ export interface ActionFileButtonProps extends ActionLook {
   accept: string;
   capture?: 'environment' | 'user';
   onFile: (file: File | undefined) => void;
+  /** Story 31 (D-054): pick several (photo library). With it, `onFiles` gets them all. */
+  multiple?: boolean;
+  onFiles?: (files: File[]) => void;
   /** Anchor for Philip's tour (T-010). */
   'data-tour'?: string;
 }
 
 /** Same look, wrapping a visually hidden file input (Take photo / Choose photo). */
-export function ActionFileButton({ variant, category, icon, size, className, children, accept, capture, onFile, 'data-tour': tour }: ActionFileButtonProps) {
+export function ActionFileButton({ variant, category, icon, size, className, children, accept, capture, onFile, multiple, onFiles, 'data-tour': tour }: ActionFileButtonProps) {
   return (
     <label className={classes({ variant, category, size, className })} data-tour={tour}>
       <Face icon={icon}>{children}</Face>
@@ -61,9 +64,11 @@ export function ActionFileButton({ variant, category, icon, size, className, chi
         type="file"
         accept={accept}
         capture={capture}
+        multiple={multiple}
         className="visually-hidden"
         onChange={(e) => {
-          onFile(e.target.files?.[0]);
+          if (onFiles) onFiles([...(e.target.files ?? [])]);
+          else onFile(e.target.files?.[0]);
           e.target.value = '';
         }}
       />

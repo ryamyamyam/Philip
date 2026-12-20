@@ -6,7 +6,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Icon } from '../components/Icon';
 import { useToast } from '../components/Toast';
 import { newId } from '../db/db';
-import { addTm, resetTrainingProgram, saveWorkoutSession, setSlotChoice, setTrainingDays, updateProfile, updateTrainingProgram } from '../db/repo';
+import { addTm, resetTrainingProgram, saveWorkoutSession, setSlotChoice, setTrainingDays, updateTrainingProgram } from '../db/repo';
 import type { IsoWeekday, TrainingProgram, WorkoutSession } from '../db/types';
 import { t17 } from '../i18n/s17';
 import { defaultDaysFor, squatRdlTooClose, trainingDaysOrDefault } from '../lib/training/schedule';
@@ -17,7 +17,7 @@ import { t24 } from '../i18n/s24';
 import { extraSlotsFor, focusSlotFor } from '../lib/training/focusSlots';
 import { focusSummary, muscleName } from './workout/focusCopy';
 import { t, type StringKey } from '../i18n';
-import { tp, type PlaybookKey } from '../i18n/playbook';
+import { tp } from '../i18n/playbook';
 import { todayYmd } from '../lib/date';
 import { parseDecimal } from '../lib/numbers';
 import { exerciseFor, isExtraSlot, menuSlot, slotKey, type ExerciseId, type Slot } from '../lib/training/exercises';
@@ -26,6 +26,7 @@ import { blockForCycle, epley, LIFTS, tmFromOneRm, type Block, type Day, type Li
 import { useUI } from '../ui';
 import { BarField, UnitSwitch } from './workout/SetupView';
 import { TreadmillSettings } from './TreadmillSettings';
+import { TrainingStart } from './TrainingStart';
 import { fmtIn, fromDisplay } from './workout/units';
 import { lazyRetry } from '../lib/lazyRetry';
 import '../i18n/lazyEn';
@@ -140,30 +141,10 @@ function TrainingAge() {
   const profile = useProfile();
   const toast = useToast();
   const { openSheet } = useUI();
-  const years = profile?.trainingYears ?? null;
-  const opts: { key: PlaybookKey; v: number }[] = [
-    { key: 'training.years.lt1', v: 0.5 },
-    { key: 'training.years.1to3', v: 2 },
-    { key: 'training.years.gt3', v: 5 },
-  ];
-  const band = years === null ? null : years < 1 ? 0.5 : years <= 3 ? 2 : 5;
+  // Story 31 (D-054): "When did you start lifting?" replaces the three band buttons.
   return (
-    <div className="stack-sm" role="group" aria-labelledby="years-h">
-      <h3 id="years-h">{tp('training.years')}</h3>
-      <p className="small muted">{tp('training.yearsHint')}</p>
-      <div className="days-row">
-        {opts.map((o) => (
-          <button
-            key={o.key}
-            type="button"
-            className="btn btn-sm btn-secondary"
-            aria-pressed={band === o.v}
-            onClick={() => void updateProfile({ trainingYears: o.v }).then(() => toast(tp('training.yearsSaved')))}
-          >
-            {tp(o.key)}
-          </button>
-        ))}
-      </div>
+    <div className="stack-sm">
+      <TrainingStart profile={profile} onSaved={() => toast(tp('training.yearsSaved'))} />
       <button type="button" className="btn btn-ghost btn-sm" onClick={() => openSheet({ kind: 'playbook' })}>
         {tp('training.playbookSheet')}
       </button>

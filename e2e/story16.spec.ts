@@ -85,8 +85,9 @@ test('AC 5: first launch of 0.16.1 → today’s plan follows the playbook, logg
   await page.reload();
   const sheet = page.getByRole('dialog', { name: 'Today’s plan, by the playbook' });
   await expect(sheet).toBeVisible();
-  // Asked once: years of lifting.
-  await sheet.getByRole('button', { name: '1 to 3 years' }).click();
+  // Asked once: when he started lifting (Story 31: years ago or a date).
+  await sheet.getByRole('textbox', { name: 'Years ago' }).fill('2');
+  await sheet.getByRole('button', { name: 'Save' }).click();
   await expect(sheet).toContainText('Today’s targets');
   await expect(sheet).toContainText('Calories');
   await expect(sheet).toContainText('3,200 kcal →');
@@ -103,7 +104,9 @@ test('AC 5: first launch of 0.16.1 → today’s plan follows the playbook, logg
   const newest = plans.sort((a, b) => b.createdAt - a.createdAt)[0]!;
   expect(newest.effectiveFrom).toBe(today);
   expect(newest.calories).toBeLessThan(3200);
-  expect((await readStore<{ trainingYears?: number }>(page, 'profile'))[0]?.trainingYears).toBe(2);
+  const prof = (await readStore<{ trainingYears?: number; trainingStart?: string }>(page, 'profile'))[0];
+  expect(prof?.trainingYears).toBeCloseTo(2, 1);
+  expect(prof?.trainingStart).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   // Food logged today stays.
   await main(page).getByRole('button', { name: /^Meal log/ }).click();
   await expect(main(page)).toContainText('Oats');

@@ -4,7 +4,7 @@ import { replanButton } from '../../lib/goal/replan';
 import { useUI } from '../../ui';
 
 /**
- * Story 12: "Re-plan with Philip" (Workout › Plan, Progress › Goals, Ask Philip). Hidden with no active
+ * Story 12: "Update goals" (was "Re-plan with Philip"; Workout › Plan, Progress › Goals, Talk to Philip). Hidden with no active
  * cycle, disabled with a plain line while a workout is open, and "See Philip's plan" when a request is
  * already waiting or ready (it reopens that one; no second request).
  */

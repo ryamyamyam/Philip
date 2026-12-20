@@ -31,6 +31,7 @@ When a story ships, add **one line** here (version, D-ID, a few words, state). D
 | 28 | 0.28.1 | D-051 | Modules phase 1, notifications check, own menu, Talk to Philip | On `origin/main` |
 | 29 | 0.29.2 | D-052 | 17 fixes from the 0.28.1 code review; 0.29.2 fixes a double reload found by WebKit e2e | Shipped |
 | 30 | 0.30.1 | D-053 | Lighter docs, smaller files, honest strength estimates | Merged into `main`; WebKit 175 passed, 0 failed |
+| 31 | 0.31.1 | D-054 | Record chart, several photos, QA order, unit switch, Talk to Philip fixes | Built on `story-31`; WebKit on the Mac pending |
 
 ## Open verification
 

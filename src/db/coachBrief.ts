@@ -58,9 +58,13 @@ export async function loadBrief(today: string, opts: { excludeSessionId?: string
     ]);
     const byDay = new Map<string, BriefFoodDay>();
     for (const f of foods) {
-      const d = byDay.get(f.date) ?? { date: f.date, calories: 0, proteinG: 0 };
+      const d = byDay.get(f.date) ?? { date: f.date, calories: 0, proteinG: 0, fatG: 0, carbsG: 0, items: 0 };
       d.calories += f.calories;
       d.proteinG += f.proteinG;
+      // Story 31 (OBS-466B8D): today's fat, carbs and entries too, so Philip can read today's intake.
+      d.fatG = (d.fatG ?? 0) + f.fatG;
+      d.carbsG = (d.carbsG ?? 0) + f.carbsG;
+      d.items = (d.items ?? 0) + 1;
       byDay.set(f.date, d);
     }
     const chat: BriefChatLine[] = [

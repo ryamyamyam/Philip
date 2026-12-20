@@ -56,8 +56,9 @@ export function TodayView() {
     () => setDate(addDays(date, -1)),
   );
 
-  const onPhoto = (file: File | undefined) => {
-    if (file) openSheet({ kind: 'photo', date, meal, file });
+  // Story 31 (D-054): several photos of one meal (at most PHOTO_MAX; the sheet trims and says so).
+  const onPhotos = (files: File[]) => {
+    if (files.length) openSheet({ kind: 'photo', date, meal, files });
   };
 
   return (
@@ -77,7 +78,7 @@ export function TodayView() {
         )}
         <DeckActions label={t('deck.log')} className="log-actions">
           {/* One photo button (owner feedback, Nov 3): without `capture`, iOS offers Take Photo or Photo Library. */}
-          <ActionFileButton variant="primary" size="lg" icon="camera" className="log-photo" accept="image/*" onFile={onPhoto} data-tour="photo">
+          <ActionFileButton variant="primary" size="lg" icon="camera" className="log-photo" accept="image/*" multiple onFile={() => {}} onFiles={onPhotos} data-tour="photo">
             {t('add.library')}
           </ActionFileButton>
           <ActionButton

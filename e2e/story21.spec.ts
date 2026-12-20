@@ -114,19 +114,19 @@ const openGroup = async (page: Page, name: string) => {
 test.describe('393×793', () => {
   test.use({ viewport: { width: 393, height: 793 } });
 
-  test('§2 Strength: green points, the planned line starts at the last one, the PR is labelled, copy matches', async ({ page }) => {
+  test('§2 Strength (Story 31: record line): the planned line starts at the last point, the PR is labelled, copy matches', async ({ page }) => {
     await setUp(page, [session('2026-11-30', 1, 1, 2)]);
     await openGroup(page, 'Strength');
     // The first chart is the back squat.
     const squat = main(page).locator('.strength-plot').first();
     await expect(squat.locator('[data-label="pr"]')).toHaveText(/^PR \d+(\.\d)? (kg|lb)$/);
-    const last = squat.locator('[data-dot="est"]').last();
+    const last = squat.locator('rect[data-dot]').last();
     const plan = squat.locator('[data-line="plan"]');
     const lx = Number(await last.getAttribute('x')) + 3;
     const ly = Number(await last.getAttribute('y')) + 3;
     expect(Math.abs(Number(await plan.getAttribute('x1')) - lx)).toBeLessThan(1);
     expect(Math.abs(Number(await plan.getAttribute('y1')) - ly)).toBeLessThan(1);
-    await expect(main(page).getByText('How the green points are estimated')).toBeVisible();
+    await expect(main(page).getByText('How this line works')).toBeVisible();
     await noHorizontalScroll(page);
     await squat.scrollIntoViewIfNeeded();
     await page.screenshot({ path: 'e2e/screenshots/s21-strength.png' });

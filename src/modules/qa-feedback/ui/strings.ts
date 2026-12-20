@@ -36,7 +36,7 @@ export const ARCHIVE_TEXT = {
   detailNote: (when: string) => `Archived ${when}, after a prompt was generated from it.`,
   detailNoteManual: (when: string) => `Archived ${when}.`,
   archive: 'Archive',
-  archiveIncluded: (n: number) => `Archive the ${n} in this prompt`,
+  archiveIncluded: (n: number) => `Archive these (${n})`,
   archiveSelected: (n: number) => `Archive ${n}`,
   unarchiveSelected: (n: number) => `Unarchive ${n}`,
   unarchivedN: (n: number) => `${n} observation${n === 1 ? '' : 's'} unarchived`,

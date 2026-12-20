@@ -16,13 +16,8 @@ import { cutLine } from '../../lib/playbook/rules';
 import type { Macros } from '../../db/types';
 import { useUI } from '../../ui';
 import { fmtIn } from '../workout/units';
+import { TrainingStart } from '../TrainingStart';
 
-/** Training-age answers (years, the middle of each PB-2.3 band). */
-const YEARS: { key: PlaybookKey; years: number }[] = [
-  { key: 'pb.years.lt1', years: 0.5 },
-  { key: 'pb.years.1to3', years: 2 },
-  { key: 'pb.years.gt3', years: 5 },
-];
 
 const macroLine = (m: Macros) => tp('pb.macros', { kcal: fmtKcal(m.calories), p: fmtG(m.proteinG), f: fmtG(m.fatG), c: fmtG(m.carbsG) });
 
@@ -128,12 +123,9 @@ export default function PlaybookSheet({ kind = 'playbook' }: { kind?: UpdateKind
           <section className="card stack-sm" aria-labelledby="pb-years">
             <h3 id="pb-years">{tp('pb.years.title')}</h3>
             <p className="small muted">{tp('pb.years.why')}</p>
-            <div className="stack-xs" role="group" aria-labelledby="pb-years">
-              {YEARS.map((y) => (
-                <button key={y.key} type="button" className="btn btn-secondary btn-block" disabled={busy} onClick={() => void answer(y.years)}>
-                  {tp(y.key)}
-                </button>
-              ))}
+            {/* Story 31 (D-054): "When did you start lifting?"; saving it applies the update (effect above). */}
+            <TrainingStart profile={profile} />
+            <div className="stack-xs">
               <button type="button" className="btn btn-ghost btn-block" disabled={busy} onClick={() => void answer(null)}>
                 {tp('pb.years.skip')}
               </button>

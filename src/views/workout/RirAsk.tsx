@@ -5,8 +5,15 @@
  * Story 29 (D-052, item 1): also used at Finish and in the cycle briefing, with `label` naming the set.
  */
 import { t25 } from '../../i18n/s25';
+import { t31 } from '../../i18n/s31';
+import { PB_STRENGTH } from '../../lib/playbook/rules';
 
-export default function RirAsk({ rir, onPick, label }: { rir: number | undefined | null; onPick: (rir: number) => void; label?: string }) {
+/**
+ * Story 31 (OBS-7402B7): the tapped number now looks tapped (the chips share the one slate face, so the old
+ * selected style was invisible), with a line saying what was logged. `ordered` = the set's ordered RIR: a logged
+ * number `PB_STRENGTH.slipRirGap` or more harder reads as a possible slip and says so.
+ */
+export default function RirAsk({ rir, onPick, label, ordered }: { rir: number | undefined | null; onPick: (rir: number) => void; label?: string; ordered?: number }) {
   const name = label ?? t25('rir.ask');
   return (
     <div className="set-rir" role="radiogroup" aria-label={name} data-testid="rir-ask">
@@ -26,6 +33,12 @@ export default function RirAsk({ rir, onPick, label }: { rir: number | undefined
           </button>
         ))}
       </div>
+      {typeof rir === 'number' && (
+        <span className="small set-rir-logged" role="status">
+          {rir >= 5 ? t31('rir.loggedFive') : rir === 0 ? t31('rir.loggedNone') : t31('rir.logged', { n: rir })}
+          {ordered !== undefined && ordered - rir >= PB_STRENGTH.slipRirGap ? ` ${t31('rir.slip')}` : ''}
+        </span>
+      )}
     </div>
   );
 }

@@ -20,7 +20,7 @@ import { exerciseFor, menuSlot, type ExerciseId } from '../../lib/training/exerc
 import { LIFTS } from '../../lib/training/program';
 import { tmsForCycle } from '../../lib/training/progress';
 import { lastSessionIdFor, lastSetsFor } from '../../lib/training/sessionLog';
-import { ratePctFor } from '../../lib/playbook/rules';
+import { profileYears, ratePctFor } from '../../lib/playbook/rules';
 import { plausibleBand } from '../../lib/playbook/loads';
 import { loadProfileFrom, traitsOf } from '../../lib/playbook/loadContext';
 import { goalWindow, type GoalWindow } from '../../lib/goal/window';
@@ -87,7 +87,7 @@ export async function prepareRequest(
   // Story 15: maintenance from his logs when they're reliable, else the calculator's TDEE.
   const maint = window.reliable && window.maintenanceKcal !== null ? { kcal: window.maintenanceKcal, source: 'measured' as const } : calc ? { kcal: calc.tdee, source: 'formula' as const } : null;
   const update: UpdateFrame | null =
-    opts.update && maint ? { phase: choice.phase, nowKg: choice.startWeightKg, endKg: choice.endWeightKg, maintenanceKcal: Math.round(maint.kcal), maintenanceSource: maint.source, today, rate: ratePctFor(choice.phase, { trainingYears: profile?.trainingYears ?? null, bfPct: choice.startBfPct ?? profile?.bodyFatPct ?? null, sex: profile?.sex ?? null }) } : null;
+    opts.update && maint ? { phase: choice.phase, nowKg: choice.startWeightKg, endKg: choice.endWeightKg, maintenanceKcal: Math.round(maint.kcal), maintenanceSource: maint.source, today, rate: ratePctFor(choice.phase, { trainingYears: profileYears(profile), bfPct: choice.startBfPct ?? profile?.bodyFatPct ?? null, sex: profile?.sex ?? null }) } : null;
   const block = restart ? blockForCycle(nextCycleIndex(cycles, sessions)) : cycle.block;
   const choiceMap = Object.fromEntries(choices.map((c) => [c.slotKey, c.exerciseId])) as Record<string, ExerciseId>;
   // 0.12.3: lift weights Philip may move, while the cycle continues (a restart applies its own TM progression).

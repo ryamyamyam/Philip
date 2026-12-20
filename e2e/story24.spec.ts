@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fresh, noHorizontalScroll, seedWeights, tab, liftsInKg } from './helpers';
+import { fresh, noHorizontalScroll, seedWeights, tab, liftsInKg, openProgressGroup } from './helpers';
 
 /** Story 24 (D-047): supersets (PB-5.7) with one rest per round, Split pair, and tape measurements. */
 const main = (page: Page) => page.getByRole('main');
@@ -49,6 +49,7 @@ test('PB-5.7: leg curl and knee raise run as a superset; the rest comes after th
 test('Measurements: waist and shoulders with a weigh-in, the ratio on Progress', async ({ page }) => {
   await fresh(page);
   await tab(page, 'Progress').click();
+  await openProgressGroup(page, 'body'); // Story 31: Body starts closed
   const form = page.getByRole('region', { name: 'Log weight' });
   await form.getByLabel('Weight (lb)').fill('171');
   await form.getByLabel('Waist (cm)').fill('80');

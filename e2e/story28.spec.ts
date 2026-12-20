@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expandSettings, fresh, pageToday, tab } from './helpers';
+import { expandSettings, fresh, pageToday, tab, openProgressGroup } from './helpers';
 import { strengthSeed } from './story16-seed';
 
 /**
@@ -54,6 +54,7 @@ async function seedLifter(page: Page, own: boolean) {
 test('extras are hidden by default and come back from Settings › App', async ({ page }) => {
   await fresh(page, { at: 'home', extras: false });
   await tab(page, 'Progress').click();
+  await openProgressGroup(page, 'body'); // Story 31: Body starts closed
   await expect(main(page).getByLabel(/Waist/)).toHaveCount(0);
   await tab(page, 'Settings').click();
   await expandSettings(page);
@@ -63,6 +64,7 @@ test('extras are hidden by default and come back from Settings › App', async (
   await extras.getByRole('checkbox', { name: /Waist and shoulder/ }).click();
   await expect(extras.getByRole('checkbox', { name: /Waist and shoulder/ })).toBeChecked();
   await tab(page, 'Progress').click();
+  await openProgressGroup(page, 'body'); // Story 31: Body starts closed
   await expect(main(page).getByLabel(/Waist/).first()).toBeVisible();
 });
 

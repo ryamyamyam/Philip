@@ -32,15 +32,17 @@ async function setUp(page: Page) {
 
 const group = (page: Page, name: string) => main(page).locator('details.settings-group', { has: page.getByRole('heading', { name, exact: true }) });
 
-test('Progress: Body, Strength, Goals and Progress estimation are collapsible groups; Body starts open', async ({ page }) => {
+test('Progress: Body, Strength, Goals and Progress estimation are collapsible groups; Body starts closed (Story 31)', async ({ page }) => {
   await setUp(page);
   await tab(page, 'Progress').click();
   for (const name of ['Body', 'Strength', 'Goals', 'Progress estimation']) await expect(group(page, name)).toBeVisible();
   await expect(main(page).getByRole('tab')).toHaveCount(0);
-  await expect(group(page, 'Body')).toHaveAttribute('open', '');
+  await expect(group(page, 'Body')).not.toHaveAttribute('open', '');
   await expect(group(page, 'Strength')).not.toHaveAttribute('open', '');
   await group(page, 'Strength').getByRole('heading', { name: 'Strength' }).click();
   await expect(group(page, 'Strength')).toHaveAttribute('open', '');
+  await group(page, 'Body').getByRole('heading', { name: 'Body' }).click();
+  await expect(group(page, 'Body')).toHaveAttribute('open', '');
   await group(page, 'Body').getByRole('heading', { name: 'Body' }).click();
   await expect(group(page, 'Body')).not.toHaveAttribute('open', '');
   // Open state survives leaving and coming back in the same run.

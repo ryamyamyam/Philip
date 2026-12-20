@@ -6,7 +6,7 @@
  * (not the URL, so it doesn't end up in logs or history).
  */
 import { extractJson, validateAnalysis } from './parse';
-import { foodPhotoPrompt, foodSuggestPrompt, foodTextPrompt, GEMINI_RESPONSE_SCHEMA, type SuggestTargets } from './prompt';
+import { foodPhotoPrompt, foodSuggestPrompt, foodTextPrompt, GEMINI_RESPONSE_SCHEMA, type SuggestTargets, foodPhotosPrompt } from './prompt';
 import { AnalysisError, type AnalysisResult } from './types';
 
 export const GEMINI_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta';
@@ -148,6 +148,22 @@ export function responseText(json: GeminiResponse): string {
     .join('');
   if (!text.trim()) throw new AnalysisError('invalidResponse', `Empty response (${cand.finishReason ?? 'unknown'})`);
   return text;
+}
+
+/** Story 31 (D-054): several photos of one meal in one request, each with its description. */
+export interface GeminiPhotosRequest extends Omit<GeminiRequest, 'imageBase64' | 'mimeType' | 'details'> {
+  images: readonly { base64: string; mimeType: string }[];
+  descriptions: readonly string[];
+}
+
+/** Story 31: the request parts for several photos: every image, then one prompt. Exported for tests. */
+export function photosParts(images: GeminiPhotosRequest['images'], descriptions: readonly string[]): Part[] {
+  return [...images.map((im) => ({ inline_data: { mime_type: im.mimeType, data: im.base64 } })), { text: foodPhotosPrompt(descriptions) }];
+}
+
+export function analyzePhotosWithGemini(req: GeminiPhotosRequest): Promise<AnalysisResult> {
+  const { images, descriptions, ...rest } = req;
+  return generate({ ...rest, parts: photosParts(images, descriptions) });
 }
 
 export function analyzeWithGemini(req: GeminiRequest): Promise<AnalysisResult> {

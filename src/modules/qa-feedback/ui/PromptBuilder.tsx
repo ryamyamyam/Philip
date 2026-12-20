@@ -98,6 +98,7 @@ export function PromptBuilder() {
     if (!content.trim()) return;
     const md = new File([content], promptFileName(config.appId, 'md'), { type: 'text/markdown' });
     const r = await shareFiles([md, ...shots], `${config.appName} development prompt`);
+    // Story 31 (D-054): cancelled = nothing was sent, so nothing is asked or archived.
     if (r === 'cancelled') return;
     const what = shots.length ? `The prompt and ${shots.length} screenshot${shots.length === 1 ? '' : 's'}` : 'The prompt';
     setExportMsg(
@@ -111,6 +112,9 @@ export function PromptBuilder() {
       window.clearTimeout(saveTimer.current);
       await updatePromptContent(db, projectId, prompt.id, content);
       await markPromptExported(db, projectId, prompt.id, 'md');
+      // Story 31 (D-054): the archive question comes only once the prompt and screenshots were sent, never before.
+      const active = (observations ?? []).filter((o) => !o.archivedAt).length;
+      if (active > 0) setAskArchive({ promptId: prompt.id, count: active });
     }
   };
 
@@ -134,21 +138,16 @@ export function PromptBuilder() {
     const mode = useBatch ? 'ai' : 'template';
     const metadata = useBatch ? { provider: useBatch.provider, model: useBatch.model, recovered: useBatch.recovered.length } : null;
     const ids = observations.map((o) => o.id);
-    let promptId: string;
     if (prompt && prompt.observationIds.join(',') === ids.join(',')) {
       await regeneratePrompt(db, projectId, prompt.id, { content: text, mode, metadata });
       setPrompt((await getPrompt(db, projectId, prompt.id)) ?? null);
-      promptId = prompt.id;
     } else {
       const saved = await savePrompt(db, projectId, { observationIds: ids, content: text, mode, metadata });
       setPrompt(saved);
-      promptId = saved.id;
     }
     setContent(text);
     setExportMsg(null);
-    // Story 3: ask right after generation; never archive just because something was selected or opened.
-    const active = observations.filter((o) => !o.archivedAt).length;
-    if (active > 0) setAskArchive({ promptId, count: active });
+    // Story 31 (D-054): no question at generation any more; it comes after a successful share (shareBundle).
   };
 
   const archiveIncluded = async (promptId: string) => {
@@ -197,7 +196,7 @@ export function PromptBuilder() {
       window.clearTimeout(saveTimer.current);
       await updatePromptContent(db, projectId, prompt.id, content);
       await markPromptExported(db, projectId, prompt.id, format);
-      // Story 3: archiving is decided right after generation (askArchive), not on copy/export.
+      // Story 31: archiving is asked after a share (shareBundle); copy and file exports keep the Archive these button.
     };
     if (format === 'clipboard') {
       const ok = await copyText(content);

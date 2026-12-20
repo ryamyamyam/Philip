@@ -82,6 +82,7 @@ async function seedStats(page: Page) {
 
 async function openUpdate(page: Page) {
   await tab(page, 'Progress').click();
+  await openProgressGroup(page, 'body'); // Story 31: Body starts closed
   await openProgressGroup(page, 'goals');
   await page.getByRole('region', { name: 'Goals' }).last().getByRole('button', { name: 'Update goals' }).click();
   await expect(sheet(page)).toBeVisible();
@@ -188,6 +189,7 @@ test('a weigh-in hands off to Update goals with the new average as "now"', async
   await page.clock.setFixedTime(new Date('2026-11-12T10:00:00'));
   await page.reload();
   await tab(page, 'Progress').click();
+  await openProgressGroup(page, 'body'); // Story 31: Body starts closed
   const card = page.getByRole('region', { name: 'Log weight' });
   await card.getByLabel(/^Weight/).fill('163');
   await card.getByRole('button', { name: 'Log weight' }).click();

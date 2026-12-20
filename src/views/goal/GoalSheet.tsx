@@ -46,7 +46,7 @@ const exName = (id: string) => t(`exercise.${id}` as StringKey);
  * Philip's pick or your own) → Philip's plan (his picks inside the engine's ranges) → review with a
  * switch per change → Apply (Undo for 24 h).
  *
- * Story 12: `manual` = "Re-plan with Philip", the same sheet opened on demand mid-cycle. Keep this goal is
+ * Story 12: `manual` = "Update goals" (was "Re-plan with Philip"), the same sheet opened on demand mid-cycle. Keep this goal is
  * preselected (the cycle continues, the levers apply now); a new goal restarts the cycle. Every new goal
  * has a goal date: Philip suggests it, the owner can move it, and the pace follows.
  */

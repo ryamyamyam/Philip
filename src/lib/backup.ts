@@ -292,6 +292,8 @@ function validateProfile(raw: unknown): Profile | null {
     ...(raw.bodyFatDate != null && isValidYmd(raw.bodyFatDate) ? { bodyFatDate: raw.bodyFatDate } : {}),
     // Story 16: years of consistent lifting (optional, schemaVersion still 1).
     ...(typeof raw.trainingYears === 'number' && Number.isFinite(raw.trainingYears) && raw.trainingYears >= 0 && raw.trainingYears <= 80 ? { trainingYears: raw.trainingYears } : {}),
+    // Story 31 (D-054): when he started lifting (optional, schemaVersion still 1).
+    ...(raw.trainingStart != null && isValidYmd(raw.trainingStart) ? { trainingStart: raw.trainingStart } : {}),
   };
 }
 

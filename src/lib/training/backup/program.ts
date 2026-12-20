@@ -4,7 +4,7 @@ import type { DeloadCall } from '../deload';
 import { MUSCLES, type FocusLevel, type FocusSetting, type FocusSlot, type Muscle } from '../focusSlots';
 import { migrateFocus } from '../focusMigrate';
 import { EXTRA_SLOTS } from '../exercises';
-import type { AccessoryOverride, CardioLog, CoachChange, CoachThread, IsoWeekday, ReviewApplied, TrainingProgram, Treadmill } from '../../../db/types';
+import type { AccessoryOverride, LoggedPr, CardioLog, CoachChange, CoachThread, IsoWeekday, ReviewApplied, TrainingProgram, Treadmill } from '../../../db/types';
 import { isValidYmd } from '../../date';
 import type { Gym, Machine } from '../../../db/types';
 import { PB_LOADS } from '../../playbook/rules';
@@ -49,6 +49,24 @@ export function program(x: unknown): TrainingProgram | null {
     ...(o.mode === 'own' ? { mode: 'own' as const } : {}),
     // Story 29 (optional; schemaVersion stays 1).
     ...(typeof o.keepScreenOn === 'boolean' ? { keepScreenOn: o.keepScreenOn } : {}),
+    // Story 31 (optional; schemaVersion stays 1).
+    ...(o.loggedPrs != null ? { loggedPrs: list(o.loggedPrs, `${p}.loggedPrs`).map((v, i) => loggedPr(v, `${p}.loggedPrs[${i}]`)) } : {}),
+  };
+}
+
+/** Story 31 (PB-8.7): a PR he logged. */
+export function loggedPr(x: unknown, path: string): LoggedPr {
+  const o = obj(x, path);
+  const date = str(o, 'date', path, 10);
+  if (!isValidYmd(date)) fail(`${path}.date`, 'bad date');
+  return {
+    id: str(o, 'id', path, 100),
+    date,
+    lift: oneOf(o, 'lift', LIFTS, path),
+    kg: num(o, 'kg', path, 0, 1000),
+    reps: Math.round(num(o, 'reps', path, 1, 12)),
+    oneRmKg: num(o, 'oneRmKg', path, 0, 1500),
+    createdAt: num(o, 'createdAt', path),
   };
 }
 

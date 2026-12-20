@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fresh, noHorizontalScroll, openAdd, openTargets, tab, openMealLog, openSettings } from './helpers';
+import { fresh, noHorizontalScroll, openAdd, openTargets, tab, openMealLog, openSettings, openProgressGroup } from './helpers';
 
 /** Seeds realistic data straight into IndexedDB (same schema Dexie uses). */
 async function seed(page: Page) {
@@ -62,6 +62,7 @@ for (const width of widths) {
       await expect(page.getByRole('region', { name: 'What’s left today' })).toBeVisible();
       await shot('today');
       await tab(page, 'Progress').click();
+      await openProgressGroup(page, 'body'); // Story 31: Body starts closed
       await page.getByRole('button', { name: 'Log weight' }).waitFor();
       await shot('progress');
       await openSettings(page);

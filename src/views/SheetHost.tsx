@@ -25,7 +25,7 @@ export function SheetHost({ sheet }: { sheet: SheetState }) {
     case 'photo':
       return (
         <Suspense fallback={null}>
-          <PhotoSheet date={sheet.date} meal={sheet.meal} file={sheet.file} />
+          <PhotoSheet date={sheet.date} meal={sheet.meal} files={sheet.files} />
         </Suspense>
       );
     case 'handoff':

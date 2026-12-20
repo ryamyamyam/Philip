@@ -377,3 +377,13 @@ These are the seams that keep parallel work safe. Changing any of them is an arc
 - **Indexed reads:** `db/coachBrief.ts#recentSessions` (last 3 cycles by `[cycle+week+day]` + 84 days by `date`); `useGymContext` reads the last week; `applyAvailability` counts open workouts by `status`. Full reads stay where full history is the point (backup, calendar/strength views, insights, goal planning).
 - **Strings:** 324 strings used only by lazy screens moved from `en.ts` to `lazyEn.ts`; every lazy file that uses one imports `i18n/lazyEn`. The workout calendar is its own chunk.
 
+## Story 31 (D-054)
+- **Record chart (PB-8.7):** `lib/training/recordLine.ts` (`recordLine`, `hardSetE1rm`, `RecordPoint` with `source` start | logged | model and a `why`); `PB_STRENGTH`, `trainingYearsOn`, `profileYears`, `weeklyGainPct` in `lib/playbook/rules.ts`. `views/StrengthPanel.tsx#recordInputs` (first setup PR = start; later re-tests and `program.loggedPrs` = green; a re-test made from a logged PR isn't drawn twice); the planned line anchors at the last record point. `e1rmPoints.ts#setsBefore` is exported and matches loads within `PB_LOADS.sameLoadShare`. Strings in `i18n/s31.ts` (lazy pack). The Home strength board (an extra) and `projection.ts` are unchanged.
+- **Log a PR:** `views/progress/LogPr.tsx` (`parsePr`); `TrainingProgram.loggedPrs?: LoggedPr[]` (optional; backup `program.loggedPrs`, `backup/program.ts#loggedPr`). "Use it for my training max?" appends a `retest` TM row.
+- **RIR chips:** `RirAsk` takes `ordered` and shows "Logged: …" plus the slip line (`PB_STRENGTH.slipRirGap`); `.set-rir-n[aria-checked='true']` is inverted.
+- **Training start:** `views/TrainingStart.tsx` (Settings › Training and the playbook sheet); `Profile.trainingStart?` (backup optional); `ConfirmDialog` takes `cancelLabel`.
+- **Several photos:** sheet `photo` carries `files: File[]`; `ActionFileButton` `multiple` + `onFiles`; `PhotoSheet` (`takePhotos`, carousel CSS in `views/photo/photos.css`, lazy); `services/foodAnalysis` `analyzeFoodPhotos`, `gemini.ts#photosParts` / `analyzePhotosWithGemini`, `prompt.ts#foodPhotosPrompt`, `PHOTO_MAX` 6.
+- **Talk to Philip:** `BriefFoodDay` adds optional `fatG`, `carbsG`, `items`; the brief's "Today so far" line and the goal deadline; `memory.ts#fitReply` (cap `ASK_REPLY_MAX` 1200, sentence end) and `fixButtonName`.
+- **QA module:** `PromptBuilder` asks to archive after `shareFiles` delivers (not after Generate).
+- **Workout unit:** `LiveSession` and `StartScreen` read `profile.unitPrefs.weight` live; a gym change syncs the switch to `gym.plateUnit`, a flip at a gym saves to it.
+- **Progress:** no group starts open.

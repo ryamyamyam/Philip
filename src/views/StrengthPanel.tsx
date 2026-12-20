@@ -8,10 +8,13 @@ import { useWidth } from '../hooks/useWidth';
 import { t, type StringKey } from '../i18n';
 import { fmtDate } from '../lib/format';
 import { LIFTS, type LiftId } from '../lib/training/program';
-import { datePosition, enteredPrPoints, weeklyE1rm, type PrPoint, type WeeklyE1rm } from '../lib/training/progress';
-import { e1rmPoints } from '../lib/training/e1rmPoints';
+import { datePosition, enteredPrPoints, type PrPoint } from '../lib/training/progress';
+import { recordLine, type PrInput, type RecordPoint } from '../lib/training/recordLine';
+import { t31 } from '../i18n/s31';
+import { LogPr } from './progress/LogPr';
+import type { LoggedPr, TrainingProgram } from '../db/types';
 import { liftOf } from '../lib/training/sessionLog';
-import { fmtIn } from './workout/units';
+import { fmtIn, toDisplay } from './workout/units';
 import { StrengthGoal } from './StrengthGoal';
 import { anchoredLine, linesFor, type PlannedLine } from '../lib/strength/e1rm';
 import '../i18n/lazyEn';
@@ -35,7 +38,6 @@ export function StrengthPanel() {
   // OBS-07FB96 (Story 19): the top-left kg ⇄ lb switch decides the unit here (display only).
   const unit = profile?.unitPrefs.weight ?? program.weightUnit;
   const breaks = cycles.flatMap((c) => c.breaks ?? []);
-  const weekly = weeklyE1rm(e1rmPoints(sessions, liftOf));
   const prs = enteredPrPoints(tmHistory);
   const done = sessions.filter((s) => s.status === 'done' && s.finishedAt);
   const avgMin = done.length ? Math.round(done.reduce((sum, s) => sum + ((s.finishedAt ?? 0) - s.startedAt), 0) / done.length / 60000) : null;
@@ -48,19 +50,29 @@ export function StrengthPanel() {
     <div className="stack">
       <StrengthGoal />
       {/* Story 19 (OBS-AC2F9A): one legend row for every chart below. */}
+      {/* Story 31 (PB-8.7): every point is a record: red = entered PR, green = logged PR, grey = Philip's estimate. */}
       <div className="strength-legend small" aria-hidden="true">
-        <span><i className="strength-dot strength-dot-est" /> {t19('chart.legendEst')}</span>
-        <span><i className="strength-dash strength-dash-pr" /> {t19('chart.legendPr')}</span>
+        <span><i className="strength-dot strength-dot-pr" /> {t31('rec.legendStart')}</span>
+        <span><i className="strength-dot strength-dot-est" /> {t31('rec.legendLogged')}</span>
+        <span><i className="strength-dot strength-dot-model" /> {t31('rec.legendModel')}</span>
         {lines && <span><i className="strength-dash" /> {t19('chart.legendPlan')}</span>}
         {breaks.length > 0 && <span><i className="strength-dot strength-dot-away" /> {t19('chart.legendAway')}</span>}
       </div>
       <details className="strength-how">
-        <summary className="details-summary">{t('strength.howTitle')}</summary>
-        <p className="small">{t('strength.how')}</p>
+        <summary className="details-summary">{t31('rec.howTitle')}</summary>
+        <p className="small">{t31('rec.how')}</p>
       </details>
       {LIFTS.map((lift) => (
-        <LiftChart key={lift} lift={lift} weekly={weekly.filter((p) => p.lift === lift)} prs={prs.filter((p) => p.lift === lift)} unit={unit} plan={lines?.[lift] ?? null} breaks={breaks} />
+        <LiftChart
+          key={lift}
+          lift={lift}
+          points={recordLine({ lift, sessions, liftOf, ...recordInputs(lift, prs, program), profile: profile ?? null })}
+          unit={unit}
+          plan={lines?.[lift] ?? null}
+          breaks={breaks}
+        />
       ))}
+      <LogPr program={program} unit={unit} />
       <StatPanel title={t('strength.training')}>
         <dl className="pm-rows">
           {current > 0 &&
@@ -110,19 +122,64 @@ export function prLabelY(prY: number, points: readonly { x: number; y: number }[
 }
 
 /**
- * Story 19 (OBS-AC2F9A): one lift's chart with its scale (min and max on the left, first and last date
- * underneath), the estimated-1RM line, the entered PR as a red reference line (its dot sits on it), the
- * planned line, and time away shaded. The badge, the line's last point and the caption all read the
- * same latest estimate.
+ * Story 31 (PB-8.7): the first entered PR starts the line; later re-tests and logged PRs are green points. A re-test
+ * made from a logged PR ("Use it for my training max?") is the same record, so it isn't drawn twice.
  */
-function LiftChart({ lift, weekly, prs, unit, plan: rawPlan, breaks }: { lift: LiftId; weekly: WeeklyE1rm[]; prs: PrPoint[]; unit: 'kg' | 'lb'; plan: PlannedLine | null; breaks: readonly BreakRange[] }) {
+export function recordInputs(lift: LiftId, prs: readonly PrPoint[], program: Pick<TrainingProgram, 'loggedPrs'>): { start: PrInput | null; prs: PrInput[] } {
+  const entered = prs.filter((p) => p.lift === lift);
+  const logged: LoggedPr[] = (program.loggedPrs ?? []).filter((p) => p.lift === lift);
+  const [first, ...later] = entered;
+  const retests = later.filter((r) => !logged.some((l) => l.date === r.date && Math.abs(l.oneRmKg - r.oneRmKg) <= 1));
+  return {
+    start: first ? { date: first.date, oneRmKg: first.oneRmKg } : null,
+    prs: [...retests.map((r) => ({ date: r.date, oneRmKg: r.oneRmKg })), ...logged.map((l) => ({ date: l.date, oneRmKg: l.oneRmKg, kg: l.kg, reps: l.reps }))],
+  };
+}
+
+/** Story 31: true when a kg change shows as zero in his unit (0.1 kg, whole lb). */
+const showsZero = (kg: number, unit: 'kg' | 'lb'): boolean => {
+  const v = Math.abs(toDisplay(kg, unit));
+  return unit === 'kg' ? Math.round(v * 10) === 0 : Math.round(v) === 0;
+};
+
+/** Story 31: the last point's reason, in his words. */
+function whyLine(p: RecordPoint, unit: 'kg' | 'lb'): string {
+  const set = (kg: number, reps: number) => `${fmtIn(kg, unit)} × ${reps}`;
+  switch (p.why.kind) {
+    case 'start':
+      return t31('rec.why.start');
+    case 'logged':
+      return t31('rec.why.logged', { set: set(p.why.kg, p.why.reps) });
+    case 'model':
+      return showsZero(p.why.stepKg, unit)
+        ? t31('rec.why.modelSmall', { done: p.why.done, planned: p.why.planned })
+        : t31('rec.why.model', { step: fmtIn(p.why.stepKg, unit), done: p.why.done, planned: p.why.planned });
+    case 'hard':
+      return t31('rec.why.hard', { set: set(p.why.kg, p.why.reps) });
+    case 'low':
+      return t31('rec.why.low', { w: fmtIn(p.why.kg, unit) });
+    case 'away':
+      return t31('rec.why.away', { days: p.why.days });
+  }
+}
+
+const DOT_FILL: Record<RecordPoint['source'], string> = { start: 'var(--color-notable)', logged: 'var(--cat-leaf)', model: 'var(--color-text-2)' };
+
+/**
+ * Story 19 (OBS-AC2F9A) + Story 31 (PB-8.7): one lift's record chart with its scale (min and max on the left,
+ * first and last date underneath): the record line from the entered PR, a dot per point (red start, green
+ * logged, grey estimate), the start PR as a red reference line, the planned line from the latest record, and
+ * time away shaded. The pill, the line's last point and the caption read the same record.
+ */
+function LiftChart({ lift, points, unit, plan: rawPlan, breaks }: { lift: LiftId; points: RecordPoint[]; unit: 'kg' | 'lb'; plan: PlannedLine | null; breaks: readonly BreakRange[] }) {
   const [ref, width] = useWidth<HTMLDivElement>();
-  const pr = prs[prs.length - 1];
-  const est = weekly[weekly.length - 1];
-  // Story 21 (PB-8.2): the planned line picks up where the green line ends (or at the PR before any sets).
-  const plan = rawPlan ? anchoredLine(rawPlan, est ?? null, pr ?? null) : null;
-  const values = [...weekly.map((p) => p.e1rmKg), ...(pr ? [pr.oneRmKg] : []), ...(plan ? [plan.start, plan.target] : [])];
-  const dates = [...weekly.map((p) => p.date), ...(pr ? [pr.date] : []), ...(plan ? [plan.startDate, plan.targetDate] : [])].sort();
+  const startPt = points[0] ?? null;
+  const last = points[points.length - 1] ?? null;
+  const pr = startPt ? { date: startPt.date, oneRmKg: startPt.kg } : null;
+  // Story 21 (PB-8.2) / Story 31: the planned line picks up at the latest record.
+  const plan = rawPlan ? anchoredLine(rawPlan, last ? { date: last.date, e1rmKg: last.kg } : null, pr) : null;
+  const values = [...points.map((p) => p.kg), ...(plan ? [plan.start, plan.target] : [])];
+  const dates = [...points.map((p) => p.date), ...(plan ? [plan.startDate, plan.targetDate] : [])].sort();
   const first = dates[0];
   const lastDate = dates[dates.length - 1];
   // Headroom: at least 5 % of the value, so a small change isn't blown up and a flat line sits mid-chart.
@@ -137,16 +194,19 @@ function LiftChart({ lift, weekly, prs, unit, plan: rawPlan, breaks }: { lift: L
   const y = (v: number) => PAD.top + (1 - (v - min) / span) * (H - PAD.top - PAD.bottom);
   const name = t(LIFT_KEY[lift]);
   const away = first && lastDate ? breaks.filter((b) => b.end >= first && b.start <= lastDate) : [];
-  const caption = [
-    pr ? t19('chart.prLine', { lift: name, pr: fmtIn(pr.oneRmKg, unit), date: fmtDate(pr.date, 'short') }) : t('strength.noPr', { lift: name }),
-    est ? t19(weekly.length > 1 ? 'chart.estLine' : 'chart.estLineOne', { est: fmtIn(est.e1rmKg, unit), date: fmtDate(est.date, 'short'), weeks: weekly.length }) : t('strength.noEst'),
-    weekly.length === 1 ? t19('chart.oneWeek') : '',
-  ]
-    .filter(Boolean)
-    .join(' ');
-  const label = est || pr ? caption : t('strength.noData', { lift: name });
+  const delta = last && pr ? last.kg - pr.oneRmKg : 0;
+  const caption = !last || !pr
+    ? t31('rec.noPr', { lift: name })
+    : [
+        showsZero(delta, unit)
+          ? t31('rec.captionFlat', { lift: name, w: fmtIn(last.kg, unit), prDate: fmtDate(pr.date, 'short') })
+          : t31('rec.caption', { lift: name, w: fmtIn(last.kg, unit), date: fmtDate(last.date, 'short'), delta: `${delta > 0 ? '+' : '-'}${fmtIn(Math.abs(delta), unit)}`, pr: fmtIn(pr.oneRmKg, unit), prDate: fmtDate(pr.date, 'short') }),
+        points.length > 1 ? whyLine(last, unit) : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
   return (
-    <StatPanel title={name} aside={est ? <span className="pm-pill num" aria-label={t19('chart.estAria', { w: fmtIn(est.e1rmKg, unit) })}>{t19('chart.est', { w: fmtIn(est.e1rmKg, unit) })}</span> : undefined}>
+    <StatPanel title={name} aside={last ? <span className="pm-pill num" aria-label={t31('rec.pillAria', { w: fmtIn(last.kg, unit) })}>{t31('rec.pill', { w: fmtIn(last.kg, unit) })}</span> : undefined}>
       {values.length > 0 && first && lastDate && (
         <div className="strength-plot">
           <div className="strength-y small num" aria-hidden="true">
@@ -154,7 +214,7 @@ function LiftChart({ lift, weekly, prs, unit, plan: rawPlan, breaks }: { lift: L
             <span>{fmtIn(min, unit)}</span>
           </div>
           <div ref={ref} className="strength-chart">
-            <svg width={width} height={H} role="img" aria-label={`${label} ${t19('chart.axis', { min: fmtIn(min, unit), max: fmtIn(max, unit), from: fmtDate(first, 'short'), to: fmtDate(lastDate, 'short') })}`} shapeRendering="crispEdges">
+            <svg width={width} height={H} role="img" aria-label={`${caption} ${t19('chart.axis', { min: fmtIn(min, unit), max: fmtIn(max, unit), from: fmtDate(first, 'short'), to: fmtDate(lastDate, 'short') })}`} shapeRendering="crispEdges">
               <rect x={PAD.left} y={PAD.top} width={innerW} height={H - PAD.top - PAD.bottom} fill="none" stroke="var(--color-border-strong)" strokeWidth={1} />
               {away.map((b) => {
                 const x1 = x(b.start < first ? first : b.start);
@@ -167,20 +227,19 @@ function LiftChart({ lift, weekly, prs, unit, plan: rawPlan, breaks }: { lift: L
               {pr && (
                 <>
                   <line data-line="pr" x1={PAD.left} y1={y(pr.oneRmKg)} x2={PAD.left + innerW} y2={y(pr.oneRmKg)} stroke="var(--color-notable)" strokeWidth={1} strokeDasharray="2 3" />
-                  <rect data-dot="pr" x={x(pr.date) - DOT / 2} y={y(pr.oneRmKg) - DOT / 2} width={DOT} height={DOT} fill="var(--color-notable)" stroke="var(--color-ink)" strokeWidth={1} />
                   <text
                     data-label="pr"
                     className="strength-pr-label num"
                     x={Math.min(x(pr.date) + DOT, PAD.left + innerW - LABEL_W)}
-                    y={prLabelY(y(pr.oneRmKg), weekly.map((p) => ({ x: x(p.date), y: y(p.e1rmKg) })), Math.min(x(pr.date) + DOT, PAD.left + innerW - LABEL_W))}
+                    y={prLabelY(y(pr.oneRmKg), points.slice(1).map((p) => ({ x: x(p.date), y: y(p.kg) })), Math.min(x(pr.date) + DOT, PAD.left + innerW - LABEL_W))}
                   >
                     {t21('chart.prLabel', { pr: fmtIn(pr.oneRmKg, unit) })}
                   </text>
                 </>
               )}
-              {weekly.length > 1 && <polyline fill="none" stroke="var(--cat-leaf)" strokeWidth={2} points={weekly.map((p) => `${x(p.date)},${y(p.e1rmKg)}`).join(' ')} />}
-              {weekly.map((p) => (
-                <rect key={`e-${p.week}`} data-dot="est" x={x(p.date) - DOT / 2} y={y(p.e1rmKg) - DOT / 2} width={DOT} height={DOT} fill="var(--cat-leaf)" stroke="var(--color-ink)" strokeWidth={1} />
+              {points.length > 1 && <polyline data-line="record" fill="none" stroke="var(--cat-leaf)" strokeWidth={2} points={points.map((p) => `${x(p.date)},${y(p.kg)}`).join(' ')} />}
+              {points.map((p, i) => (
+                <rect key={`${p.date}-${i}`} data-dot={p.source === 'start' ? 'pr' : p.source} x={x(p.date) - DOT / 2} y={y(p.kg) - DOT / 2} width={DOT} height={DOT} fill={DOT_FILL[p.source]} stroke="var(--color-ink)" strokeWidth={1} />
               ))}
             </svg>
             <div className="strength-x small num" aria-hidden="true">
@@ -190,7 +249,7 @@ function LiftChart({ lift, weekly, prs, unit, plan: rawPlan, breaks }: { lift: L
           </div>
         </div>
       )}
-      <p className="small">{label}</p>
+      <p className="small">{caption}</p>
     </StatPanel>
   );
 }

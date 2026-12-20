@@ -6,7 +6,7 @@
 import type { ActivityLevel, Sex } from '../../db/types';
 import { ageOn } from '../date';
 import { BODY_FAT_TARGET, type CalcInputs } from '../targets';
-import { bulkLine, cutLine, KCAL_PER_KG, PB_PHASE, ratePctFor, trainingAgeBand, type RateContext } from '../playbook/rules';
+import { bulkLine, cutLine, KCAL_PER_KG, PB_PHASE, profileYears, ratePctFor, trainingAgeBand, type RateContext } from '../playbook/rules';
 import type { Phase } from './program';
 import { roundTo } from './program';
 import { trendKg } from '../weightTrend';
@@ -210,6 +210,8 @@ export interface ProfileForCalc {
   bodyFatPct: number | null;
   /** Story 16 (PB-2.3). */
   trainingYears?: number | null;
+  /** Story 31 (D-054). */
+  trainingStart?: string | null;
 }
 
 /**
@@ -239,7 +241,7 @@ export function calcInputsForGoal(
     targetWeightKg: phase === 'maintain' ? null : goal.endWeightKg,
     weeklyRateKg: phase === 'maintain' ? null : Math.round(rateKg * 100) / 100,
     bodyFatPct: p.bodyFatPct,
-    trainingYears: p.trainingYears ?? null,
+    trainingYears: profileYears(p),
   };
 }
 
@@ -269,6 +271,6 @@ export function startingWeight(
 export const phaseWhyVars = (sex: 'male' | 'female' | null): { cutAt: number; lean: number } => ({ cutAt: cutLine(sex), lean: bulkLine(sex) });
 
 /** Story 16: the rate and phase context for a profile (training age, BF, sex). */
-export function lifterContext(p: { sex?: 'male' | 'female' | null; bodyFatPct?: number | null; trainingYears?: number | null } | null | undefined): RateContext & PhaseContext {
-  return { sex: p?.sex ?? null, bfPct: p?.bodyFatPct ?? null, trainingYears: p?.trainingYears ?? null };
+export function lifterContext(p: { sex?: 'male' | 'female' | null; bodyFatPct?: number | null; trainingYears?: number | null; trainingStart?: string | null } | null | undefined): RateContext & PhaseContext {
+  return { sex: p?.sex ?? null, bfPct: p?.bodyFatPct ?? null, trainingYears: profileYears(p) };
 }

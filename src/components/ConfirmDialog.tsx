@@ -5,13 +5,15 @@ interface ConfirmDialogProps {
   title: string;
   body?: ReactNode;
   confirmLabel: string;
+  /** Story 31: the cancel button's label (default Cancel). */
+  cancelLabel?: string;
   destructive?: boolean;
   confirmDisabled?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
 
-export function ConfirmDialog({ title, body, confirmLabel, destructive, confirmDisabled, onConfirm, onCancel }: ConfirmDialogProps) {
+export function ConfirmDialog({ title, body, confirmLabel, cancelLabel, destructive, confirmDisabled, onConfirm, onCancel }: ConfirmDialogProps) {
   const titleId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -27,7 +29,7 @@ export function ConfirmDialog({ title, body, confirmLabel, destructive, confirmD
         {body && <div className="muted small stack-sm">{body}</div>}
         <div className="dialog-actions">
           <button ref={cancelRef} type="button" className="btn btn-secondary" onClick={onCancel}>
-            {t('common.cancel')}
+            {cancelLabel ?? t('common.cancel')}
           </button>
           <button
             type="button"

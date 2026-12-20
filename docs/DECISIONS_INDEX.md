@@ -59,3 +59,4 @@ When you add a decision, add its full entry to DECISIONS.md **and** one line her
 - D-052 — Story 29: optimizations from the 0.28.1 code review (0.29.1)
 - D-052 addendum — 0.29.2: no second reload when the page is leaving (lazyRetry)
 - D-053 — Story 30: lighter docs, smaller files, honest strength estimates (0.30.1)
+- D-054 — Story 31: record chart, several photos, QA order, unit switch, Talk to Philip fixes (0.31.1)

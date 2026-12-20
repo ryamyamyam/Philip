@@ -21,11 +21,9 @@ async function openQa(page: Page) {
   await page.getByRole('button', { name: 'Write feedback' }).click();
 }
 
-/** Answers the "archive the included suggestions?" question asked right after each generation. */
+/** Story 31 (D-054): generating asks nothing; the archive question waits for a share. */
 async function keepActive(page: Page) {
-  const ask = page.getByRole('alertdialog', { name: 'Do you want to archive the suggestions included in this prompt?' });
-  await ask.getByRole('button', { name: 'Keep active' }).click();
-  await expect(ask).toHaveCount(0);
+  await expect(page.getByRole('alertdialog', { name: 'Do you want to archive the suggestions included in this prompt?' })).toHaveCount(0);
 }
 
 async function openCapture(page: Page) {
@@ -393,7 +391,7 @@ test('Story 3: no floating button; QA & Feedback opens from Settings and the app
   await expect(panel.getByRole('list', { name: 'Observations' })).toContainText('Make the log button bigger');
 });
 
-test('Story 3: generating a prompt asks to archive; yes archives only the included items, no keeps them active; archive is grouped by date', async ({ page }) => {
+test('Story 3 + 31: sharing a prompt asks to archive; yes archives only the included items, no keeps them active; archive is grouped by date', async ({ page }) => {
   const panel = await openCapture(page);
   await capture(page, 'Heading repeats the date', { feature: 'Today', type: 'UI issue' });
   await capture(page, 'Swipe is flaky', { feature: 'Today', type: 'Bug' });
@@ -411,18 +409,22 @@ test('Story 3: generating a prompt asks to archive; yes archives only the includ
   await expect(items).toHaveCount(3);
   await panel.getByRole('button', { name: /^Prompt/ }).click();
 
-  // Generate → asked immediately. "Keep active" leaves everything in the active list.
+  // Story 31: Generate asks nothing; sharing asks. "Keep active" leaves everything in the active list.
   await panel.getByRole('button', { name: 'Generate prompt' }).click();
   const ask = page.getByRole('alertdialog', { name: 'Do you want to archive the suggestions included in this prompt?' });
+  await expect(ask).toHaveCount(0);
+  await panel.getByRole('button', { name: /^Share prompt/ }).click();
   await expect(ask).toContainText('2 suggestions will leave the active list');
   await page.screenshot({ path: 'e2e/screenshots/375-qa-archive-ask.png' });
   await ask.getByRole('button', { name: 'Keep active' }).click();
   await panel.getByRole('button', { name: /^Inbox/ }).click();
   await expect(items).toHaveCount(3);
 
-  // Generate again → asked again → Archive. The prompt stays available to copy.
+  // Share again → asked again → Archive. The prompt stays available to copy.
   await panel.getByRole('button', { name: /^Prompt/ }).click();
   await panel.getByRole('button', { name: /enerate prompt$/ }).click();
+  await expect(ask).toHaveCount(0);
+  await panel.getByRole('button', { name: /^Share prompt/ }).click();
   await ask.getByRole('button', { name: 'Archive' }).click();
   await expect(page.getByRole('status').filter({ hasText: '2 observations archived' })).toBeVisible();
   await expect(panel.getByLabel(/^Prompt \(template\)/)).toHaveValue(/Swipe is flaky/);
@@ -484,7 +486,7 @@ test('OBS-A09A21 / OBS-97D767: archive feedback already turned into a prompt; co
   await panel.getByRole('button', { name: /^Prompt/ }).click();
   await page.getByText('Recent prompts').click();
   await page.getByRole('button', { name: /2 observations · template/ }).click();
-  await panel.getByRole('button', { name: 'Archive the 1 in this prompt' }).click();
+  await panel.getByRole('button', { name: 'Archive these (1)' }).click();
   await expect(inboxTab).toHaveText('Inbox (1)');
 
   // Archived list: both are there; the prompt is untouched.

@@ -64,6 +64,7 @@ async function reachGoal(page: Page) {
   await page.reload();
   await expect(sheet(page)).toHaveCount(0);
   await tab(page, 'Progress').click();
+  await openProgressGroup(page, 'body'); // Story 31: Body starts closed
   const card = page.getByRole('region', { name: 'Log weight' });
   await card.getByLabel(/^Weight/).fill('165');
   await card.getByRole('button', { name: 'Log weight' }).click();
@@ -107,6 +108,7 @@ test('goal reached pops up; "Same again" is preselected; Philip plans; Apply sta
 
   // Progress › Goals shows the reached goal; Undo there puts cycle 1 back.
   await tab(page, 'Progress').click();
+  await openProgressGroup(page, 'body'); // Story 31: Body starts closed
   await openProgressGroup(page, 'goals');
   const goals = page.getByRole('region', { name: 'Goals' }).last();
   await expect(goals).toContainText('Reached');

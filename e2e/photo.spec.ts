@@ -405,3 +405,27 @@ test('suggestions: without a key, point to Settings; with a key, options fit wha
   await review.getByRole('button', { name: 'Save to Snacks' }).click();
   await expect(page.getByRole('region', { name: 'What’s left today' }).getByText('1,850 left')).toBeVisible();
 });
+
+test('Story 31: several photos of one meal: carousel, a description each, one request, one review', async ({ page }) => {
+  const bodies: string[] = [];
+  await page.route('https://generativelanguage.googleapis.com/**', (route) => {
+    bodies.push(route.request().postData() ?? '');
+    return route.fulfill({ json: { candidates: [{ content: { parts: [{ text: JSON.stringify(reply) }] } }] } });
+  });
+  await setKey(page);
+  await page.getByRole('main').locator('label.log-photo input[type=file]').setInputFiles([PHOTO, PHOTO, PHOTO]);
+  const sheet = page.getByRole('dialog', { name: 'Photo estimate' });
+  const carousel = sheet.getByTestId('photo-carousel');
+  await expect(carousel.getByRole('group', { name: /^Photo \d of 3$/ })).toHaveCount(3);
+  await carousel.getByRole('group', { name: 'Photo 1 of 3' }).getByLabel('About this photo (optional)').fill('I had half of the rice');
+  await carousel.getByRole('group', { name: 'Photo 3 of 3' }).getByLabel('About this photo (optional)').fill('the sauce');
+  await page.screenshot({ path: 'e2e/screenshots/393-photo-carousel.png' });
+  await sheet.getByRole('button', { name: 'Add details' }).click();
+  await expect(page.getByRole('dialog', { name: /Review/ })).toBeVisible();
+  expect(bodies).toHaveLength(1);
+  const body = JSON.parse(bodies[0]!) as { contents: { parts: { inline_data?: unknown; text?: string }[] }[] };
+  const parts = body.contents[0]!.parts;
+  expect(parts.filter((p) => p.inline_data)).toHaveLength(3);
+  expect(parts.at(-1)!.text).toContain('Photo 1: I had half of the rice');
+  expect(parts.at(-1)!.text).toContain('Photo 3: the sauce');
+});

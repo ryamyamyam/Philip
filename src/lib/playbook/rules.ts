@@ -7,6 +7,7 @@
  * stray literals elsewhere.
  */
 import type { Sex } from '../../db/types';
+import { todayYmd } from '../date';
 
 export type PbPhase = 'lose' | 'maintain' | 'gain';
 
@@ -356,6 +357,11 @@ export const PB_LOADS = {
    * as a fresh set would be: + `PB_EFFORT.fatiguePerSet` per earlier set, at most this many reps (practice).
    */
   e1rmFatigueCap: 3,
+  /**
+   * Story 31 (D-054): earlier straight sets count as "the same load" within this share. Not a training number:
+   * a gym in lb shows one bar as 72.2 or 72.7 kg after rounding, and an exact match missed the fatigue.
+   */
+  sameLoadShare: 0.025,
   /** PB-8.4 step 4: "too heavy" = the load for +2 RIR; "too easy" = −2 RIR. */
   pushbackRir: 2,
   /** RIR a set is assumed to have had when the lifter fell short of the order. */
@@ -380,6 +386,87 @@ export const PB_LOADS = {
   /** Exercise card status: within this share of the plan = on track. */
   onTrackBand: 0.03,
 } as const;
+
+/**
+ * PB-8.7 (Story 31, D-054): the Strength chart's record line. Every number is cited (owner asked for research,
+ * not common practice, 2026-12-20). The line starts at his entered PR and is stepped weekly by a modelled gain;
+ * hard sets can lift it, and it only drops for a named reason.
+ */
+export const PB_STRENGTH = {
+  /**
+   * % 1RM gained over the first year of training. Latella et al. 2024, Sports Med 54:753-774 (longitudinal
+   * powerlifting data): about 7.5-12.5 % in the first year; midpoint. `research`.
+   */
+  yearOneGainPct: 10,
+  /**
+   * % a year after the first year. Same source: about 20 % after 10 years, so (20 - 10) / 9 years. The even
+   * spread across years 2-10 is a simplification of their curve. `research` + simplification.
+   */
+  laterGainPctPerYear: 1.1,
+  /**
+   * Energy balance does not change the rate: Murphy & Koehler 2022, Scand J Med Sci Sports 32:20-36 (a deficit
+   * impaired lean-mass but not strength gains, ES -0.31, n.s.); surplus size did not change 1RM gains in
+   * resistance-trained lifters (Sports Med Open 2023, doi 10.1186/s40798-023-00651-y). `research`.
+   */
+  energyMultiplier: 1,
+  /**
+   * Day-to-day noise of a strength estimate, %: test-retest CV of RIR-based loads 2.7-6.2 % in deadlift and
+   * bench (J Strength Cond Res 2022, 36:2696-2700). A one-session jump above this waits for a second session;
+   * two sessions this far below the line lower it. `research`.
+   */
+  noisePct: 5,
+  /** A jump above `noisePct` is confirmed by another session within this many days. */
+  confirmDays: 21,
+  /**
+   * Only hard sets are evidence: logged RIR at or below this, or a + set. Lifters under-predict reps to failure
+   * by about 1 rep, more so far from failure (Halperin et al. 2022, Sports Med 52:377-390). `research`.
+   */
+  evidenceMaxRir: 2,
+  /**
+   * Detraining: strength held for up to 3 weeks, then fell (mean -14.5 % over a mean 7.2 weeks).
+   * McMaster et al. 2013, Sports Med 43:367-384. `research`.
+   */
+  detrainAfterDays: 21,
+  detrainPctPerWeek: 2,
+  /**
+   * A logged RIR this many reps harder than ordered reads as a possible slip: it saves, Philip asks, and it is no
+   * evidence until another session agrees. Halperin et al. 2022 (between-lifter SD about 1.45 reps), so 4 reps is
+   * well outside normal error. `research`-based threshold.
+   */
+  slipRirGap: 4,
+} as const;
+
+/** Story 31 (PB-8.7): the YMD's day number (UTC, so no time-zone drift). */
+const dayNo = (ymd: string): number => {
+  const [y = 1970, m = 1, d = 1] = ymd.split('-').map(Number);
+  return Math.floor(Date.UTC(y, m - 1, d) / 86_400_000);
+};
+
+/**
+ * Story 31 (D-054): years of lifting on `date`. From `trainingStart` when he gave one; else the old band answer
+ * (`trainingYears`) plus the time since `since` (the setup PR date) when known. Null when never answered.
+ */
+export function trainingYearsOn(
+  p: { trainingStart?: string | null; trainingYears?: number | null } | null | undefined,
+  date: string,
+  since?: string | null,
+): number | null {
+  if (!p) return null;
+  if (p.trainingStart) return Math.max(0, (dayNo(date) - dayNo(p.trainingStart)) / 365.25);
+  if (p.trainingYears === null || p.trainingYears === undefined || !Number.isFinite(p.trainingYears)) return null;
+  const extra = since ? Math.max(0, (dayNo(date) - dayNo(since)) / 365.25) : 0;
+  return p.trainingYears + extra;
+}
+
+/** Story 31 (D-054): his years of lifting today, for every PB-2.3 reader (start date first, else the old answer). */
+export const profileYears = (p: { trainingStart?: string | null; trainingYears?: number | null } | null | undefined, today: string = todayYmd()): number | null =>
+  trainingYearsOn(p, today);
+
+/** Story 31 (PB-8.7): % 1RM gained in one fully trained week at this training age (null → the later rate). */
+export function weeklyGainPct(years: number | null): number {
+  const yearOne = years !== null && years < 1;
+  return ((yearOne ? PB_STRENGTH.yearOneGainPct : PB_STRENGTH.laterGainPctPerYear) / 52) * PB_STRENGTH.energyMultiplier;
+}
 
 /** PB-8.1: Epley with RIR. Null when the set doesn't qualify (reps + RIR above the cutoff, or no reps). */
 export function e1rmEpley(kg: number, reps: number, rir = 0): number | null {

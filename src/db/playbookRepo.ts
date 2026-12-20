@@ -24,6 +24,7 @@ import { tmsForCycle } from '../lib/training/progress';
 import { trainingDaysOrDefault } from '../lib/training/schedule';
 import { blockForCycle } from '../lib/training/program';
 import { DEFAULT_BAR_SETUP } from '../lib/training/plates';
+import { profileYears } from '../lib/playbook/rules';
 
 /** Undo is offered for this long (same as Update goals). */
 export const PLAYBOOK_UNDO_MS = 24 * 60 * 60 * 1000;
@@ -113,7 +114,7 @@ export async function runPlaybookUpdate(today: YMD, database: PhilipDB = db, kin
           weightKg: profile?.weightKg ?? null,
           heightCm: profile?.heightCm ?? null,
           bodyFatPct: profile?.bodyFatPct ?? null,
-          trainingYears: profile?.trainingYears ?? null,
+          trainingYears: profileYears(profile),
           maintenanceKcal: maintenance,
           trainingDays: days,
           carbOn: program?.carbDays !== false,

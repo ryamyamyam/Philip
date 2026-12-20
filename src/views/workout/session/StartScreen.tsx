@@ -82,10 +82,12 @@ export function useBodyWeightKg(): number | null {
 
 export function StartScreen({ program, cycle, sessions, tmHistory, choices }: Omit<Props, 'open'>) {
   const bodyWeightKg = useBodyWeightKg();
+  // Story 31 (D-054): the top-left kg/lb switch decides the unit shown before the workout too.
+  const unit = useProfile()?.unitPrefs.weight ?? program.weightUnit;
   const ref = nextSessionRef(sessions, cycle.index, program);
   const { plan, missing } = ref ? planFor(program, cycle, sessions, tmHistory, choices, ref.week, ref.day, bodyWeightKg) : { plan: null, missing: null };
   if (!ref) return <p>{t('session.cycleDone')}</p>;
-  if (missing) return <Calibration lift={missing} cycle={cycle.index} unit={program.weightUnit} />;
+  if (missing) return <Calibration lift={missing} cycle={cycle.index} unit={unit} />;
   if (!plan) return null;
   // Story 12: his cardio minutes are a ceiling for the planned walk.
   const cardioPlan = program.availability ? Math.min(cycle.cardioMin ?? CARDIO_MINUTES[cycle.phase], program.availability.cardioMin) : (cycle.cardioMin ?? null);
@@ -112,7 +114,7 @@ export function StartScreen({ program, cycle, sessions, tmHistory, choices }: Om
         </p>
         <ul className="start-list">
           {applyOrder(plan.exercises, opts.order).map((e) => (
-            <PreviewRow key={e.slot} e={e} day={plan.day} block={plan.block} choices={choices} strip={<StrengthStrip exerciseId={e.exerciseId} prescription={e.prescription} sessions={sessions} date={todayYmd()} unit={program.weightUnit} bodyWeightKg={bodyWeightKg} />} />
+            <PreviewRow key={e.slot} e={e} day={plan.day} block={plan.block} choices={choices} strip={<StrengthStrip exerciseId={e.exerciseId} prescription={e.prescription} sessions={sessions} date={todayYmd()} unit={unit} bodyWeightKg={bodyWeightKg} />} />
           ))}
           <li className="num">{t('cardio.preview', { n: plannedCardio(plan.phase, 'mph', cardioPlan).planMin, min: program.availability?.strengthMin ?? SESSION_BUDGET_MIN })}</li>
         </ul>
@@ -220,10 +222,11 @@ export function Outlook({
   lift: LiftId;
   week: number;
 }) {
+  const profileUnit = useProfile()?.unitPrefs.weight;
   const tm = tmsForCycle(tmHistory, cycle.index)[lift];
   if (tm === null) return null;
   const o = liftOutlook(lift, tm, cycle.index, cycle.phase, program.bar, effortOf(cycle));
-  const unit = program.weightUnit;
+  const unit = profileUnit ?? program.weightUnit;
   const line = (sets: { kg: number; reps: number; plus: boolean }[]) => {
     const first = sets[0];
     // Straight sets read shorter as "4 × 8 @ 199 lb".

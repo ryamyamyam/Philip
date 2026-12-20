@@ -1,10 +1,11 @@
 /** Story 30 (D-053): the live workout log (rest bar, clocks, the session itself), moved out of SessionView.tsx. */
 import { Suspense, useEffect, useRef, useState } from 'react';
+import type { PlateUnit } from '../../../lib/training/plates';
 import { useExtras } from '../../../features/extras/flags';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { DialogBar } from '../../../components/DialogBar';
 import { GymCharacter } from '../../../components/GymCharacter';
-import { allCoachNotes, applyCheckin, deleteWorkoutSession, META, sameSessionExercise, setDayOrder, setNextLoad, setSlotChoice, updateTrainingProgram, updateWorkoutSession } from '../../../db/repo';
+import { allCoachNotes, applyCheckin, deleteWorkoutSession, META, sameSessionExercise, setDayOrder, setNextLoad, setSlotChoice, updateProfile, updateTrainingProgram, updateWorkoutSession } from '../../../db/repo';
 import { exerciseHistory } from '../../../lib/coach/brief';
 import { useMeta, useProfile } from '../../../hooks/useData';
 import { roundingFor } from '../../../lib/playbook/loadContext';
@@ -137,8 +138,13 @@ export function LiveSession({
   onDiscarded: () => void;
 }) {
   const [discarding, setDiscarding] = useState(false);
-  const [unit, setUnit] = useState(program.weightUnit);
   const profile = useProfile();
+  // Story 31 (D-054): the top-left kg/lb switch is the workout's unit too, read live (it used to be copied
+  // once when the session opened, so a flip only showed after a gym change remounted the screen).
+  const unit: PlateUnit = profile?.unitPrefs.weight ?? program.weightUnit;
+  const setUnit = (u: PlateUnit) => {
+    if (profile && u !== profile.unitPrefs.weight) void updateProfile({ unitPrefs: { ...profile.unitPrefs, weight: u } });
+  };
   // Story 29 (D-052, item 12): the phone stays awake through the rests (Settings › Training).
   useWakeLock(program.keepScreenOn !== false && !session.editing);
   const ready = useCoachReady();
@@ -161,7 +167,30 @@ export function LiveSession({
   const over = !session.editing && elapsedMin >= (program.availability?.strengthMin ?? SESSION_BUDGET_MIN);
   // Story 23: today's gym sets the plates (its own unit) and which machines show first.
   const gymId = session.gymId ?? null;
-  const bar = barAt(program.bar, program.gyms?.find((g) => g.id === gymId));
+  const gym = program.gyms?.find((g) => g.id === gymId);
+  const bar = barAt(program.bar, gym);
+  // Story 31 (D-054): choosing a gym sets the switch to that gym's unit; flipping the switch at a gym saves the
+  // new unit to the gym (its plates are in that unit). `fromGym` keeps the first sync from writing back.
+  const fromGym = useRef<PlateUnit | null>(null);
+  const lastUnit = useRef(unit);
+  useEffect(() => {
+    if (!gym?.plateUnit || !profile || gym.plateUnit === profile.unitPrefs.weight) return;
+    fromGym.current = gym.plateUnit;
+    void updateProfile({ unitPrefs: { ...profile.unitPrefs, weight: gym.plateUnit } });
+    // Only when the gym changes (or the session opens), not on every profile change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gymId, profile === undefined]);
+  useEffect(() => {
+    if (lastUnit.current === unit) return;
+    lastUnit.current = unit;
+    if (fromGym.current === unit) {
+      fromGym.current = null;
+      return;
+    }
+    if (!gym || session.editing || gym.plateUnit === unit) return;
+    void updateTrainingProgram({ gyms: (program.gyms ?? []).map((g) => (g.id === gym.id ? { ...g, plateUnit: unit } : g)) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unit]);
   const [machineOpen, setMachineOpen] = useState<number | null>(null);
   const [calibrated, setCalibrated] = useState<number | null>(null);
   /** Story 23 (PB-8.6): his numbers on a machine are rounded like the exercise's usual load. */

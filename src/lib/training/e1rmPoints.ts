@@ -62,13 +62,14 @@ export function bestQualifyingE1rm(ex: Pick<SessionExercise, 'actual' | 'prescri
  * Story 30: earlier done work sets that left fatigue for set `order`: straight sets at the same load before it,
  * and, for a Block C back-off, the top set too (as `EFFORT_TARGETS.Cback` counts it).
  */
-function setsBefore(ex: Pick<SessionExercise, 'actual' | 'prescription'>, order: number, kg: number): number {
+export function setsBefore(ex: Pick<SessionExercise, 'actual' | 'prescription'>, order: number, kg: number): number {
   const me = ex.prescription.find((p) => p.order === order);
   return ex.actual.filter((a) => {
     if (a.order >= order || !a.done || a.kg === null || a.reps === null) return false;
     const p = ex.prescription.find((x) => x.order === a.order);
     if (!p || p.kind === 'warmup' || p.timed) return false;
-    return Math.abs(a.kg - kg) < 1e-6 || (me?.kind === 'backoff' && p.kind === 'top');
+    // Story 31 (D-054): within PB_LOADS.sameLoadShare, so lb rounding (72.2 / 72.7 kg) still counts.
+    return Math.abs(a.kg - kg) <= kg * PB_LOADS.sameLoadShare + 1e-6 || (me?.kind === 'backoff' && p.kind === 'top');
   }).length;
 }
 

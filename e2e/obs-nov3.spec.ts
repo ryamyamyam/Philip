@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fresh, noHorizontalScroll, openTargets, tab, openMealLog } from './helpers';
+import { fresh, noHorizontalScroll, openTargets, tab, openMealLog, openProgressGroup } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   await fresh(page);
@@ -77,6 +77,7 @@ for (const size of [
   test(`OBS-AFF348: Progress weigh-in date stays inside its card @${size.width}`, async ({ page }) => {
     await page.setViewportSize(size);
     await tab(page, 'Progress').click();
+    await openProgressGroup(page, 'body'); // Story 31: Body starts closed
     const card = page.getByRole('region', { name: 'Log weight' });
     const date = card.getByLabel('Date');
     await expect(date).toBeVisible();

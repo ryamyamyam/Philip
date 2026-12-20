@@ -343,6 +343,35 @@ export const PB_HARD = { dropReps: 3, restAddSec: 30, setCutAfter: 2 } as const;
  */
 export const PB_SUPERSET = { splitReps: 2 } as const;
 
+/**
+ * PB-5.8 time fit (Story 32, D-055). "How long do you have?" trims today's session to the minutes he picks,
+ * measured at his own pace: `pace` = median of (last done set − start) ÷ Philip's estimate over his last
+ * `paceWindow` done sessions (at least `paceMinSessions`), clamped to [`paceMin`, `paceMax`]. Trim order: the
+ * main lift is never cut; accessories for Maintain muscles go first, then Grow, then Grow more, each cut to
+ * `minAccSets` sets before the exercise is dropped. "Low battery" = `lowBatteryMin` minutes with the main lift
+ * and `lowBatteryAcc` accessory (his top Focus muscle).
+ * `research` for the minimum dose: a third of the usual volume holds strength and muscle for weeks, and
+ * showing up beats a perfect plan (Bickel et al. 2011, MSSE; Spiering et al. 2021, JSCR; Iversen et al. 2021,
+ * Sports Med). The pace median and the trim order are `practice`.
+ */
+export const PB_FIT = {
+  choices: [30, 45, 60, 90],
+  minAccSets: 2,
+  lowBatteryMin: 35,
+  lowBatteryAcc: 1,
+  paceWindow: 10,
+  paceMinSessions: 3,
+  paceMin: 0.8,
+  paceMax: 2,
+} as const;
+
+/**
+ * PB-7.4 in the workout (Story 32): pain logged on the same exercise in `painHits` of its last `painWindow`
+ * sessions → a plain line before the next one: swap it (accessories) or keep the load easy, and see a
+ * physiotherapist if it keeps coming. `practice` (the counts); the referral is PB-7.4.
+ */
+export const PB_PAIN = { painWindow: 3, painHits: 2 } as const;
+
 /** PB-8: loads, e1RM and plausibility. */
 export const PB_LOADS = {
   /** PB-8.6 (Story 23): another machine starts at this share of the usual load; its ratio stays inside `machineRatio`. */

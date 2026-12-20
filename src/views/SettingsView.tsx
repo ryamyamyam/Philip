@@ -35,6 +35,8 @@ import { takeSettingsFocus } from '../lib/settingsGroups';
 
 // Story 28 (D-051): the extra-feature switches.
 const ExtrasSettings = lazyRetry(() => import('../features/extras/ExtrasSettings'));
+/** Story 32 (D-055): Import past training (CSV), lazy. */
+const ImportHistory = lazyRetry(() => import('../features/history-import/ImportHistory'));
 
 /**
  * OBS-46BCAD: Settings in five blocks instead of ten. Targets stays open on top (the one used most); the
@@ -128,6 +130,7 @@ function TargetsLink() {
 
 function DataSection() {
   const toast = useToast();
+  const profileUnit = useProfile()?.unitPrefs.weight ?? 'kg';
   const lastBackup = useLastBackupAt();
   const persisted = useMeta<PersistState>(META.storagePersisted);
   const [usedBytes, setUsedBytes] = useState<number | null>(null);
@@ -239,6 +242,9 @@ function DataSection() {
         </div>
       )}
       {pending && <RestoreDialog parsed={pending} onClose={() => setPending(null)} onError={setError} />}
+      <Suspense fallback={null}>
+        <ImportHistory unit={profileUnit} />
+      </Suspense>
     </section>
   );
 }

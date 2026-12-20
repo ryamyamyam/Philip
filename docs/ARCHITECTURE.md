@@ -396,3 +396,9 @@ These are the seams that keep parallel work safe. Changing any of them is an arc
 - `services/foodAnalysis/gemini.ts`: `relay` option and `viaRelay`; `PhotoSheet` passes the Worker URL and pairing token. Worker: `POST /food` (`push-worker/src/index.js#foodRoute`, `MAX_FOOD_BODY`), `[placement] mode = "smart"`.
 - `cycleGoal.ts#PB_RATE_BLOCK`: `rateOutOfRange` can be an error.
 - Calendar `.cal-deload`, session header `.deload-tag`.
+
+## Story 32 (D-055)
+- `src/features/workout-help/` (public: `pace.ts`, `fit.ts`, `feel.ts`, `TimeFitPicker.tsx`, `WorkoutHelp.tsx`, `FeelBox.tsx` lazy): personal pace, the time fit (PB-5.8, `PB_FIT`), Low battery, "Didn't feel it here", the pain line (`PB_PAIN`). `StartScreen` holds the choice and starts the fitted plan; `PreviewRow` takes `help`; `ExerciseCard` lazy-loads `FeelBox`. `focus.ts#plannedMuscle`.
+- `src/features/history-import/` (public: `parse.ts`, `store.ts`, `summary.ts`, `labels.ts`, `ImportHistory.tsx` lazy in Settings › Backup, `PastTraining.tsx` in Progress › Strength). `StrengthPanel` draws the "All-time best" line (`data-line="best"`).
+- Data: `WorkoutSession.fit`, `SessionExercise.feltOff`, `ImportedHistory` in `meta` `historyImport`; backup `training.history` (`lib/training/backup/history.ts`, `io.ts#restoreHistory`). All optional; schemaVersion 1.
+

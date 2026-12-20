@@ -107,6 +107,8 @@ Training age is a profile field ("years of consistent lifting"), asked once.
   - Hip-dominant: RDL ↔ stiff-leg deadlift, good morning, 45° back extension, seated leg curl
   - Vertical push: seated DB OHP ↔ standing barbell OHP, machine press, landmine press
   - Lateral delt: DB lateral ↔ cable lateral (cuff), machine lateral
+- **PB-5.8 time fit (Story 32):** "How long do you have?" trims the day to his minutes at his own pace (median of his real ÷ estimated minutes, last 10 sessions). The main lift stays; Maintain, then Grow, then Grow more accessories are cut to 2 sets, then dropped. "Low battery": main lift + top Focus accessory, about 35 min, counts as a workout. Showing up beats a perfect plan: a third of the usual volume keeps strength and muscle for weeks (Bickel 2011, Spiering 2021, Iversen 2021). `research` (minimum dose), `practice` (pace and trim order)
+- **PB-7.4 in the workout (Story 32):** pain on the same exercise in 2 of its last 3 sessions → before the next one Philip says, in plain words, to swap it or keep it easy and to see a physiotherapist if it keeps coming. `practice`
 - **Weak-point specialization** (Ryan's upper chest): other muscles down to a **maintenance level of 6–8 sets/week** (true maintenance volume is lower, about ⅓ of normal, so this is safe); weak point 16–20 sets over 2–3 sessions, ≤ 8–10 per session; put it early in the session; favor lengthened-position exercises (`emerging`); run 6–8 weeks, then rebalance. `practice`
 
 ---

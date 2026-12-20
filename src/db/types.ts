@@ -395,6 +395,8 @@ export interface SessionExercise {
   single?: boolean;
   /** Story 27 (OBS-5A88D2): times he tapped "I need more time" when rest ran out (each added 30 s). */
   restMore?: number;
+  /** Story 32 (D-055): he tapped "Didn't feel it here" (the target muscle didn't do the work). */
+  feltOff?: true;
 }
 
 export type SessionStatus = 'in_progress' | 'done' | 'skipped';
@@ -439,6 +441,11 @@ export interface WorkoutSession {
    * prescription is Philip's suggestion from last time. Its sets still count for e1RM and history.
    */
   own?: true;
+  /**
+   * Story 32 (PB-5.8, D-055): trimmed with "How long do you have?" to `minutes` at his pace, or a "Low battery"
+   * minimum day (`low`). Absent = Philip's full plan. A fitted session is a normal done session.
+   */
+  fit?: { minutes: number; low?: true };
 }
 
 /** Cardio after the lifts (Story 7). Planned minutes come from the phase; the rest is the owner's log. */
@@ -651,4 +658,39 @@ export interface PlanChange {
   accepted: GoalPlanItems | null;
   undo: GoalPlanUndo | null;
   appliedAt: number | null;
+}
+
+/**
+ * Story 32 (D-055): training he logged before Philip, imported once from a CSV (Settings › Backup › Import past
+ * training). History only, kept in `meta` (`historyImport`): it never feeds cycles, the training max,
+ * adherence, the calendar or his next orders. Sets are `[kg, reps]`; `perHand` = dumbbell weight per hand;
+ * `assist` = machine assistance (kg taken off). `lift` tags the Big 4 barbell lifts.
+ */
+export interface ImportedHistory {
+  importedAt: number;
+  source: string;
+  sessions: ImportedSession[];
+  prs: ImportedPr[];
+}
+
+export interface ImportedSession {
+  date: YMD;
+  exercises: ImportedExercise[];
+}
+
+export interface ImportedExercise {
+  name: string;
+  exerciseId: string | null;
+  lift: LiftId | null;
+  sets: [number, number][];
+  perHand?: true;
+  assist?: true;
+}
+
+/** A 1RM he tested before Philip (1 rep). `note` e.g. "injured". */
+export interface ImportedPr {
+  lift: LiftId;
+  date: YMD;
+  kg: number;
+  note?: string;
 }

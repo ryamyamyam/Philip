@@ -16,6 +16,9 @@ import { liftOf } from '../lib/training/sessionLog';
 import { fmtIn, toDisplay } from './workout/units';
 import { anchoredLine, linesFor, type PlannedLine } from '../lib/strength/e1rm';
 import '../i18n/lazyEn';
+import { allTimeBests, useHistory } from '../features/history-import/store';
+import { bestCaption, bestLabel, bestLegend } from '../features/history-import/labels';
+import { PastTraining } from '../features/history-import/PastTraining';
 
 const LIFT_KEY: Record<LiftId, StringKey> = { squat: 'exercise.squat', bench: 'exercise.bench', rdl: 'exercise.rdl', ohp: 'exercise.ohp' };
 
@@ -31,6 +34,8 @@ export function StrengthPanel() {
   const sessions = useWorkoutSessions();
   const cycles = useCycles();
   const tmHistory = useTmHistory();
+  // Story 32 (D-055): tested 1RMs from before Philip, as a faint "all-time best" line per lift.
+  const bests = allTimeBests(useHistory());
   if (program === undefined || !sessions || !cycles || !tmHistory) return null;
   if (!program) return <p className="subtle">{t('strength.noProgram')}</p>;
   // OBS-07FB96 (Story 19): the top-left kg ⇄ lb switch decides the unit here (display only).
@@ -63,6 +68,7 @@ export function StrengthPanel() {
         <span><i className="strength-dot strength-dot-model" /> {t31('rec.legendModel')}</span>
         {lines && <span><i className="strength-dash" /> {t19('chart.legendPlan')}</span>}
         {breaks.length > 0 && <span><i className="strength-dot strength-dot-away" /> {t19('chart.legendAway')}</span>}
+        {Object.keys(bests).length > 0 && <span><i className="strength-dash strength-dash-best" /> {bestLegend()}</span>}
       </div>
       <details className="strength-how">
         <summary className="details-summary">{t31('rec.howTitle')}</summary>
@@ -77,9 +83,11 @@ export function StrengthPanel() {
           unit={unit}
           plan={lines?.[lift] ?? null}
           breaks={breaks}
+          best={bests[lift] ?? null}
         />
       ))}
       <LogPr program={program} unit={unit} />
+      <PastTraining unit={unit} />
       <StatPanel title={t('strength.training')}>
         <dl className="pm-rows">
           {current > 0 &&
@@ -165,14 +173,16 @@ const DOT_FILL: Record<RecordPoint['source'], string> = { start: 'var(--color-no
  * logged, grey estimate), the start PR as a red reference line, the planned line from the latest record, and
  * time away shaded. The pill, the line's last point and the caption read the same record.
  */
-function LiftChart({ lift, points, date, unit, plan: rawPlan, breaks }: { lift: LiftId; points: RecordPoint[]; date: RecordDate; unit: 'kg' | 'lb'; plan: PlannedLine | null; breaks: readonly BreakRange[] }) {
+function LiftChart({ lift, points, date, unit, plan: rawPlan, breaks, best: rawBest = null }: { lift: LiftId; points: RecordPoint[]; date: RecordDate; unit: 'kg' | 'lb'; plan: PlannedLine | null; breaks: readonly BreakRange[]; best?: { kg: number; date: string } | null }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const startPt = points[0] ?? null;
   const last = points[points.length - 1] ?? null;
   const pr = startPt ? { date: startPt.date, oneRmKg: startPt.kg } : null;
   // Story 21 (PB-8.2) / Story 31: the planned line picks up at the latest record.
   const plan = rawPlan ? anchoredLine(rawPlan, last ? { date: last.date, e1rmKg: last.kg } : null, pr) : null;
-  const values = [...points.map((p) => p.kg), ...(plan ? [plan.start, plan.target] : [])];
+  // Story 32: the all-time best shows only while the record is still below it (then they are the same line).
+  const best = rawBest && (!last || rawBest.kg > last.kg) ? rawBest : null;
+  const values = [...points.map((p) => p.kg), ...(plan ? [plan.start, plan.target] : []), ...(best ? [best.kg] : [])];
   const dates = [...points.map((p) => p.date), ...(plan ? [plan.startDate, plan.targetDate] : [])].sort();
   const first = dates[0];
   const lastDate = dates[dates.length - 1];
@@ -196,6 +206,7 @@ function LiftChart({ lift, points, date, unit, plan: rawPlan, breaks }: { lift: 
           ? t31('rec.captionFlat', { lift: name, w: fmtIn(last.kg, unit), prDate: fmtDate(pr.date, 'short') })
           : t31('rec.caption', { lift: name, w: fmtIn(last.kg, unit), date: fmtDate(last.date, 'short'), delta: `${delta > 0 ? '+' : '-'}${fmtIn(Math.abs(delta), unit)}`, pr: fmtIn(pr.oneRmKg, unit), prDate: fmtDate(pr.date, 'short') }),
         points.length > 1 ? whyLine(last, unit) : '',
+        best ? bestCaption(fmtIn(best.kg, unit), fmtDate(best.date, 'short')) : '',
         plan && date.kind === 'date' ? t31('rec.liftBy', { w: fmtIn(plan.target, unit), date: fmtDate(date.date, 'short') }) : plan && date.kind === 'reached' ? t31('rec.liftReached', { w: fmtIn(plan.target, unit) }) : '',
       ]
         .filter(Boolean)
@@ -229,6 +240,14 @@ function LiftChart({ lift, points, date, unit, plan: rawPlan, breaks }: { lift: 
                     y={prLabelY(y(pr.oneRmKg), points.slice(1).map((p) => ({ x: x(p.date), y: y(p.kg) })), Math.min(x(pr.date) + DOT, PAD.left + innerW - LABEL_W))}
                   >
                     {t21('chart.prLabel', { pr: fmtIn(pr.oneRmKg, unit) })}
+                  </text>
+                </>
+              )}
+              {best && (
+                <>
+                  <line data-line="best" x1={PAD.left} y1={y(best.kg)} x2={PAD.left + innerW} y2={y(best.kg)} stroke="var(--color-text-2)" strokeWidth={1} strokeDasharray="6 4" opacity={0.6} />
+                  <text data-label="best" className="strength-pr-label num" style={{ fill: 'var(--color-text-2)' }} x={PAD.left + innerW - LABEL_W} y={y(best.kg) - 3}>
+                    {bestLabel(fmtIn(best.kg, unit))}
                   </text>
                 </>
               )}

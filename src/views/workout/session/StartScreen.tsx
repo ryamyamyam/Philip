@@ -28,6 +28,12 @@ import { UnitSwitch } from '../SetupView';
 import { fmtIn, fromDisplay } from '../units';
 import '../../../i18n/lazyEn';
 import { LIFT_KEY, type Props } from './shared';
+import { fitPlan, type FitChoice } from '../../../features/workout-help/fit';
+import { personalPace, realMinutes } from '../../../features/workout-help/pace';
+import { TimeFitPicker } from '../../../features/workout-help/TimeFitPicker';
+import { PreviewHelp } from '../../../features/workout-help/WorkoutHelp';
+import { plannedMuscle } from '../../../lib/training/focus';
+import type { Muscle } from '../../../lib/training/focusSlots';
 
 export function planFor(
   program: TrainingProgram,
@@ -84,17 +90,29 @@ export function StartScreen({ program, cycle, sessions, tmHistory, choices }: Om
   const bodyWeightKg = useBodyWeightKg();
   // Story 31 (D-054): the top-left kg/lb switch decides the unit shown before the workout too.
   const unit = useProfile()?.unitPrefs.weight ?? program.weightUnit;
+  // Story 32 (PB-5.8): "How long do you have?" at his own pace.
+  const [fit, setFit] = useState<FitChoice | null>(null);
+  const pace = useMemo(() => personalPace(sessions), [sessions]);
   const ref = nextSessionRef(sessions, cycle.index, program);
   const { plan, missing } = ref ? planFor(program, cycle, sessions, tmHistory, choices, ref.week, ref.day, bodyWeightKg) : { plan: null, missing: null };
   if (!ref) return <p>{t('session.cycleDone')}</p>;
   if (missing) return <Calibration lift={missing} cycle={cycle.index} unit={unit} />;
   if (!plan) return null;
+  const at = { cycle: plan.cycle, week: plan.week };
+  const muscleOfEx = (e: { slot: string; exerciseId: string }): Muscle | null => (e.slot === 'main' ? null : plannedMuscle(plan.day, e.slot, e.exerciseId, plan.block, at));
+  const fitted = fit ? fitPlan(plan, fit, pace, (e) => { const m = muscleOfEx(e); return (m && program.focus?.levels[m]) || 'grow'; }) : null;
+  const today = fitted?.plan ?? plan;
   // Story 12: his cardio minutes are a ceiling for the planned walk.
   const cardioPlan = program.availability ? Math.min(cycle.cardioMin ?? CARDIO_MINUTES[cycle.phase], program.availability.cardioMin) : (cycle.cardioMin ?? null);
   const opts = { split: splitPairs(sessions, cycle.index), cardioMin: cardioPlan, order: program.dayOrder?.[String(plan.day)] ?? null, speedUnit: program.treadmill?.scale ?? (program.weightUnit === 'lb' ? ('mph' as const) : ('kmh' as const)) };
   // Story 23: a new workout starts at his last gym (the chip can change it).
   const gymAt = defaultGymId(program);
-  const start = () => void saveWorkoutSession({ ...createSession(plan, newId(), todayYmd(), Date.now(), opts), ...(gymAt ? { gymId: gymAt } : {}) });
+  const start = () =>
+    void saveWorkoutSession({
+      ...createSession(today, newId(), todayYmd(), Date.now(), opts),
+      ...(gymAt ? { gymId: gymAt } : {}),
+      ...(fit && fitted ? { fit: { minutes: fitted.minutes, ...(fit.low ? { low: true as const } : {}) } } : {}),
+    });
   const skipDay = () => {
     const s = createSession(plan, newId(), todayYmd(), Date.now(), opts);
     void saveWorkoutSession({ ...s, status: 'skipped', finishedAt: Date.now() });
@@ -110,16 +128,17 @@ export function StartScreen({ program, cycle, sessions, tmHistory, choices }: Om
       <section className="card stack-sm" aria-labelledby="start-h">
         <h2 id="start-h">{t('home.workout.dayTitle', { day: plan.day, lift: t(LIFT_KEY[plan.lift]) })}</h2>
         <p className="num">
-          {t('home.workout.blockLine', { block: plan.block, week: plan.week })} · {t('home.workout.minutes', { n: plan.estMinutes })}
+          {t('home.workout.blockLine', { block: plan.block, week: plan.week })} · {t('home.workout.minutes', { n: realMinutes(today.estMinutes, pace) })}
         </p>
         <ul className="start-list">
-          {applyOrder(plan.exercises, opts.order).map((e) => (
-            <PreviewRow key={e.slot} e={e} day={plan.day} block={plan.block} choices={choices} strip={<StrengthStrip exerciseId={e.exerciseId} prescription={e.prescription} sessions={sessions} date={todayYmd()} unit={unit} bodyWeightKg={bodyWeightKg} />} />
+          {applyOrder(today.exercises, opts.order).map((e) => (
+            <PreviewRow key={e.slot} e={e} day={plan.day} block={plan.block} choices={choices} help={<PreviewHelp sessions={sessions} exerciseId={e.exerciseId} name={t(`exercise.${e.exerciseId}` as StringKey)} muscle={muscleOfEx(e)} main={e.slot === 'main'} />} strip={<StrengthStrip exerciseId={e.exerciseId} prescription={e.prescription} sessions={sessions} date={todayYmd()} unit={unit} bodyWeightKg={bodyWeightKg} />} />
           ))}
           <li className="num">{t('cardio.preview', { n: plannedCardio(plan.phase, 'mph', cardioPlan).planMin, min: program.availability?.strengthMin ?? SESSION_BUDGET_MIN })}</li>
         </ul>
         <p className="small muted">{t('session.checkHint')}</p>
       </section>
+      <TimeFitPicker value={fit} onChange={setFit} estMinutes={plan.estMinutes} pace={pace} fitted={fitted} name={(id) => t(`exercise.${id}` as StringKey)} />
       <Outlook program={program} cycle={cycle} tmHistory={tmHistory} lift={plan.lift} week={plan.week} />
       <button type="button" className="btn btn-primary btn-block" onClick={start}>
         {t('session.start')}
@@ -141,6 +160,7 @@ export function PreviewRow({
   block,
   choices,
   strip,
+  help,
 }: {
   e: PlannedSession['exercises'][number];
   day: PlannedSession['day'];
@@ -148,6 +168,8 @@ export function PreviewRow({
   choices: Readonly<Record<string, ExerciseId>>;
   /** Story 16 (PB-8.3): last week / this week under the row. */
   strip?: ReactNode;
+  /** Story 32: last time's "Didn't feel it here" fix and the pain line. */
+  help?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const sets = t('session.sets', { n: e.prescription.filter((p) => p.kind !== 'warmup').length });
@@ -156,6 +178,7 @@ export function PreviewRow({
     return (
       <li className="num">
         <span className="pm-pill pm-pill-quiet">{t('session.slot.main')}</span> {name} · {sets}
+        {help}
         {strip}
       </li>
     );
@@ -169,6 +192,7 @@ export function PreviewRow({
         <span className="pm-pill pm-pill-quiet">{e.slot}</span> {name} · {sets}
         <span className="preview-swap small">{t('session.swap')}</span>
       </button>
+      {help}
       {strip}
       {open && (
         <div className="ex-swap" role="radiogroup" aria-label={t('session.swapTitle')}>

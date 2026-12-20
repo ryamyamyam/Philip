@@ -1,9 +1,11 @@
 /** Story 30 (D-053): the training block of a backup: export and restore (moved out of trainingBackup.ts). */
 import type { PhilipDB } from '../../../db/db';
-import type { CoachChatMessage, CoachNote, CycleRecord, PlanChange, SlotChoice, TmRecord, TrainingProgram, WorkoutSession } from '../../../db/types';
+import type { CoachChatMessage, CoachNote, CycleRecord, ImportedHistory, PlanChange, SlotChoice, TmRecord, TrainingProgram, WorkoutSession } from '../../../db/types';
 
 /** Story 23: where a machine's photo lives in `meta` (same key as `lib/training/machines.ts`). */
 export const photoKey = (id: string) => `machinePhoto:${id}`;
+/** Story 32: the imported past training (same key as `features/history-import/store.ts`). */
+export const HISTORY_META_KEY = 'historyImport';
 
 export interface TrainingBackup {
   program: TrainingProgram | null;
@@ -18,6 +20,8 @@ export interface TrainingBackup {
   planChanges?: PlanChange[];
   /** Story 23: machine photos (JPEG data URLs), stored in `meta` on the device. Absent in older backups. */
   machinePhotos?: { id: string; dataUrl: string }[];
+  /** Story 32 (D-055): training logged before Philip, imported from a CSV (`meta`). Absent in older backups. */
+  history?: ImportedHistory;
 }
 
 export const emptyTraining = (): TrainingBackup => ({ program: null, tmHistory: [], cycles: [], sessions: [], slotChoices: [] });
@@ -25,6 +29,7 @@ export const emptyTraining = (): TrainingBackup => ({ program: null, tmHistory: 
 export async function exportTraining(database: PhilipDB): Promise<TrainingBackup> {
   const program = (await database.trainingProgram.get('me')) ?? null;
   const machinePhotos: { id: string; dataUrl: string }[] = [];
+  const history = ((await database.meta.get(HISTORY_META_KEY))?.value as ImportedHistory | undefined) ?? null;
   for (const m of program?.machines ?? []) {
     const row = m.photo ? await database.meta.get(photoKey(m.id)) : undefined;
     if (typeof row?.value === 'string') machinePhotos.push({ id: m.id, dataUrl: row.value });
@@ -39,6 +44,7 @@ export async function exportTraining(database: PhilipDB): Promise<TrainingBackup
     coachMessages: await database.coachMessages.orderBy('at').toArray(),
     planChanges: await database.planChanges.orderBy('at').toArray(),
     ...(machinePhotos.length ? { machinePhotos } : {}),
+    ...(history ? { history } : {}),
   };
 }
 
@@ -67,6 +73,7 @@ export async function restoreTraining(database: PhilipDB, t: TrainingBackup, mod
     await database.slotChoices.bulkPut(t.slotChoices);
     await restoreMemory(database, t, mode);
     await restorePhotos(database, t, true);
+    await restoreHistory(database, t, true);
     return t.sessions.length;
   }
   let added = 0;
@@ -82,7 +89,16 @@ export async function restoreTraining(database: PhilipDB, t: TrainingBackup, mod
   for (const c of t.slotChoices) if (!(await database.slotChoices.get(c.slotKey))) await database.slotChoices.put(c);
   await restoreMemory(database, t, 'merge');
   await restorePhotos(database, t, false);
+  await restoreHistory(database, t, false);
   return added;
+}
+
+/** Story 32: imported history. Replace takes the backup's (or none); merge keeps this device's if it has one. */
+export async function restoreHistory(database: PhilipDB, t: TrainingBackup, replace: boolean): Promise<void> {
+  if (replace && !t.history) await database.meta.delete(HISTORY_META_KEY);
+  if (!t.history) return;
+  if (!replace && (await database.meta.get(HISTORY_META_KEY))) return;
+  await database.meta.put({ key: HISTORY_META_KEY, value: t.history });
 }
 
 /** Story 23: machine photos. Replace clears the old ones first; merge only adds photos this device lacks. */

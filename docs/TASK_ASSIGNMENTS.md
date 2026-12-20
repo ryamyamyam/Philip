@@ -9,6 +9,7 @@ Statuses: **Proposed** → **In progress** → **Ready for owner review** → **
 
 | ID | Feature | Status | Branch |
 |---|---|---|---|
+| T-039 | Story 32: past training import, time fit, Low battery, feel and pain help (D-055) | Ready for owner review (WebKit pending) | `story-32` |
 | T-038 | Story 31: record chart, several photos, QA order, unit switch, Talk to Philip fixes (D-054) | Done (WebKit 176 passed, 7 skipped, 0 failed; merged) | `story-31` |
 | T-037 | Story 30: lighter docs, smaller files, honest strength estimates (D-053) | Merged into `main` 2026-12-19: unit 888/888, typecheck, build, size; WebKit 175 passed, 0 failed (Chromium not run) | `main` |
 | T-036 | Story 29: optimizations from the 0.28.1 code review (D-052) | Completed: 0.29.2 on `origin/main` (`c6ce22d`, 2026-12-19); WebKit 175 passed, 0 failed | `main` |

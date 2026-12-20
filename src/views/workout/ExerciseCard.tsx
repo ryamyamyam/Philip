@@ -24,6 +24,8 @@ import '../../i18n/lazyEn';
 
 /** Story 25 (PB-4.12): the reps-left ask, lazy (workout chunk budget). */
 const RirAsk = lazyRetry(() => import('./RirAsk'));
+/** Story 32 (D-055): "Didn't feel it here", lazy (workout chunk budget). */
+const FeelBox = lazyRetry(() => import('../../features/workout-help/FeelBox'));
 
 /** Story 19: technique cues are their own lazy chunk (D-042 size budget); loaded once, then cached. */
 let cueCache: Readonly<Record<string, string>> | null = null;
@@ -374,6 +376,20 @@ export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, 
           </button>
         )}
       </div>
+      {slot && !ex.skipped && (
+        <Suspense fallback={null}>
+          <FeelBox
+            slot={ex.slot}
+            exerciseId={ex.exerciseId}
+            day={day}
+            block={block}
+            {...(at ? { at } : {})}
+            on={!!ex.feltOff}
+            onToggle={() => change((e) => ({ ...e, feltOff: e.feltOff ? undefined : true }))}
+            onSwap={menu && (ex.actual.some((a) => !a.done) || !anyDone) ? () => setSwapOpen(true) : null}
+          />
+        </Suspense>
+      )}
     </section>
   );
 }

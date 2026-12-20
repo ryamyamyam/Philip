@@ -172,6 +172,10 @@ export function exercise(x: unknown, path: string): SessionExercise {
     // Story 24 (PB-5.7): supersets.
     ...(o.pairWith != null ? { pairWith: oneOf(o, 'pairWith', ['A1', 'A2', 'B', ...EXTRA_SLOTS] as const, path) } : {}),
     ...(o.single === true ? { single: true } : {}),
+    // Story 32 (optional; schemaVersion stays 1).
+    ...(o.feltOff === true ? { feltOff: true as const } : {}),
+    // Story 27's "I need more time" count was dropped by restore before Story 32.
+    ...(o.restMore != null ? { restMore: Math.round(num(o, 'restMore', path, 0, 100)) } : {}),
     ...(o.originalPrescription != null
       ? { originalPrescription: list(o.originalPrescription, `${path}.originalPrescription`).map((s, i) => prescribed(s, `${path}.originalPrescription[${i}]`)) }
       : {}),
@@ -207,6 +211,8 @@ export function session(x: unknown, i: number): WorkoutSession {
     ...(typeof o.gymId === 'string' ? { gymId: str(o, 'gymId', p, 100) } : {}),
     ...(o.stayAck != null ? { stayAck: num(o, 'stayAck', p, 0) } : {}),
     ...(o.own === true ? { own: true as const } : {}),
+    // Story 32 (optional; schemaVersion stays 1).
+    ...(o.fit != null ? { fit: fitOf(o.fit, `${p}.fit`) } : {}),
   };
 }
 
@@ -274,4 +280,10 @@ export function coachMessage(x: unknown, i: number): CoachChatMessage {
   const from = o.from === 'me' ? 'me' : o.from === 'philip' ? 'philip' : fail(p, 'from');
   // Story 29 (optional; schemaVersion stays 1).
   return { from, text: str(o, 'text', p, 2000), at: num(o, 'at', p, 0), ...(o.outside === true ? { outside: true } : {}) };
+}
+
+/** Story 32 (PB-5.8): a time-fitted session's minutes, or a "Low battery" day. */
+function fitOf(x: unknown, path: string): { minutes: number; low?: true } {
+  const o = obj(x, path);
+  return { minutes: num(o, 'minutes', path, 10, 240), ...(o.low === true ? { low: true as const } : {}) };
 }

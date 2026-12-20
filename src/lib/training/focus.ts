@@ -549,3 +549,13 @@ export function hardWeek(sessions: readonly WorkoutSession[], today: string): Pa
 }
 
 const isBase = (s: string): s is BaseSlot => s === 'A1' || s === 'A2' || s === 'B';
+
+/**
+ * Story 32 (PB-5.8): the muscle a planned accessory trains today (the same rule `hardWeek` uses): a slot the
+ * focus moved or added trains its own muscle, a base slot its row's (incline work is upper chest, and so on).
+ */
+export function plannedMuscle(day: Day, slot: string, exerciseId: string, block: Block, at?: { cycle: number; week: Week }): Muscle | null {
+  const f = focusSlotFor(day, slot, block, at);
+  if (f && f.kind !== 'sets') return f.muscle;
+  return isBase(slot) ? muscleOf(exerciseId, rowMuscle(day, slot, block)) : null;
+}

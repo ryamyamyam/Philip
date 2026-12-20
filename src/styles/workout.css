@@ -260,6 +260,11 @@
 .strength-dash-pr {
   border-top: 2px dotted var(--color-notable);
 }
+/* Story 32: the all-time best line (tested before Philip). */
+.strength-dash.strength-dash-best {
+  border-top: 1px dashed var(--color-text-2);
+  opacity: 0.6;
+}
 .strength-plot {
   display: flex;
   gap: var(--space-1);

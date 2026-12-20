@@ -4,10 +4,10 @@
  * budget). Words only, no emoji.
  */
 export const cues: Readonly<Record<string, string>> = {
-  'squat': 'Brace, sit between your heels, drive the floor away.',
+  'squat': 'Two or three easy breaths between reps, big breath and brace for the last one, sit between your heels, drive the floor away.',
   'bench': 'Shoulder blades pinned, touch the chest, drive.',
   'rdl': 'Soft knees, hips back, bar on your legs, flat back.',
-  'ohp': 'Ribs down, squeeze your glutes, head through at the top.',
+  'ohp': 'Ribs down, squeeze your glutes, head through at the top. Sharp or joint pain means stop the set.',
   'pause-squat': 'Two seconds in the hole. Stay tight. Then stand.',
   'pause-bench': 'Two seconds on the chest, no sinking, then press.',
   'pause-rdl': 'Stop two seconds just below the knee. Back flat.',
@@ -54,8 +54,8 @@ export const cues: Readonly<Record<string, string>> = {
   'single-arm-db-row': 'Hand on the bench, elbow to the hip, no twisting.',
   'single-arm-cable-row': 'Reach long, pull to the hip.',
   'meadows-row': 'Staggered stance, pull the bar end up and back.',
-  'incline-db-press': 'Bench at 30 degrees, elbows slightly in, deep stretch.',
-  'incline-bb-press': 'Touch high on the chest, drive up and back.',
+  'incline-db-press': 'Bench at 30 degrees, shoulder blades back and down, lower to the top of the chest, elbows about 45 degrees from your sides.',
+  'incline-bb-press': 'Bench at 30 degrees, shoulder blades pinned, touch high on the chest, drive up and back.',
   'incline-machine-press': 'Shoulder blades back, full range.',
   'machine-chest-press': 'Handles at mid-chest, press, slow return.',
   'db-bench-press': 'Deep stretch at the bottom, press together.',

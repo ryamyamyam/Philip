@@ -700,6 +700,11 @@ h3 {
   box-shadow: inset 0 0 0 var(--border-frame) var(--color-ink);
   animation: pm-bounce var(--dur-slow) var(--ease-bounce);
 }
+/* Story 31.2: the (i) mark next to the targets. */
+.info-mark {
+  min-width: 44px;
+  font-style: italic;
+}
 /* Story 31 (OBS-7402B7): the tapped RIR chip is inverted, so it reads as chosen against the slate chips. */
 .set-rir-n[aria-checked='true'] {
   background: var(--color-action-pressed);

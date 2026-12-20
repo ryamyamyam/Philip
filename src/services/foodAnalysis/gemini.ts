@@ -26,6 +26,8 @@ export interface GeminiRequest {
   details?: string | null;
   signal?: AbortSignal;
   fetchImpl?: FetchLike;
+  /** Story 31.2: Philip's Worker, tried once when Google can't be reached from this network. */
+  relay?: { url: string; token: string } | null;
 }
 
 export interface GeminiTextRequest {
@@ -44,6 +46,12 @@ interface GenerateRequest {
   parts: Part[];
   signal?: AbortSignal;
   fetchImpl?: FetchLike;
+  /**
+   * Story 31.2: Philip's Worker (`<url>/food`, pairing token). When the phone can't reach Google (e.g. a
+   * Hong Kong eSIM: the Gemini API isn't offered there and Safari only reports "Load failed"), the same
+   * request goes through the Worker once. Absent = no retry.
+   */
+  relay?: { url: string; token: string } | null;
 }
 
 const MODEL_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{1,80}$/;
@@ -118,6 +126,31 @@ async function post(req: GenerateRequest, withSchema: boolean): Promise<Response
       body: JSON.stringify(body(req.parts, withSchema, req.model)),
       signal: ctrl.signal,
       referrerPolicy: 'no-referrer',
+    });
+  } catch (e) {
+    if (req.signal?.aborted) throw e;
+    if (ctrl.signal.aborted) throw new AnalysisError('timeout');
+    // Story 31.2: blocked or unreachable from this network: try once through Philip's Worker.
+    if (req.relay) return viaRelay(req, withSchema, f);
+    throw new AnalysisError('network', e instanceof Error ? e.message : String(e));
+  } finally {
+    clearTimeout(timer);
+    req.signal?.removeEventListener('abort', onAbort);
+  }
+}
+
+/** Story 31.2: the same generateContent body through the Worker (`POST <url>/food`), which calls Google. */
+async function viaRelay(req: GenerateRequest, withSchema: boolean, f: FetchLike): Promise<Response> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(new DOMException('timeout', 'TimeoutError')), TIMEOUT_MS);
+  const onAbort = () => ctrl.abort(req.signal?.reason);
+  req.signal?.addEventListener('abort', onAbort);
+  try {
+    return await f(`${req.relay!.url}/food`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${req.relay!.token}` },
+      body: JSON.stringify({ model: normalizeModel(req.model), body: body(req.parts, withSchema, req.model) }),
+      signal: ctrl.signal,
     });
   } catch (e) {
     if (req.signal?.aborted) throw e;

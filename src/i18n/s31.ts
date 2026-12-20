@@ -9,7 +9,7 @@ export const s31Strings = {
   // PB-8.7: the Strength record chart.
   'rec.legendStart': 'Red: the PR you entered at setup',
   'rec.legendLogged': 'Green: a PR you did and logged',
-  'rec.legendModel': 'Grey: my estimate from your training',
+  'rec.legendModel': 'Grey: my estimate (training max steps, research rate, hard sets)',
   'rec.pill': 'Record {w}',
   'rec.pillAria': 'Record: {w}',
   'rec.caption': '{lift}: record {w} ({date}), {delta} since your PR of {pr} on {prDate}.',
@@ -21,10 +21,16 @@ export const s31Strings = {
   'rec.why.hard': 'Last point: raised by your hard set, {set}.',
   'rec.why.low': 'Dropped to {w}: two sessions in a row below the estimate.',
   'rec.why.away': 'Dropped after {days} days without this lift (strength holds about 3 weeks).',
+  'rec.why.tm': 'Last point: your training max went up to {tm}, so your record moved with it.',
+  'rec.allBy': 'Strength goal: all Big 4 on target by {date}.',
+  'rec.allReached': 'Strength goal: all Big 4 have reached this cycle\'s target.',
+  'rec.allOff': 'Strength goal: on a cut, the aim is to hold these numbers.',
+  'rec.liftBy': 'Target {w}: on track for {date}.',
+  'rec.liftReached': 'Target {w}: reached.',
   'rec.noPr': '{lift}: no PR yet. Enter one in Settings › Re-test or log one below, and the line starts there.',
   'rec.howTitle': 'How this line works',
   'rec.how':
-    'The line is your record, so it starts at your PR and only climbs while you train. Each week you train a lift, it grows by the rate research measured for your years of lifting (about 10 % in your first year, about 1 % a year after that), scaled by the share of planned sets you did. Eating less or more does not change it: studies found strength gains hold in a deficit. A hard set (2 or fewer reps left, or a + set) that beats the line lifts it straight away; a jump over 5 % waits for a second session. It only drops with a reason: two sessions in a row with measured sets (a logged reps-left number, or reps short of the order) more than 5 % below it, more than 3 weeks without the lift, or a lower PR you logged. Light sets never count: they cannot show a max.',
+    'The line is your record, so it starts at your PR and only climbs while you train. Each week you train a lift, it grows by the rate research measured for your years of lifting (about 10 % in your first year, about 1 % a year after that), scaled by the share of planned sets you did. Eating less or more does not change it: studies found strength gains hold in a deficit. A hard set (2 or fewer reps left, or a + set) that beats the line lifts it straight away; a jump over 5 % waits for a second session. Each time your training max steps up after a cycle you hit, the line rises to the 1RM it implies. It only drops with a reason: two sessions in a row with measured sets (a logged reps-left number, or reps short of the order) more than 5 % below it, more than 3 weeks without the lift, or a lower PR you logged. Light sets never count: they cannot show a max.',
   // Log a PR.
   'pr.log': 'Log a PR',
   'pr.title': 'Log a PR',
@@ -39,10 +45,22 @@ export const s31Strings = {
   'pr.useTm': 'Use it for my training max?',
   'pr.useTmLine': 'Your loads stay on your training max until you say so. Yes sets it from this PR, the same as a re-test, from your next workout.',
   'pr.oneRm': 'Counts as {w} for one rep.',
+  // Story 31.2: (i) next to the targets.
+  'pfc.infoAria': 'How protein, fat and carbs are set',
+  'pfc.proteinH': 'Protein:',
+  'pfc.protein':
+    'On a bulk, 2.0 g per kg of body weight, every day. A meta-analysis of 49 trials (Morton et al. 2018) found muscle gains stop improving at about 1.6 g/kg; 2.0 g/kg sits safely above that. On a cut it is 2.0-2.4 g/kg, to protect muscle.',
+  'pfc.fatH': 'Fat:',
+  'pfc.fat': 'Never below the higher of 0.6 g/kg and 20 % of calories, for hormones and vitamin absorption; usually about 25 % of calories.',
+  'pfc.carbsH': 'Carbs:',
+  'pfc.carbs': 'Whatever calories are left after protein and fat. Carbs fuel hard training, so they get the remainder.',
+  'pfc.daysH': 'Gym and rest days:',
+  'pfc.days': 'With carb cycling on, gym days get more carbs and less fat, rest days the reverse. The week adds up to the same calories.',
   // RIR chips (OBS-7402B7).
   'rir.logged': 'Logged: {n} left.',
   'rir.loggedNone': 'Logged: nothing left.',
   'rir.loggedFive': 'Logged: 5 or more left.',
+  'rir.decides': 'This answer helps decide your next training max.',
   'rir.slip': 'That was far harder than ordered. Tap another number if that was a slip.',
   // Several photos of one meal (Story 31 part 4).
   'photos.aria': 'Photos of this meal',

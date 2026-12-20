@@ -33,6 +33,19 @@ export function tmsForCycle(records: readonly TmRecord[], cycle: number): Record
   return out;
 }
 
+/**
+ * Story 31.2: cycles with a missing (0) training max get it from tmHistory (the TM in force for that cycle). Cycle 1
+ * was stored with 0s when it started before setup's calibration, which dropped its sessions from the strength
+ * date and showed "–" in "Training max by cycle".
+ */
+export function withCycleTms<C extends { index: number; tms: Record<LiftId, number> }>(cycles: readonly C[], records: readonly TmRecord[]): C[] {
+  return cycles.map((c) => {
+    if (LIFTS.every((l) => (c.tms?.[l] ?? 0) > 0)) return c;
+    const from = tmsForCycle(records, c.index);
+    return { ...c, tms: Object.fromEntries(LIFTS.map((l) => [l, (c.tms?.[l] ?? 0) > 0 ? c.tms[l] : (from[l] ?? 0)])) as Record<LiftId, number> };
+  });
+}
+
 export interface SessionRef {
   week: Week;
   day: Day;

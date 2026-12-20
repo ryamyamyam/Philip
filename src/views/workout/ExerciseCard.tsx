@@ -706,7 +706,7 @@ function SetRow({
       {/* Story 29 (D-052, item 1): asked as soon as reps are in, not only after Done. */}
       {rate && (shown.done || shown.reps !== null) && (
         <Suspense fallback={null}>
-          <RirAsk rir={shown.rir} onPick={pickRir} ordered={p.kind === 'amrap' ? undefined : p.rir} />
+          <RirAsk rir={shown.rir} onPick={pickRir} ordered={p.kind === 'amrap' ? undefined : p.rir} decides={!!p.rated} />
         </Suspense>
       )}
       {p.kind !== 'warmup' && !locked && (

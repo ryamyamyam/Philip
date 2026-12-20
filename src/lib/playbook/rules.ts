@@ -147,7 +147,7 @@ export function ratePctFor(phase: PbPhase, ctx: RateContext = {}): PbRateRange {
 
 /** PB-3.1: protein g/kg body weight (cut above `lbmAboveBf`: g/kg of lean mass). */
 export const PB_PROTEIN = {
-  gain: { min: 1.6, max: 2.0, def: 1.8 },
+  gain: { min: 1.6, max: 2.0, def: 2.0 }, // Story 31.2: owner chose 2.0 (top of the research range)
   maintain: { min: 1.6, max: 2.0, def: 1.6 },
   lose: { min: 2.0, max: 2.4, def: 2.2 },
   /** Cut above this BF %: protein per kg of lean mass instead. */

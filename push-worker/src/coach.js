@@ -10,7 +10,7 @@ export const JOB_TTL_MS = 48 * 3600_000;
 export const GIVE_UP_MS = 24 * 3600_000;
 /** Retry delays after a rate limit: 5, 15, 30 min, then hourly up to 24 h. */
 export const RETRY_MS = [5, 15, 30, 60].map((m) => m * 60_000);
-const GEMINI = 'https://generativelanguage.googleapis.com/v1beta';
+export const GEMINI = 'https://generativelanguage.googleapis.com/v1beta';
 const TIMEOUT_MS = 50_000;
 
 /** Free models, strongest first; set GEMINI_MODELS in wrangler.toml to change. */

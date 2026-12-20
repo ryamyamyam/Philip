@@ -16,6 +16,7 @@ import { caloriesFromGrams, gramsFromPercents, MACRO_KEYS, macroPercents, percen
 import { planForDate } from '../lib/nutrition';
 import { BODY_FAT_RANGE, calculateTargets, manualTargetWarnings, resolveRate, REVIEW_CODES, validateInputs, type CalcInputs, type CalcResult, type CalcWarning } from '../lib/targets';
 import '../i18n/lazyEn';
+import { t31 } from '../i18n/s31';
 
 type Mode = 'calculator' | 'manual';
 
@@ -80,11 +81,26 @@ export function TargetsSections({ showCurrent = true, compact = false }: { showC
 }
 
 export function CurrentCard({ plan }: { plan: TargetPlan | null }) {
+  const [why, setWhy] = useState(false);
   const split = plan ? macroPercents(plan) : null;
   const of = (k: MacroKey) => (split ? t('targets.split.ofKcal', { pct: split[k] }) : undefined);
   return (
     <section className="card stack-sm" aria-labelledby="cur-h">
-      <h2 id="cur-h">{t('targets.current')}</h2>
+      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+        <h2 id="cur-h">{t('targets.current')}</h2>
+        {/* Story 31.2: (i) explains how protein, fat and carbs are set, and the research behind them. */}
+        <button type="button" className="btn btn-secondary btn-sm info-mark" aria-expanded={why} aria-label={t31('pfc.infoAria')} onClick={() => setWhy(!why)}>
+          i
+        </button>
+      </div>
+      {why && (
+        <div className="stack-xs small" data-testid="pfc-info">
+          <p><strong>{t31('pfc.proteinH')}</strong> {t31('pfc.protein')}</p>
+          <p><strong>{t31('pfc.fatH')}</strong> {t31('pfc.fat')}</p>
+          <p><strong>{t31('pfc.carbsH')}</strong> {t31('pfc.carbs')}</p>
+          <p><strong>{t31('pfc.daysH')}</strong> {t31('pfc.days')}</p>
+        </div>
+      )}
       {plan ? (
         <>
           <div className="target-grid num">

@@ -16,6 +16,8 @@ export interface AnalyzeOptions {
   apiKey: string | null;
   model: string | null;
   signal?: AbortSignal;
+  /** Story 31.2: Philip's Worker, tried once when Google can't be reached from this network. */
+  relay?: { url: string; token: string } | null;
 }
 
 /** `details` is the owner's optional note about the photo ("I only ate half of the rice", OBS-D9A254). */
@@ -35,6 +37,7 @@ export async function analyzeFoodPhoto(file: Blob, opts: AnalyzeOptions & { deta
     mimeType: image.mimeType,
     details: opts.details,
     signal: opts.signal,
+    relay: opts.relay ?? null,
   });
   return { ...result, model };
 }
@@ -56,6 +59,7 @@ export async function analyzeFoodPhotos(files: readonly Blob[], opts: AnalyzeOpt
     images,
     descriptions: use.map((_, i) => opts.descriptions[i] ?? ''),
     signal: opts.signal,
+    relay: opts.relay ?? null,
   });
   return { ...result, model };
 }

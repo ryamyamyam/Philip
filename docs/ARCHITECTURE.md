@@ -387,3 +387,12 @@ These are the seams that keep parallel work safe. Changing any of them is an arc
 - **QA module:** `PromptBuilder` asks to archive after `shareFiles` delivers (not after Generate).
 - **Workout unit:** `LiveSession` and `StartScreen` read `profile.unitPrefs.weight` live; a gym change syncs the switch to `gym.plateUnit`, a flip at a gym saves to it.
 - **Progress:** no group starts open.
+
+## Story 31.2 (D-054 addendum)
+- `lib/training/recordLine.ts`: `tmStepsFor`, `recordLines` (one builder for Strength charts, Goals and the calendar), `recordDate` / `combinedRecordDate`, `recordInputs` moved here from StrengthPanel. `RecordWhy` adds `tm`.
+- `lib/training/progress.ts#withCycleTms`, applied in `hooks/useData#useCycles`.
+- `program.ts#cycleOutcome`: full-rep fallback for unrated lifts. `RirAsk` takes `decides`.
+- `PB_PROTEIN.gain.def` 2.0; `TargetsView#CurrentCard` (i) (`pfc.*` in `i18n/s31.ts`).
+- `services/foodAnalysis/gemini.ts`: `relay` option and `viaRelay`; `PhotoSheet` passes the Worker URL and pairing token. Worker: `POST /food` (`push-worker/src/index.js#foodRoute`, `MAX_FOOD_BODY`), `[placement] mode = "smart"`.
+- `cycleGoal.ts#PB_RATE_BLOCK`: `rateOutOfRange` can be an error.
+- Calendar `.cal-deload`, session header `.deload-tag`.

@@ -13,11 +13,13 @@ import { PB_STRENGTH } from '../../lib/playbook/rules';
  * selected style was invisible), with a line saying what was logged. `ordered` = the set's ordered RIR: a logged
  * number `PB_STRENGTH.slipRirGap` or more harder reads as a possible slip and says so.
  */
-export default function RirAsk({ rir, onPick, label, ordered }: { rir: number | undefined | null; onPick: (rir: number) => void; label?: string; ordered?: number }) {
+export default function RirAsk({ rir, onPick, label, ordered, decides }: { rir: number | undefined | null; onPick: (rir: number) => void; label?: string; ordered?: number; decides?: boolean }) {
   const name = label ?? t25('rir.ask');
   return (
     <div className="set-rir" role="radiogroup" aria-label={name} data-testid="rir-ask">
       <span className="small">{name}</span>
+      {/* Story 31.2: the rated set decides the next training max; say so, so it gets answered. */}
+      {decides && typeof rir !== 'number' && <span className="small subtle">{t31('rir.decides')}</span>}
       <div className="checkin-flags">
         {[0, 1, 2, 3, 4, 5].map((v) => (
           <button

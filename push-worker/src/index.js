@@ -14,7 +14,7 @@
 import { BadRequest, checkSubscription, checkTimer, cors, deviceName, rateLimit } from './timer.js';
 import { sendPush } from './webpush.js';
 import { checkConfig, checkMeal, checkWorkout, due, prune } from './reminders.js';
-import { checkCoach, COACH_RATE_PER_HOUR, generate, GIVE_UP_MS, JOB_TTL_MS, MAX_BODY, newJobId, nextRetryDelay, tokenOk } from './coach.js';
+import { checkCoach, COACH_RATE_PER_HOUR, GEMINI, generate, GIVE_UP_MS, JOB_TTL_MS, MAX_BODY, newJobId, nextRetryDelay, tokenOk } from './coach.js';
 
 const json = (status, data, headers) =>
   new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', ...headers } });
@@ -30,6 +30,7 @@ export default {
     if (origin !== env.ALLOWED_ORIGIN) return json(403, { error: 'origin not allowed' }, headers);
     const url = new URL(request.url);
     if (url.pathname.startsWith('/coach')) return coachRoute(request, env, url, headers);
+    if (url.pathname === '/food' && request.method === 'POST') return foodRoute(request, env, headers);
     if (url.pathname.startsWith('/reminders')) return remindersRoute(request, env, url, headers);
     if (url.pathname !== '/timer' || (request.method !== 'PUT' && request.method !== 'DELETE')) return json(404, { error: 'not found' }, headers);
     if (Number(request.headers.get('Content-Length') ?? 0) > 4096) return json(413, { error: 'too large' }, headers);
@@ -119,6 +120,42 @@ export class RestTimer {
     // Gone subscriptions (404/410): nothing else to clean up; the app re-subscribes when turned on again.
     if (status >= 500) throw new Error(`push service ${status}`); // let the runtime retry the alarm
   }
+}
+
+/** Story 31.2: largest photo request relayed (up to 6 downscaled photos as base64). */
+export const MAX_FOOD_BODY = 6 * 1024 * 1024;
+const FOOD_MODEL_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{1,80}$/;
+
+/**
+ * Story 31.2: POST /food (token-checked). Relays one food-photo generateContent request to Google with the
+ * Worker's own key, for when the phone's network can't reach Google (a Hong Kong eSIM: Gemini isn't offered
+ * there). Body: { model, body } where body is the generateContent JSON the app would send. Google's reply
+ * is returned as-is (status and JSON), so the app reads it the same way. Nothing is stored or logged.
+ */
+export async function foodRoute(request, env, headers, fetchImpl = fetch) {
+  if (!tokenOk(request.headers.get('Authorization'), env.COACH_TOKEN)) return json(401, { error: 'not paired' }, headers);
+  if (!env.GEMINI_API_KEY) return json(503, { error: 'no key' }, headers);
+  if (Number(request.headers.get('Content-Length') ?? 0) > MAX_FOOD_BODY) return json(413, { error: 'too large' }, headers);
+  let req;
+  try {
+    req = await request.json();
+  } catch {
+    return json(400, { error: 'bad json' }, headers);
+  }
+  if (!req || typeof req.model !== 'string' || !FOOD_MODEL_RE.test(req.model) || typeof req.body !== 'object' || !Array.isArray(req.body?.contents)) {
+    return json(400, { error: 'bad request' }, headers);
+  }
+  let res;
+  try {
+    res = await fetchImpl(`${GEMINI}/models/${encodeURIComponent(req.model)}:generateContent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+      body: JSON.stringify(req.body),
+    });
+  } catch {
+    return json(502, { error: { message: 'Gemini unreachable from the Worker' } }, headers);
+  }
+  return new Response(res.body, { status: res.status, headers: { 'Content-Type': 'application/json', ...headers } });
 }
 
 /** Story 11: the /coach routes (token-checked), all handled by one CoachQueue object for the owner. */

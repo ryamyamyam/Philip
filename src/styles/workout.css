@@ -506,6 +506,12 @@
 .cal-day.is-planned:not([aria-selected='true']) {
   border-style: dashed;
 }
+.cal-deload,
+.deload-tag {
+  background: var(--cat-sky);
+  color: var(--cat-sky-ink);
+  padding: 0 2px;
+}
 .cal-tag {
   font-family: var(--font-display);
   font-size: var(--text-xs);

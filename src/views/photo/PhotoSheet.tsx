@@ -8,6 +8,7 @@ import { t } from '../../i18n';
 import { AnalysisError, analyzeFoodPhoto, analyzeFoodPhotos, PHOTO_DETAILS_MAX, PHOTO_MAX, type AnalysisErrorCode } from '../../services/foodAnalysis';
 import { t31 } from '../../i18n/s31';
 import './photos.css';
+import { cloudToken, cloudUrl } from '../../services/coachCloud';
 import { useUI } from '../../ui';
 import { fromAnalysis, manualItem } from './reviewModel';
 import '../../i18n/lazyEn';
@@ -72,10 +73,14 @@ export default function PhotoSheet({ date, meal, files: picked }: { date: YMD; m
     setState({ status: 'analyzing' });
     const profile = await getProfile();
     try {
+      // Story 31.2: if Google can't be reached from this network, the request goes once through Philip's Worker.
+      const url = cloudUrl();
+      const token = url ? await cloudToken() : null;
+      const relay = url && token ? { url, token } : null;
       const result =
         perPhoto && files.length > 1
-          ? await analyzeFoodPhotos(files, { apiKey: profile.geminiKey, model: profile.geminiModel, descriptions: perPhoto, signal: ctrl.signal })
-          : await analyzeFoodPhoto(files[0]!, { apiKey: profile.geminiKey, model: profile.geminiModel, details: note, signal: ctrl.signal });
+          ? await analyzeFoodPhotos(files, { apiKey: profile.geminiKey, model: profile.geminiModel, descriptions: perPhoto, signal: ctrl.signal, relay })
+          : await analyzeFoodPhoto(files[0]!, { apiKey: profile.geminiKey, model: profile.geminiModel, details: note, signal: ctrl.signal, relay });
       if (ctrl.signal.aborted) return;
       const used = perPhoto && files.length > 1 ? perPhoto.map((d) => d.trim()).filter(Boolean).join(' / ') : note.trim();
       openSheet({

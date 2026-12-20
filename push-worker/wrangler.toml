@@ -3,6 +3,11 @@ name = "philip-push"
 main = "src/index.js"
 compatibility_date = "2026-10-01"
 
+# Story 31.2: run the Worker near the services it calls (Google), not near the phone, so a request from a
+# network where Gemini is not offered (e.g. Hong Kong) can still reach it through /food. Free on all plans.
+[placement]
+mode = "smart"
+
 [vars]
 # The GitHub Pages origin that may call this Worker (scheme + host, no path, no trailing slash).
 ALLOWED_ORIGIN = "https://ryamyamyam.github.io"

@@ -73,7 +73,7 @@ Training age is a profile field ("years of consistent lifting"), asked once.
 
 | ID | Rule | Label |
 |---|---|---|
-| PB-3.1 | **Protein**: bulk 1.6–2.0 g/kg body weight; cut 2.0–2.4 g/kg (above 25 % BF: 2.3–2.7 g/kg of LBM). Same every day. | research |
+| PB-3.1 | **Protein**: bulk 1.6–2.0 g/kg body weight (default 2.0 since Story 31.2, owner; Morton et al. 2018: gains plateau near 1.6); cut 2.0–2.4 g/kg (above 25 % BF: 2.3–2.7 g/kg of LBM). Same every day. | research |
 | PB-3.2 | **Fat floor**: never below **the higher of 0.6 g/kg and 20 % of calories**. Standard 0.7–1.0 g/kg (≈ 25–30 %). | practice (replaces the app's 25 % / 0.5 g/kg) |
 | PB-3.3 | **Carbs**: the remainder, `(kcal − P·4 − F·9) ÷ 4`. | research (arithmetic) |
 | PB-3.4 | **Carb cycling**: on during a cut, or for intermediate/advanced lifters on 4+ days a week; off (flat) for beginners or by choice. Gym days: carbs up, fat to the floor, 30–40 % of the day's carbs around training. Rest days: carbs down, fat 0.9–1.1 g/kg. **Weekly calories stay equal: the code solves the gym-day and rest-day numbers for the actual number of each in the week**, not fixed ±%. The +20–30 % / −25–35 % carb swings are the starting band. | practice (benefit is adherence and performance; no proven body-composition edge) |
@@ -146,6 +146,7 @@ The Strength charts show a **record**: it starts at the PR he entered and can't 
 - **Eating doesn't change the rate:** an energy deficit impaired lean-mass gains but not strength gains (Murphy & Koehler 2022, *Scand J Med Sci Sports* 32:20–36); surplus size didn't change 1RM gains in resistance-trained lifters (Sports Med Open 2023). Food still drives targets and muscle, not this line.
 - **Evidence up:** a hard set (logged RIR ≤ 2, or a + set) whose e1RM (PB-8.1) beats the line lifts it. A jump over **5 %** in one session (test–retest CV of RIR-based loads 2.7–6.2 %, J Strength Cond Res 2022 36:2696–2700) waits for a second session within 21 days. Lifters under-predict reps to failure by about 1 rep, more so far from failure (Halperin et al. 2022, *Sports Med* 52:377–390); a logged RIR 4+ reps harder than ordered is treated as a slip, not evidence.
 - **Drops, only with a reason:** two sessions in a row whose measured hard sets (a logged RIR, or reps short of the order) sit > 5 % under the line (it moves to their mean; a + set done at exactly its target, read at the order's RIR, never lowers it); more than **21 days** without the lift, then **−2 % a week** (strength held up to 3 weeks; −14.5 % over a mean 7.2 weeks, McMaster et al. 2013, *Sports Med* 43:367–384); or a lower PR he logged.
+- **Training max steps (Story 31.2):** when the training max steps up after a cycle he hit (PB-4.13), the line rises to the 1RM it implies (TM ÷ 0.9). That is earned evidence, so the dots climb cycle by cycle; the research rate fills the weeks between.
 - **Points:** red = the setup PR, green = a PR he did and logged (it never changes the training max unless he says yes), grey = this estimate. The caption names the reason for the last point.
 
 ### 8.2 Strength goal (PB-8.2) `owner`

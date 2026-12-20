@@ -8,14 +8,12 @@ import { useWidth } from '../hooks/useWidth';
 import { t, type StringKey } from '../i18n';
 import { fmtDate } from '../lib/format';
 import { LIFTS, type LiftId } from '../lib/training/program';
-import { datePosition, enteredPrPoints, type PrPoint } from '../lib/training/progress';
-import { recordLine, type PrInput, type RecordPoint } from '../lib/training/recordLine';
+import { datePosition } from '../lib/training/progress';
+import { combinedRecordDate, recordDate, recordLines, type RecordDate, type RecordPoint } from '../lib/training/recordLine';
 import { t31 } from '../i18n/s31';
 import { LogPr } from './progress/LogPr';
-import type { LoggedPr, TrainingProgram } from '../db/types';
 import { liftOf } from '../lib/training/sessionLog';
 import { fmtIn, toDisplay } from './workout/units';
-import { StrengthGoal } from './StrengthGoal';
 import { anchoredLine, linesFor, type PlannedLine } from '../lib/strength/e1rm';
 import '../i18n/lazyEn';
 
@@ -38,7 +36,8 @@ export function StrengthPanel() {
   // OBS-07FB96 (Story 19): the top-left kg ⇄ lb switch decides the unit here (display only).
   const unit = profile?.unitPrefs.weight ?? program.weightUnit;
   const breaks = cycles.flatMap((c) => c.breaks ?? []);
-  const prs = enteredPrPoints(tmHistory);
+  // Story 31.2: one record line per lift (PRs, earned TM steps, the research rate, hard sets).
+  const records = recordLines({ sessions, tmHistory, program, profile: profile ?? null, liftOf });
   const done = sessions.filter((s) => s.status === 'done' && s.finishedAt);
   const avgMin = done.length ? Math.round(done.reduce((sum, s) => sum + ((s.finishedAt ?? 0) - s.startedAt), 0) / done.length / 60000) : null;
   const current = program.currentCycle;
@@ -46,9 +45,16 @@ export function StrengthPanel() {
   // Story 16 (PB-8.2): the planned line per Big-4 lift from the current cycle.
   const cycle = current > 0 ? (cycles.find((c) => c.index === current) ?? null) : null;
   const lines = cycle ? linesFor(cycle) : null;
+  // Story 31.2: the strength date comes from the same record lines (the separate Strength goal card is gone).
+  const dates = Object.fromEntries(LIFTS.map((l) => [l, recordDate(records[l].at(-1) ?? null, anchorFor(lines?.[l] ?? null, records[l]))])) as Record<LiftId, RecordDate>;
+  const all = lines ? combinedRecordDate(LIFTS.filter((l) => lines[l]).map((l) => dates[l])) : null;
   return (
     <div className="stack">
-      <StrengthGoal />
+      {all && all.kind !== 'none' && (
+        <p className="small" data-testid="strength-goal-date">
+          <strong>{all.kind === 'date' ? t31('rec.allBy', { date: fmtDate(all.date, 'medium') }) : all.kind === 'reached' ? t31('rec.allReached') : t31('rec.allOff')}</strong>
+        </p>
+      )}
       {/* Story 19 (OBS-AC2F9A): one legend row for every chart below. */}
       {/* Story 31 (PB-8.7): every point is a record: red = entered PR, green = logged PR, grey = Philip's estimate. */}
       <div className="strength-legend small" aria-hidden="true">
@@ -66,7 +72,8 @@ export function StrengthPanel() {
         <LiftChart
           key={lift}
           lift={lift}
-          points={recordLine({ lift, sessions, liftOf, ...recordInputs(lift, prs, program), profile: profile ?? null })}
+          points={records[lift]}
+          date={dates[lift]}
           unit={unit}
           plan={lines?.[lift] ?? null}
           breaks={breaks}
@@ -121,21 +128,6 @@ export function prLabelY(prY: number, points: readonly { x: number; y: number }[
   return above;
 }
 
-/**
- * Story 31 (PB-8.7): the first entered PR starts the line; later re-tests and logged PRs are green points. A re-test
- * made from a logged PR ("Use it for my training max?") is the same record, so it isn't drawn twice.
- */
-export function recordInputs(lift: LiftId, prs: readonly PrPoint[], program: Pick<TrainingProgram, 'loggedPrs'>): { start: PrInput | null; prs: PrInput[] } {
-  const entered = prs.filter((p) => p.lift === lift);
-  const logged: LoggedPr[] = (program.loggedPrs ?? []).filter((p) => p.lift === lift);
-  const [first, ...later] = entered;
-  const retests = later.filter((r) => !logged.some((l) => l.date === r.date && Math.abs(l.oneRmKg - r.oneRmKg) <= 1));
-  return {
-    start: first ? { date: first.date, oneRmKg: first.oneRmKg } : null,
-    prs: [...retests.map((r) => ({ date: r.date, oneRmKg: r.oneRmKg })), ...logged.map((l) => ({ date: l.date, oneRmKg: l.oneRmKg, kg: l.kg, reps: l.reps }))],
-  };
-}
-
 /** Story 31: true when a kg change shows as zero in his unit (0.1 kg, whole lb). */
 const showsZero = (kg: number, unit: 'kg' | 'lb'): boolean => {
   const v = Math.abs(toDisplay(kg, unit));
@@ -160,6 +152,8 @@ function whyLine(p: RecordPoint, unit: 'kg' | 'lb'): string {
       return t31('rec.why.low', { w: fmtIn(p.why.kg, unit) });
     case 'away':
       return t31('rec.why.away', { days: p.why.days });
+    case 'tm':
+      return t31('rec.why.tm', { tm: fmtIn(p.why.tmKg, unit) });
   }
 }
 
@@ -171,7 +165,7 @@ const DOT_FILL: Record<RecordPoint['source'], string> = { start: 'var(--color-no
  * logged, grey estimate), the start PR as a red reference line, the planned line from the latest record, and
  * time away shaded. The pill, the line's last point and the caption read the same record.
  */
-function LiftChart({ lift, points, unit, plan: rawPlan, breaks }: { lift: LiftId; points: RecordPoint[]; unit: 'kg' | 'lb'; plan: PlannedLine | null; breaks: readonly BreakRange[] }) {
+function LiftChart({ lift, points, date, unit, plan: rawPlan, breaks }: { lift: LiftId; points: RecordPoint[]; date: RecordDate; unit: 'kg' | 'lb'; plan: PlannedLine | null; breaks: readonly BreakRange[] }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const startPt = points[0] ?? null;
   const last = points[points.length - 1] ?? null;
@@ -182,10 +176,10 @@ function LiftChart({ lift, points, unit, plan: rawPlan, breaks }: { lift: LiftId
   const dates = [...points.map((p) => p.date), ...(plan ? [plan.startDate, plan.targetDate] : [])].sort();
   const first = dates[0];
   const lastDate = dates[dates.length - 1];
-  // Headroom: at least 5 % of the value, so a small change isn't blown up and a flat line sits mid-chart.
+  // Story 31.2: zoomed to his own range, so a 2.5 kg step reads clearly (was at least 5 % of the value as headroom).
   const hi = values.length ? Math.max(...values) : 0;
   const lo = values.length ? Math.min(...values) : 0;
-  const pad = Math.max((hi - lo) * 0.15, hi * 0.05, 2.5);
+  const pad = Math.max((hi - lo) * 0.12, 1);
   const min = Math.max(0, lo - pad);
   const max = hi + pad;
   const span = Math.max(1, max - min);
@@ -202,6 +196,7 @@ function LiftChart({ lift, points, unit, plan: rawPlan, breaks }: { lift: LiftId
           ? t31('rec.captionFlat', { lift: name, w: fmtIn(last.kg, unit), prDate: fmtDate(pr.date, 'short') })
           : t31('rec.caption', { lift: name, w: fmtIn(last.kg, unit), date: fmtDate(last.date, 'short'), delta: `${delta > 0 ? '+' : '-'}${fmtIn(Math.abs(delta), unit)}`, pr: fmtIn(pr.oneRmKg, unit), prDate: fmtDate(pr.date, 'short') }),
         points.length > 1 ? whyLine(last, unit) : '',
+        plan && date.kind === 'date' ? t31('rec.liftBy', { w: fmtIn(plan.target, unit), date: fmtDate(date.date, 'short') }) : plan && date.kind === 'reached' ? t31('rec.liftReached', { w: fmtIn(plan.target, unit) }) : '',
       ]
         .filter(Boolean)
         .join(' ');
@@ -252,4 +247,11 @@ function LiftChart({ lift, points, unit, plan: rawPlan, breaks }: { lift: LiftId
       <p className="small">{caption}</p>
     </StatPanel>
   );
+}
+
+/** Story 31.2: the planned line's target and pace, anchored at the latest record. */
+function anchorFor(line: PlannedLine | null, pts: readonly RecordPoint[]): { target: number; perWeek: number } | null {
+  if (!line) return null;
+  const last = pts.at(-1);
+  return last ? { target: line.target, perWeek: line.perWeek } : null;
 }

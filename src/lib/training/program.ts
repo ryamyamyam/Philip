@@ -249,7 +249,9 @@ export function cycleOutcome(sets: readonly LoggedMainSet[]): CycleOutcome {
   if (keys.length === 0) return 'none';
   if (keys.some((s) => isKeySet(s.kind))) return 'hit';
   const rated = keys.filter((s) => s.rir !== undefined && s.rir !== null).length;
-  return rated >= PB_PROGRESS.minRated ? 'hit' : 'unrated';
+  // Story 31.2 (owner, 2026-12-20): without enough logged answers, his reps decide: every deciding set was done at
+  // its full target reps (a short one is a miss above), so `minRated` of them done count as a hit.
+  return rated >= PB_PROGRESS.minRated || keys.length >= PB_PROGRESS.minRated ? 'hit' : 'unrated';
 }
 
 /**

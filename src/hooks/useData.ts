@@ -1,3 +1,4 @@
+import { withCycleTms } from '../lib/training/progress';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import type {
@@ -75,7 +76,9 @@ export function useTmHistory(): TmRecord[] | undefined {
 }
 
 export function useCycles(): CycleRecord[] | undefined {
-  return useLiveQuery(() => db.cycles.orderBy('index').toArray(), []);
+  // Story 31.2: a cycle stored before its lifts were set up holds 0 training maxes (cycle 1 started before the
+  // setup calibration); read them from tmHistory, so charts, the strength date and "Training max by cycle" work.
+  return useLiveQuery(async () => withCycleTms(await db.cycles.orderBy('index').toArray(), await db.tmHistory.toArray()), []);
 }
 
 export function useWorkoutSessions(): WorkoutSession[] | undefined {

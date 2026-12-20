@@ -156,8 +156,12 @@ export function philipGoal(
   return { startWeightKg: weightKg, startBfPct: bfPct, endWeightKg: end, weeklyRatePct: rate, bfLinePct: bfLine, source: 'philip' };
 }
 
+/** Story 31.2 (PB-2.3): a typed goal faster than this multiple of the band's fastest pace is blocked. `practice` */
+export const PB_RATE_BLOCK = 2;
+
 export type GoalIssue =
-  | { code: 'rateOutOfRange'; level: 'warning'; ratePct: number; range: RateRange }
+  /** Story 31.2: 'error' (blocks saving) when the pace is more than `PB_RATE_BLOCK` × the band's fastest rate. */
+  | { code: 'rateOutOfRange'; level: 'warning' | 'error'; ratePct: number; range: RateRange }
   | { code: 'bfBelowFloor'; level: 'error'; min: number }
   | { code: 'bfLow'; level: 'warning'; warnBelow: number }
   | { code: 'directionMismatch'; level: 'warning' }
@@ -184,7 +188,11 @@ export function checkUserGoal(
   if ((phase === 'gain' && ratePct < 0) || (phase === 'lose' && ratePct > 0)) {
     issues.push({ code: 'directionMismatch', level: 'warning' });
   } else if (ratePct < range.min - 1e-9 || ratePct > range.max + 1e-9) {
-    issues.push({ code: 'rateOutOfRange', level: 'warning', ratePct, range });
+    // Story 31.2 (owner, 2026-12-20): a far too fast bulk goal went through and pushed calories
+    // to 3,630. A pace over twice the band's fastest rate can't be kept, so it blocks; a slower one only warns.
+    const fastest = Math.max(Math.abs(range.min), Math.abs(range.max));
+    const tooFast = Math.abs(ratePct) > fastest * PB_RATE_BLOCK + 1e-9;
+    issues.push({ code: 'rateOutOfRange', level: tooFast ? 'error' : 'warning', ratePct, range });
   }
   if (bfTargetPct !== null) {
     if (bfTargetPct < BODY_FAT_TARGET.min) issues.push({ code: 'bfBelowFloor', level: 'error', min: BODY_FAT_TARGET.min });

@@ -6,7 +6,10 @@ import { GymCharacter } from '../../components/GymCharacter';
 import { PixelStamp } from '../../components/PixelStamp';
 import { inBreak } from '../../lib/training/breaks';
 import { t19 } from '../../i18n/s19';
-import { combinedStrengthDate } from '../../lib/strength/e1rm';
+import { linesFor } from '../../lib/strength/e1rm';
+import { combinedRecordDate, recordDate, recordLines } from '../../lib/training/recordLine';
+import { liftOf } from '../../lib/training/sessionLog';
+import { LIFTS } from '../../lib/training/program';
 import { Icon } from '../../components/Icon';
 import { useToast } from '../../components/Toast';
 import { deleteWorkoutSession, LockedSessionError, OpenSessionError, reopenWorkoutSession } from '../../db/repo';
@@ -102,11 +105,14 @@ export function WorkoutCalendar({ sessions, state, program, cycle, tmHistory, pr
   const allCycles = useCycles();
   const reached = useMemo(() => new Set((allCycles ?? []).map((c) => c.reachedAt).filter((d): d is string => !!d)), [allCycles]);
   // Story 16 (PB-8.2, PB-8.5): the combined strength date, its own marker (separate from the goal flower).
+  // Story 31.2: the same date as Progress › Strength (each lift's record line at the planned pace).
   const strengthDate = useMemo(() => {
-    if (!cycle) return null;
-    const r = combinedStrengthDate(sessions, allCycles ?? [cycle], cycle, today);
+    if (!cycle || !tmHistory) return null;
+    const lines = linesFor(cycle);
+    const recs = recordLines({ sessions, tmHistory, program, profile: (profile as { trainingStart?: string | null; trainingYears?: number | null } | null | undefined) ?? null, liftOf });
+    const r = combinedRecordDate(LIFTS.filter((l) => lines[l]).map((l) => recordDate(recs[l].at(-1) ?? null, lines[l])));
     return r.kind === 'date' ? r.date : null;
-  }, [sessions, cycle, allCycles, today]);
+  }, [sessions, cycle, tmHistory, profile, program]);
   const grid = monthGrid(month);
 
   const mark = (date: string): WorkoutSession['status'] | null => {
@@ -127,6 +133,7 @@ export function WorkoutCalendar({ sessions, state, program, cycle, tmHistory, pr
     const p = plannedByDate.get(date);
     if (p && m !== 'done') {
       parts.push(t('cal.aria.planned', { day: p.day, lift: liftName(p.lift) }));
+      if (p.week === DELOAD_WEEK) parts.push(t('home.deload'));
       if (p.isGoalDay) parts.push(t('cal.aria.goal', { n: program.currentCycle }));
     }
     return parts.join(' · ');
@@ -174,7 +181,8 @@ export function WorkoutCalendar({ sessions, state, program, cycle, tmHistory, pr
                 ) : reached.has(date) || p?.isGoalDay ? (
                   <PixelStamp kind="goal" className="cal-stamp cal-flower" />
                 ) : p ? (
-                  <span className="cal-tag" aria-hidden="true">
+                  // Story 31.2: deload days are blue (the workout colour), so the light week is easy to spot.
+                  <span className={`cal-tag${p.week === DELOAD_WEEK ? ' cal-deload' : ''}`} aria-hidden="true">
                     {t(TAG_KEY[p.lift])}
                   </span>
                 ) : away ? (

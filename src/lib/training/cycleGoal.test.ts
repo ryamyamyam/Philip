@@ -122,3 +122,12 @@ describe('startingWeight', () => {
     expect(startingWeight([], '2026-11-05', null)).toBeNull();
   });
 });
+
+describe('Story 31.2: an impossible goal pace is blocked', () => {
+  it('80 kg by next week from 78.6 (1.85 %/week on a bulk) is an error; a little over the band only warns', () => {
+    const fast = checkUserGoal(78.6, 'gain', 80, null, 1);
+    expect(fast.issues[0]).toMatchObject({ code: 'rateOutOfRange', level: 'error' });
+    const slightly = checkUserGoal(73, 'gain', 75, null);
+    expect(slightly.issues[0]?.level).toBe('warning');
+  });
+});

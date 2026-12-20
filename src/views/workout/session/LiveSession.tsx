@@ -17,7 +17,7 @@ import { barAt, LEAVE_ASK_MIN, memoryKey, shouldAskLeave } from '../../../lib/tr
 import { t, type StringKey } from '../../../i18n';
 import { tp } from '../../../i18n/playbook';
 import { slotKey, type ExerciseId, type Slot } from '../../../lib/training/exercises';
-import { DAY_LIFT, type LiftId } from '../../../lib/training/program';
+import { DAY_LIFT, type LiftId, DELOAD_WEEK } from '../../../lib/training/program';
 import { SESSION_BUDGET_MIN } from '../../../lib/training/session';
 import { infoFor, pairUp, partnerOf, splitPairs, summarize, swapInSession, type SessionSummary } from '../../../lib/training/sessionLog';
 import { fmtDate } from '../../../lib/format';
@@ -605,6 +605,12 @@ export function LiveSession({
           <h2 className="pm-display">{t('home.workout.dayTitle', { day: session.day, lift: t(LIFT_KEY[lift]) })}</h2>
           <p className="small num">
             {t('home.workout.blockLine', { block: session.block, week: session.week })} ·{' '}
+            {/* Story 31.2: a deload session says so, in the workout's blue. */}
+            {session.week === DELOAD_WEEK && (
+              <>
+                <span className="deload-tag">{t('home.deload')}</span>{' '}·{' '}
+              </>
+            )}
             {session.editing ? t('session.editingLine', { date: fmtDate(session.date, 'weekday') }) : t('session.elapsed', { n: elapsedMin, est: session.estMinutes })}
           </p>
         </div>

@@ -11,7 +11,10 @@
  *   more than `detrainAfterDays` without the lift (`detrainPctPerWeek` per week beyond), or a lower logged test.
  * Light sets ("Leave 5+") are never evidence: they can't see a max. Pure; no Dexie.
  */
-import type { SessionExercise, WorkoutSession, YMD } from '../../db/types';
+import type { LoggedPr, SessionExercise, TmRecord, TrainingProgram, WorkoutSession, YMD } from '../../db/types';
+import { enteredPrPoints, type PrPoint } from './progress';
+import { LIFTS, TM_SHARE } from './program';
+import { toYmd } from '../date';
 import { addDays, daysBetween, startOfWeek } from '../date';
 import { setRir } from '../playbook/effort';
 import { e1rmEpley, e1rmLogged, PB_STRENGTH, trainingYearsOn, weeklyGainPct } from '../playbook/rules';
@@ -24,7 +27,9 @@ export type RecordWhy =
   | { kind: 'model'; stepKg: number; done: number; planned: number }
   | { kind: 'hard'; kg: number; reps: number }
   | { kind: 'low'; kg: number }
-  | { kind: 'away'; days: number };
+  | { kind: 'away'; days: number }
+  /** Story 31.2: his training max stepped up after a cycle he hit (PB-4.13): the record follows it. */
+  | { kind: 'tm'; tmKg: number };
 
 export interface RecordPoint {
   date: YMD;
@@ -119,6 +124,8 @@ export function recordLine(input: {
   start: PrInput | null;
   prs: readonly PrInput[];
   profile: { trainingStart?: string | null; trainingYears?: number | null } | null;
+  /** Story 31.2: earned training-max steps, as the 1RM they imply (TM ÷ TM share). Only ever raise the line. */
+  tmSteps?: readonly { date: YMD; oneRmKg: number; tmKg: number }[];
 }): RecordPoint[] {
   const { start } = input;
   if (!start) return [];
@@ -135,6 +142,21 @@ export function recordLine(input: {
     const w = startOfWeek(d.date);
     weeks.set(w, [...(weeks.get(w) ?? []), d]);
   }
+  const steps = [...(input.tmSteps ?? [])].filter((t) => t.date >= start.date).sort((a, b) => a.date.localeCompare(b.date));
+  let ti = 0;
+  /** Story 31.2: a TM step he earned is evidence: the line rises to the 1RM it implies (never lowers it). */
+  const takeSteps = (until: YMD | null) => {
+    while (ti < steps.length && (until === null || steps[ti]!.date <= until)) {
+      const st = steps[ti++]!;
+      // A step closes a cycle he trained, so it also counts as training for the time-away rule.
+      if (st.date > lastTrained) lastTrained = st.date;
+      if (st.oneRmKg <= value) continue;
+      value = st.oneRmKg;
+      pending = null;
+      low = [];
+      pts.push({ date: st.date, kg: r1(value), source: 'model', why: { kind: 'tm', tmKg: st.tmKg } });
+    }
+  };
   let pi = 0;
   const takePrs = (until: YMD | null) => {
     while (pi < prs.length && (until === null || prs[pi]!.date <= until)) {
@@ -152,6 +174,8 @@ export function recordLine(input: {
     const last = list[list.length - 1]!;
     // Logged PRs before this week's first session come first.
     takePrs(addDays(first.date, -1));
+    // TM steps dated up to this week's last session come first (a cycle can start mid-week).
+    takeSteps(last.date);
     let why: RecordWhy | null = null;
     // Time away: flat for detrainAfterDays, then detrainPctPerWeek for each further week.
     const gap = daysBetween(lastTrained, first.date);
@@ -204,5 +228,65 @@ export function recordLine(input: {
     pts.push({ date: last.date, kg: r1(value), source: 'model', why });
   }
   takePrs(null);
-  return pts;
+  takeSteps(null);
+  return pts.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** Story 31.2: when a lift's record reaches its cycle target at the planned pace (PB-8.2 line, anchored at the record). */
+export type RecordDate = { kind: 'reached' } | { kind: 'date'; date: YMD } | { kind: 'off' } | { kind: 'none' };
+
+export function recordDate(last: RecordPoint | null, line: { target: number; perWeek: number } | null): RecordDate {
+  if (!last || !line) return { kind: 'none' };
+  if (last.kg >= line.target) return { kind: 'reached' };
+  if (line.perWeek <= 0) return { kind: 'off' };
+  return { kind: 'date', date: addDays(last.date, Math.ceil(((line.target - last.kg) / line.perWeek) * 7)) };
+}
+
+/** Story 31.2: all Big 4 together: the latest lift's date (reached when all are). */
+export function combinedRecordDate(dates: readonly RecordDate[]): RecordDate {
+  if (!dates.length || dates.some((d) => d.kind === 'none')) return { kind: 'none' };
+  if (dates.some((d) => d.kind === 'off')) return { kind: 'off' };
+  const ds = dates.filter((d): d is { kind: 'date'; date: YMD } => d.kind === 'date').map((d) => d.date).sort();
+  return ds.length ? { kind: 'date', date: ds[ds.length - 1]! } : { kind: 'reached' };
+}
+
+/**
+ * Story 31 (PB-8.7): the first entered PR starts the line; later re-tests and logged PRs are green points. A re-test
+ * made from a logged PR ("Use it for my training max?") is the same record, so it isn't drawn twice.
+ */
+export function recordInputs(lift: LiftId, prs: readonly PrPoint[], program: Pick<TrainingProgram, 'loggedPrs'>): { start: PrInput | null; prs: PrInput[] } {
+  const entered = prs.filter((p) => p.lift === lift);
+  const logged: LoggedPr[] = (program.loggedPrs ?? []).filter((p) => p.lift === lift);
+  const [first, ...later] = entered;
+  const retests = later.filter((r) => !logged.some((l) => l.date === r.date && Math.abs(l.oneRmKg - r.oneRmKg) <= 1));
+  return {
+    start: first ? { date: first.date, oneRmKg: first.oneRmKg } : null,
+    prs: [...retests.map((r) => ({ date: r.date, oneRmKg: r.oneRmKg })), ...logged.map((l) => ({ date: l.date, oneRmKg: l.oneRmKg, kg: l.kg, reps: l.reps }))],
+  };
+}
+
+/** Story 31.2: earned TM steps (PB-4.13 "cycle" rows that went up), as the 1RM they imply. */
+export function tmStepsFor(lift: LiftId, records: readonly TmRecord[]): { date: YMD; oneRmKg: number; tmKg: number }[] {
+  const rows = records.filter((r) => r.lift === lift).sort((a, b) => a.createdAt - b.createdAt);
+  const out: { date: YMD; oneRmKg: number; tmKg: number }[] = [];
+  let prev: number | null = null;
+  for (const r of rows) {
+    if (r.reason === 'cycle' && prev !== null && r.tmKg > prev) out.push({ date: toYmd(new Date(r.createdAt)), oneRmKg: Math.round((r.tmKg / TM_SHARE) * 10) / 10, tmKg: r.tmKg });
+    prev = r.tmKg;
+  }
+  return out;
+}
+
+/** Story 31.2: every Big-4 record line from the stored data (Strength charts, strength date, Home tile). */
+export function recordLines(d: {
+  sessions: readonly WorkoutSession[];
+  tmHistory: readonly TmRecord[];
+  program: Pick<TrainingProgram, 'loggedPrs'>;
+  profile: { trainingStart?: string | null; trainingYears?: number | null } | null;
+  liftOf: (exerciseId: string) => LiftId | null;
+}): Record<LiftId, RecordPoint[]> {
+  const prs = enteredPrPoints(d.tmHistory);
+  return Object.fromEntries(
+    LIFTS.map((lift) => [lift, recordLine({ lift, sessions: d.sessions, liftOf: d.liftOf, ...recordInputs(lift, prs, d.program), profile: d.profile, tmSteps: tmStepsFor(lift, d.tmHistory) })]),
+  ) as Record<LiftId, RecordPoint[]>;
 }

@@ -222,7 +222,7 @@ export const en = {
   'gemini.error.invalidKey': 'Gemini rejected the API key. Check it in Settings.',
   'gemini.error.rateLimited': 'Gemini’s free-tier limit was reached. Wait a minute and try again, or enter the food manually.',
   'gemini.error.modelUnavailable': 'The model “{model}” isn’t available for this key. Pick another model in Settings.',
-  'gemini.error.network': 'Couldn’t reach Gemini. Check your connection and try again.',
+  'gemini.error.network': 'Couldn’t reach Gemini on this network. Google doesn’t offer Gemini in Hong Kong or China, so an eSIM from there is blocked: switch to Wi-Fi or another SIM. Otherwise check your connection and try again.',
   'gemini.error.blocked': 'Gemini declined to analyze this.',
   'gemini.error.invalidResponse': 'Gemini returned a response Philip couldn’t read. Try again.',
   'gemini.error.server': 'Gemini is having trouble right now. Try again shortly.',

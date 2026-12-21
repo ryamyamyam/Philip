@@ -18,6 +18,7 @@ import { SwapMore } from './SwapMore';
 import { t22 } from '../../i18n/s22';
 import { useCheckinChunk, type CheckinChunk } from './useCheckinChunk';
 import { t19 } from '../../i18n/s19';
+import { t33 } from '../../i18n/s33';
 import { PB_BODYWEIGHT } from '../../lib/playbook/rules';
 import { lazyRetry } from '../../lib/lazyRetry';
 import '../../i18n/lazyEn';
@@ -120,6 +121,10 @@ export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, 
   const ex = info.noLoad ? { ...stored, prescription: stored.prescription.map((p) => (p.kg === null ? p : { ...p, kg: null })) } : stored;
   const pair = !!info.pair;
   const [noteOpen, setNoteOpen] = useState(ex.note !== '');
+  /** Story 33 (OBS-098875): a logged weight off the order, waiting on his yes for the sets left. */
+  const [carryAsk, setCarryAsk] = useState<{ order: number; kg: number } | null>(null);
+  /** A weight he already said no to on this exercise: don't ask about it again. */
+  const carryNo = useRef<number | null>(null);
   const [swapOpen, setSwapOpen] = useState(false);
   const swapRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -156,7 +161,32 @@ export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, 
     const updated = put(stored);
     onChange(updated, put);
     if (restAfter) onRest(restAfter);
-    if (next.done && !was?.done) onMissed?.(order, updated);
+    if (next.done && !was?.done) {
+      onMissed?.(order, updated);
+      // Story 33 (OBS-098875): he used his own weight and sets are still open, so offer it for them
+      // instead of leaving them on a number he has already moved away from. His call, never silent.
+      const p = updated.prescription.find((x) => x.order === order);
+      const open = updated.prescription.some((x) => {
+        if (x.kind === 'warmup' || x.order <= order) return false;
+        const later = updated.actual.find((y) => y.order === x.order);
+        return !!later && !later.done && later.kg === null;
+      });
+      const off = at.kg !== null && p?.kg != null && Math.abs(at.kg - p.kg) > 0.05;
+      if (!info.noLoad && off && open && carryNo.current !== at.kg) setCarryAsk({ order, kg: at.kg as number });
+      else setCarryAsk(null);
+    }
+  };
+  /** His yes: the sets left that he hasn't touched take the weight he just lifted (today only). */
+  const carryTo = (kg: number, fromOrder: number) => {
+    change((e) => ({
+      ...e,
+      actual: e.actual.map((a) => {
+        const p = e.prescription.find((x) => x.order === a.order);
+        if (!p || p.kind === 'warmup' || a.order <= fromOrder || a.done || a.kg !== null) return a;
+        return { ...a, kg, copiedFromOrder: false };
+      }),
+    }));
+    setCarryAsk(null);
   };
   const options = proposal ? <ProposalCard key={proposal.message + proposal.options.map((o) => o.id).join()} proposal={proposal} ex={ex} unit={unit} pair={pair} onAccept={onAccept} onDecline={onDecline} /> : null;
   const optionsAtSet = proposal && proposalOrder !== null && proposalOrder !== undefined && ex.prescription.some((p) => p.order === proposalOrder) && !ex.skipped;
@@ -282,7 +312,31 @@ export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, 
                 rate={p.order === rateOrder}
                 onChange={(next, rest) => setActual(p.order, next, rest)}
                 onCheckin={(flag, note, ask, reps) => onCheckin(p.order, flag, note, ask, reps)}
-                after={optionsAtSet && proposalOrder === p.order ? options : null}
+                after={
+                  <>
+                    {optionsAtSet && proposalOrder === p.order ? options : null}
+                    {carryAsk && carryAsk.order === p.order && p.kg !== null && (
+                      <div className="ex-corrected" role="note" data-testid="carry-ask">
+                        <p className="small">{t33('carry.ask', { w: w(carryAsk.kg), ordered: w(p.kg) })}</p>
+                        <div className="ex-actions">
+                          <button type="button" className="btn btn-sm btn-secondary" onClick={() => carryTo(carryAsk.kg, carryAsk.order)}>
+                            {t33('carry.yes', { w: w(carryAsk.kg) })}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-ghost"
+                            onClick={() => {
+                              carryNo.current = carryAsk.kg;
+                              setCarryAsk(null);
+                            }}
+                          >
+                            {t33('carry.no')}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                }
               />
             );
           })}

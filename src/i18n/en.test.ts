@@ -31,11 +31,14 @@ describe('D-023 no emoji in the Story 17 and 18 packs', async () => {
   const { s27Strings } = await import('./s27');
   const { s31Strings } = await import('./s31');
   const { s33Strings } = await import('./s33');
+  const { s33RirStrings } = await import('./s33rir');
+  const { s33CardioStrings } = await import('./s33cardio');
+  const { s33SessionStrings } = await import('./s33session');
   const { checkinWordStrings } = await import('./checkinWords');
   const { s18Strings } = await import('./s18');
   const { cues } = await import('./cues');
   it('has no emoji in any string', () => {
-    expect(Object.entries({ ...s17Strings, ...s18Strings, ...s22Strings, ...s27Strings, ...s31Strings, ...s33Strings, ...checkinWordStrings, ...cues }).filter(([, v]) => EMOJI.test(v))).toEqual([]);
+    expect(Object.entries({ ...s17Strings, ...s18Strings, ...s22Strings, ...s27Strings, ...s31Strings, ...s33Strings, ...s33RirStrings, ...s33CardioStrings, ...s33SessionStrings, ...checkinWordStrings, ...cues }).filter(([, v]) => EMOJI.test(v))).toEqual([]);
   });
 });
 

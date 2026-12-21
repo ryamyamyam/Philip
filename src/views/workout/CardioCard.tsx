@@ -16,7 +16,7 @@ import {
   treadmillReadPrompt,
   type TreadmillRead,
 } from '../../lib/training/treadmill';
-import { t33 } from '../../i18n/s33';
+import { t33c } from '../../i18n/s33cardio';
 import { todayYmd } from '../../lib/date';
 import { useProfile } from '../../hooks/useData';
 import { useCloudPaired } from '../../hooks/useCoach';
@@ -95,14 +95,14 @@ export function CardioCard({
     const was = dialMph(parse(speed), machine);
     const next = measured === null ? null : calibrateSpeed(machine, parse(speed), measured, todayYmd());
     if (!next || measured === null || was === null) {
-      setCalNote(t33('cal.bad'));
+      setCalNote(t33c('cal.bad'));
       return;
     }
     await onTreadmill?.(next);
     edit(min, incline, speed, next);
     setCalOpen(false);
     setDist('');
-    setCalNote(t33('cal.saved', { mph: measured, from: was }));
+    setCalNote(t33c('cal.saved', { mph: measured, from: was }));
   };
   const canCalibrate =
     !simple && !!onTreadmill && (clampField('minutes', parse(min)) ?? 0) >= CALIBRATION.minMinutes && dialMph(parse(speed), machine) !== null;
@@ -207,21 +207,21 @@ export function CardioCard({
             {!simple && onTreadmill && (
               calOpen ? (
                 <div className="stack-xs" data-testid="cardio-calibrate">
-                  <p className="small muted">{t33('cal.hint')}</p>
+                  <p className="small muted">{t33c('cal.hint')}</p>
                   <label className="field">
-                    <span className="field-label">{t33('cal.distance')}</span>
+                    <span className="field-label">{t33c('cal.distance')}</span>
                     <input className="input num" inputMode="decimal" value={dist} onChange={(e) => setDist(e.target.value)} />
                   </label>
-                  <div className="segmented" role="radiogroup" aria-label={t33('cal.unitLabel')}>
+                  <div className="segmented" role="radiogroup" aria-label={t33c('cal.unitLabel')}>
                     {(['mi', 'km'] as const).map((u) => (
                       <button key={u} type="button" role="radio" aria-checked={distUnit === u} onClick={() => setDistUnit(u)}>
-                        {t33(u === 'mi' ? 'cal.mi' : 'cal.km')}
+                        {t33c(u === 'mi' ? 'cal.mi' : 'cal.km')}
                       </button>
                     ))}
                   </div>
                   <div className="ex-actions">
                     <button type="button" className="btn btn-sm btn-primary" disabled={!dist.trim()} onClick={() => void saveCalibration()}>
-                      {t33('cal.save')}
+                      {t33c('cal.save')}
                     </button>
                     <button
                       type="button"
@@ -231,7 +231,7 @@ export function CardioCard({
                         setCalNote(null);
                       }}
                     >
-                      {t33('cal.cancel')}
+                      {t33c('cal.cancel')}
                     </button>
                   </div>
                 </div>
@@ -241,11 +241,11 @@ export function CardioCard({
                   className="btn btn-sm btn-ghost"
                   data-testid="cardio-calibrate-open"
                   onClick={() => {
-                    setCalNote(canCalibrate ? null : t33('cal.need', { n: CALIBRATION.minMinutes }));
+                    setCalNote(canCalibrate ? null : t33c('cal.need', { n: CALIBRATION.minMinutes }));
                     if (canCalibrate) setCalOpen(true);
                   }}
                 >
-                  {machine.calibration ? t33('cal.again') : t33('cal.open')}
+                  {machine.calibration ? t33c('cal.again') : t33c('cal.open')}
                 </button>
               )
             )}
@@ -260,7 +260,7 @@ export function CardioCard({
                   const mph = settingToMph(parse(speed), machine);
                   if (mph !== null) {
                     return machine.calibration
-                      ? t33('cal.mph', { mph })
+                      ? t33c('cal.mph', { mph })
                       : t(machine.scale === 'level' || machine.source === 'philip' ? 'cardio.mphEstimate' : 'cardio.mph', { mph });
                   }
                   return machine.scale === 'level' && machine.maxLevel === undefined ? t('cardio.mphNeedsMachine') : null;

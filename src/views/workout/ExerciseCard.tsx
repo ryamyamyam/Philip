@@ -18,10 +18,12 @@ import { SwapMore } from './SwapMore';
 import { t22 } from '../../i18n/s22';
 import { useCheckinChunk, type CheckinChunk } from './useCheckinChunk';
 import { t19 } from '../../i18n/s19';
-import { t33 } from '../../i18n/s33';
 import { PB_BODYWEIGHT } from '../../lib/playbook/rules';
 import { lazyRetry } from '../../lib/lazyRetry';
 import '../../i18n/lazyEn';
+
+/** Story 33 (OBS-098875): the carry-the-weight ask, lazy (workout chunk budget). */
+const CarryAsk = lazyRetry(() => import('./Story33').then((m) => ({ default: m.CarryAsk })));
 
 /** Story 25 (PB-4.12): the reps-left ask, lazy (workout chunk budget). */
 const RirAsk = lazyRetry(() => import('./RirAsk'));
@@ -316,24 +318,17 @@ export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, 
                   <>
                     {optionsAtSet && proposalOrder === p.order ? options : null}
                     {carryAsk && carryAsk.order === p.order && p.kg !== null && (
-                      <div className="ex-corrected" role="note" data-testid="carry-ask">
-                        <p className="small">{t33('carry.ask', { w: w(carryAsk.kg), ordered: w(p.kg) })}</p>
-                        <div className="ex-actions">
-                          <button type="button" className="btn btn-sm btn-secondary" onClick={() => carryTo(carryAsk.kg, carryAsk.order)}>
-                            {t33('carry.yes', { w: w(carryAsk.kg) })}
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-ghost"
-                            onClick={() => {
-                              carryNo.current = carryAsk.kg;
-                              setCarryAsk(null);
-                            }}
-                          >
-                            {t33('carry.no')}
-                          </button>
-                        </div>
-                      </div>
+                      <Suspense fallback={null}>
+                        <CarryAsk
+                          kg={w(carryAsk.kg)}
+                          ordered={w(p.kg)}
+                          onYes={() => carryTo(carryAsk.kg, carryAsk.order)}
+                          onNo={() => {
+                            carryNo.current = carryAsk.kg;
+                            setCarryAsk(null);
+                          }}
+                        />
+                      </Suspense>
                     )}
                   </>
                 }

@@ -6,7 +6,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Prescribed } from './session';
 import type { SessionExercise, WorkoutSession } from '../../db/types';
-import { biasVerdict, dueForTest, lastTestDate, testGap, testedExercise } from './rirTest';
+import { dueForTest, lastTestDate } from './rirTest';
+import { biasVerdict, testGap, testedExercise } from './rirGap';
 import { PB_RIR } from '../playbook/rules';
 
 const order = (o: number, targetReps: number, rir: number, kind: Prescribed['kind'] = 'accessory'): Prescribed => ({

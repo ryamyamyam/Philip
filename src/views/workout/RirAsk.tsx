@@ -10,7 +10,7 @@
 import { useState } from 'react';
 import { t25 } from '../../i18n/s25';
 import { t31 } from '../../i18n/s31';
-import { t33 } from '../../i18n/s33';
+import { t33r } from '../../i18n/s33rir';
 import { PB_STRENGTH } from '../../lib/playbook/rules';
 
 /** The last rung: answering yes here logs "5 or more". */
@@ -25,7 +25,7 @@ export default function RirAsk({ rir, onPick, label, ordered, decides }: { rir: 
   const [step, setStep] = useState(1);
   const [redo, setRedo] = useState(false);
   const answered = typeof rir === 'number' && !redo;
-  const question = step === 1 ? t33('ladder.q1') : step >= TOP ? t33('ladder.q5') : t33('ladder.qn', { n: step });
+  const question = step === 1 ? t33r('ladder.q1') : step >= TOP ? t33r('ladder.q5') : t33r('ladder.qn', { n: step });
   const answer = (v: number) => {
     setRedo(false);
     setStep(1);
@@ -43,10 +43,10 @@ export default function RirAsk({ rir, onPick, label, ordered, decides }: { rir: 
           </span>
           <div className="checkin-flags">
             <button type="button" className="btn btn-sm btn-secondary set-rir-n" data-testid="rir-yes" onClick={() => (step >= TOP ? answer(TOP) : setStep(step + 1))}>
-              {t33('ladder.yes')}
+              {t33r('ladder.yes')}
             </button>
             <button type="button" className="btn btn-sm btn-secondary set-rir-n" data-testid="rir-no" onClick={() => answer(step - 1)}>
-              {t33('ladder.no')}
+              {t33r('ladder.no')}
             </button>
           </div>
         </>
@@ -67,7 +67,7 @@ export default function RirAsk({ rir, onPick, label, ordered, decides }: { rir: 
             setRedo(true);
           }}
         >
-          {t33('ladder.change')}
+          {t33r('ladder.change')}
         </button>
       )}
     </div>

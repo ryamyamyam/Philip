@@ -7,7 +7,7 @@
  * reps he gets are compared with the failure point his order implied. That gap is the only honest answer
  * to his question, and it is his own number rather than a rule of thumb.
  */
-import type { SessionExercise, WorkoutSession, YMD } from '../../db/types';
+import type { WorkoutSession, YMD } from '../../db/types';
 import { PB_RIR } from '../playbook/rules';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -41,41 +41,4 @@ export function dueForTest(sessions: readonly WorkoutSession[], exerciseId: stri
   const last = lastTestDate(sessions, exerciseId);
   if (last === null) return true;
   return daysBetween(last, today) >= everyWeeks * 7;
-}
-
-export interface TestGap {
-  /** Reps he got on the test set. */
-  got: number;
-  /** Where his order said the set would end: target reps plus the reps it told him to leave. */
-  predicted: number;
-  /** got - predicted. Positive = more in the tank than the order assumed. */
-  diff: number;
-}
-
-/** The test set's outcome: the last done work set of an exercise he took to the end. */
-export function testGap(ex: SessionExercise): TestGap | null {
-  if (!ex.rirTest) return null;
-  const work = ex.prescription.filter((p) => p.kind !== 'warmup' && !p.timed);
-  for (let i = work.length - 1; i >= 0; i--) {
-    const p = work[i];
-    if (!p) continue;
-    const a = ex.actual.find((x) => x.order === p.order);
-    if (!a?.done || a.reps === null || a.reps === undefined) continue;
-    const predicted = (p.targetReps ?? p.repMin) + p.rir;
-    const diff = a.reps - predicted;
-    if (Math.abs(diff) > PB_RIR.biasMaxReps) return null;
-    return { got: a.reps, predicted, diff };
-  }
-  return null;
-}
-
-/** What to tell him: he had more left than he thought, less, or his gauge is good. */
-export function biasVerdict(gap: TestGap): 'under' | 'over' | 'close' {
-  if (Math.abs(gap.diff) < PB_RIR.biasMinReps) return 'close';
-  return gap.diff > 0 ? 'under' : 'over';
-}
-
-/** The exercise in a finished session that was taken to the end, if any. */
-export function testedExercise(session: WorkoutSession): SessionExercise | null {
-  return session.exercises.find((e) => e.rirTest) ?? null;
 }

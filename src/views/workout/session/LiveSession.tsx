@@ -44,7 +44,7 @@ import { UnitSwitch } from '../SetupView';
 import { fmtIn, fmtRest } from '../units';
 import { useCoachReady } from '../../../hooks/useCoach';
 import { t22 } from '../../../i18n/s22';
-import { t33 } from '../../../i18n/s33';
+import { t33s } from '../../../i18n/s33session';
 import { dueForTest } from '../../../lib/training/rirTest';
 import { useCheckinChunk } from '../useCheckinChunk';
 import { useWakeLock } from '../../../hooks/useWakeLock';
@@ -700,7 +700,7 @@ export function LiveSession({
             calNote?.index === i
               ? calNote.text
               : testDue && ex.slot === 'main'
-                ? t33('cal.set.ask')
+                ? t33s('cal.set.ask')
                 : ex.slot === 'main' && mainLater
                   ? t22('order.afterWork')
                   : null

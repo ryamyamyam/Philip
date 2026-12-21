@@ -190,6 +190,15 @@ export function ObservationDetail({ id, guardRef }: { id: string; guardRef: Muta
             <blockquote className="qa-quote">{obs.rawTranscript}</blockquote>
           </details>
         )}
+        {/* OBS-57F592: the words above can't be edited by design, so the way to correct or extend
+            them sits right under them instead of far down the form. */}
+        <TextField
+          label="Correction or anything to add"
+          multiline
+          value={draft.notes}
+          onChange={(v) => set('notes', v)}
+          hint="Your words above stay as you said them. This goes into the prompt underneath them."
+        />
       </section>
 
       <div className="qa-grid-2">
@@ -202,7 +211,6 @@ export function ObservationDetail({ id, guardRef }: { id: string; guardRef: Muta
       <TextField label="What happens (actual)" multiline value={draft.actualBehavior} onChange={(v) => set('actualBehavior', v)} ai={draft.aiFields.includes('actualBehavior')} />
       <TextField label="What should happen (expected)" multiline value={draft.expectedBehavior} onChange={(v) => set('expectedBehavior', v)} ai={draft.aiFields.includes('expectedBehavior')} />
       <TextField label="Proposed solution" multiline value={draft.proposedSolution} onChange={(v) => set('proposedSolution', v)} ai={draft.aiFields.includes('proposedSolution')} />
-      <TextField label="Notes" multiline value={draft.notes} onChange={(v) => set('notes', v)} />
       <TextField label="Tags" value={draft.tags} onChange={(v) => set('tags', v)} placeholder="comma, separated" />
 
       <SavedScreenshots observationId={id} userNote={obs.originalText} />

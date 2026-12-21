@@ -116,7 +116,7 @@ function observationSection(o: Observation, shots: ScreenshotAttachment[], batch
   lines.push(...structured);
   if (o.notes) {
     lines.push('');
-    lines.push('**Notes:**');
+    lines.push('**Correction or extra detail the user added later:**');
     lines.push(quote(o.notes));
   }
 

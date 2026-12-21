@@ -9,6 +9,7 @@ import {
   anchoredLine,
   combinedStrengthDate,
   lastWeekLine,
+  lastWeekLines,
   lighterThanPlanned,
   linesFor,
   liftSeries,
@@ -111,6 +112,28 @@ describe('PB-8.3 last week and this week', () => {
     const p = s.exercises.find((e) => e.exerciseId === 'incline-db-press')!.prescription;
     expect(last).toEqual({ kg: p[0]!.kg, reps: p[0]!.targetReps, sets: p.filter((x) => x.kind !== 'warmup').length });
     expect(thisWeekLine(p)).toEqual(last);
+  });
+
+  // OBS-31567E (Story 33): his result and the order it came from, so a short week doesn't read as
+  // "Philip raised the reps and the weight" when only the weight moved.
+  it('reports what was ordered alongside what he did, and only when they differ', () => {
+    const s = done('a', '2026-11-03', 2);
+    const same = lastWeekLines([s], 'incline-db-press', '2026-11-10');
+    expect(same.did).toEqual(same.ordered);
+
+    // Same session, but he stopped 2 reps short on every set and did one set fewer.
+    const short: WorkoutSession = {
+      ...s,
+      exercises: s.exercises.map((e) =>
+        e.exerciseId !== 'incline-db-press'
+          ? e
+          : { ...e, actual: e.actual.map((a, i) => (i === e.actual.length - 1 ? { ...a, done: false } : { ...a, reps: (a.reps ?? 0) - 2 })) },
+      ),
+    };
+    const got = lastWeekLines([short], 'incline-db-press', '2026-11-10');
+    expect(got.did!.reps).toBe(got.ordered!.reps - 2);
+    expect(got.did!.sets).toBe(got.ordered!.sets - 1);
+    expect(got.did!.kg).toBe(got.ordered!.kg);
   });
 });
 

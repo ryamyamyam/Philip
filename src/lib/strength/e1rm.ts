@@ -299,6 +299,32 @@ function topLine(sets: readonly { kg: number | null; reps: number | null }[]): W
   return { kg: top > 0 ? top : null, reps, sets: at.length };
 }
 
+/**
+ * OBS-31567E (Story 33): what he lifted last time *and* what was ordered for it, from the same session.
+ * The strip used to put his result next to today's order, so any week he fell short of the range read as
+ * "Philip raised the reps and the weight" when only the weight had moved.
+ */
+export function lastWeekLines(
+  sessions: readonly WorkoutSession[],
+  exerciseId: string,
+  beforeDate: YMD,
+  excludeId?: string,
+): { did: WeekLine | null; ordered: WeekLine | null } {
+  const done = sessions
+    .filter((s) => s.status === 'done' && s.date <= beforeDate && s.id !== excludeId)
+    .sort((a, b) => b.date.localeCompare(a.date) || (b.finishedAt ?? 0) - (a.finishedAt ?? 0));
+  for (const s of done) {
+    const e = s.exercises.map(forProgress).find((x) => x && x.exerciseId === exerciseId && !x.skipped);
+    if (!e) continue;
+    const work = e.prescription.filter((p) => p.kind !== 'warmup');
+    const sets = e.actual.filter((a) => a.done && work.some((p) => p.order === a.order));
+    const did = topLine(sets);
+    if (!did) continue;
+    return { did, ordered: topLine(work.filter((p) => !p.timed).map((p) => ({ kg: p.kg, reps: p.targetReps ?? p.repMin }))) };
+  }
+  return { did: null, ordered: null };
+}
+
 /** Last time: the latest finished session (before `beforeDate`) where this exercise was logged. */
 export function lastWeekLine(sessions: readonly WorkoutSession[], exerciseId: string, beforeDate: YMD, excludeId?: string): WeekLine | null {
   const done = sessions

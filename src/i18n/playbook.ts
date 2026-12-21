@@ -86,8 +86,11 @@ export const playbookStrings = {
   'session.noteSaved': 'Saved',
   'session.noteHint': 'Saved when you leave the box or press Enter. Philip reads it in today’s report.',
   'session.dayNote': 'Notes for today',
-  'strip.last': 'Last week:',
-  'strip.this': 'This week:',
+  // OBS-31567E (Story 33): the two lines are different things -- the first is what he lifted, the second
+  // what Philip orders. Unlabelled, any week he fell short of the range read as "Philip raised everything".
+  'strip.last': 'Last week you did:',
+  'strip.lastOrdered': '(I ordered {line})',
+  'strip.this': 'This week I order:',
   'strip.line': '{w} × {reps} × {sets}',
   'strip.none': 'nothing logged yet',
   'strip.e1rm': 'e1RM {now} · plan {plan}',

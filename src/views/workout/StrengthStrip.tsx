@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import type { WorkoutSession, YMD } from '../../db/types';
 import { t } from '../../i18n';
 import { tp } from '../../i18n/playbook';
-import { bodyweightRatio, lastWeekLine, setRatio, statusOf, thisWeekLine, type StrengthStatus, type WeekLine } from '../../lib/strength/e1rm';
+import { bodyweightRatio, lastWeekLines, setRatio, statusOf, thisWeekLine, type StrengthStatus, type WeekLine } from '../../lib/strength/e1rm';
 import { infoFor } from '../../lib/training/sessionLog';
 import type { Prescribed } from '../../lib/training/session';
 import { fmtIn } from './units';
@@ -47,7 +47,7 @@ export function StrengthStrip({
   const pw = (kg: number) => (pair ? t('session.pair', { w: fmtIn(kg, unit) }) : fmtIn(kg, unit));
   const data = useMemo(() => {
     const past = sessions.filter((s) => s.id !== excludeId && s.date <= date);
-    const last = lastWeekLine(past, exerciseId, date);
+    const { did: last, ordered: lastOrdered } = lastWeekLines(past, exerciseId, date);
     const now = thisWeekLine(prescription);
     // The latest session that logged it: what he achieved vs what its order asked (PB-8.1, PB-8.3).
     let e1: number | null = null;
@@ -62,12 +62,16 @@ export function StrengthStrip({
         break;
       }
     }
-    return { last, now, e1, planned };
+    // Only worth saying when his result and its order were not the same numbers.
+    const shortOf =
+      last && lastOrdered && (last.kg !== lastOrdered.kg || last.reps !== lastOrdered.reps || last.sets !== lastOrdered.sets) ? lastOrdered : null;
+    return { last, shortOf, now, e1, planned };
   }, [sessions, excludeId, date, exerciseId, prescription, bw, bodyWeightKg]);
   return (
     <div className="ex-strip small num" data-testid="strength-strip">
       <p>
         <span className="ex-strip-k">{tp('strip.last')}</span> {lineText(data.last, pair, unit, bw)}
+        {data.shortOf && <span className="muted"> {tp('strip.lastOrdered', { line: lineText(data.shortOf, pair, unit, bw) })}</span>}
       </p>
       <p>
         <span className="ex-strip-k">{tp('strip.this')}</span> {lineText(data.now, pair, unit, bw)}

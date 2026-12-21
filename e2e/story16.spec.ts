@@ -162,14 +162,14 @@ test('AC 6, 8, 11, 12: corrected lunge, last week / this week, notes acted on, l
   await openWorkout(page);
   await main(page).getByRole('button', { name: /(?:Today’s workout|Train today anyway): Day 1/ }).click();
   // Pre-workout check: last week / this week under each exercise.
-  await expect(main(page).getByTestId('strength-strip').first()).toContainText('Last week:');
+  await expect(main(page).getByTestId('strength-strip').first()).toContainText('Last week you did:');
   await main(page).getByRole('button', { name: 'Start workout' }).click();
 
   // AC 11: the squat card shows last week and this week as weight × reps × sets, and e1RM vs plan.
   const squat = main(page).getByRole('region', { name: 'Back squat', exact: true });
   const strip = squat.getByTestId('strength-strip');
-  await expect(strip).toContainText(/Last week: [\d.,]+ lb × \d+ × \d+/);
-  await expect(strip).toContainText(/This week: [\d.,]+ lb × \d+ × \d+/);
+  await expect(strip).toContainText(/Last week you did: [\d.,]+ lb × \d+ × \d+/);
+  await expect(strip).toContainText(/This week I order: [\d.,]+ lb × \d+ × \d+/);
   await expect(strip).toContainText(/e1RM .* plan .*(On track|Ahead|Behind)/);
   await shot(page, 'story16-exercise-card', squat);
 
@@ -178,7 +178,7 @@ test('AC 6, 8, 11, 12: corrected lunge, last week / this week, notes acted on, l
   const fix = lunge.getByTestId('load-corrected');
   await expect(fix).toContainText('Corrected');
   await expect(fix).toContainText('My old number, 2 × 85 lb, was wrong');
-  await expect(lunge.getByTestId('strength-strip')).toContainText(/Last week: 2 × 80 lb × 10 × \d+/);
+  await expect(lunge.getByTestId('strength-strip')).toContainText(/Last week you did: 2 × 80 lb × 10 × \d+/);
   await shot(page, 'story16-corrected-load', lunge);
 
   // AC 8: notes save on Enter / blur and say so.

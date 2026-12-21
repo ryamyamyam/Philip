@@ -275,6 +275,12 @@ export interface Treadmill {
   source: 'philip' | 'me';
   /** Story 17 (OBS-A4F4B9): what the incline number means: already % (most machines), or a level 1–N up to `maxPct`. */
   incline?: { scale: 'pct' | 'level'; maxLevel?: number; maxPct?: number };
+  /**
+   * Story 33 (OBS-AEAF05): measured on the machine itself, so its speed stops being a guess. The ratio
+   * multiplies whatever the dial model projects. From one walk: the distance its own display showed over
+   * the minutes walked.
+   */
+  calibration?: { speedRatio: number; measuredMph: number; fromMph: number; at: YMD };
 }
 
 /** Append-only TM history. The TM for a cycle is the latest row with effectiveCycle ≤ that cycle. */

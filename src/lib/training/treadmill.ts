@@ -16,8 +16,15 @@ export const TREADMILL_LIMITS = { maxLevel: [2, 40], minMph: [0, 2], maxMph: [4,
 /** What a treadmill with no settings is assumed to be: the display speaks the owner's unit. */
 export const defaultTreadmill = (unit: 'mph' | 'kmh'): Treadmill => ({ name: '', scale: unit, source: 'me' });
 
-/** Projected mph for a machine setting; null when it can't be projected. */
+/** Projected mph for a machine setting; null when it can't be projected. Calibrated when he measured it. */
 export function settingToMph(setting: number | null, m: Treadmill): number | null {
+  const raw = dialMph(setting, m);
+  if (raw === null) return null;
+  return m.calibration ? round1(raw * m.calibration.speedRatio) : raw;
+}
+
+/** What the dial model alone says, before any measurement of this machine. */
+export function dialMph(setting: number | null, m: Treadmill): number | null {
   if (setting === null || !Number.isFinite(setting) || setting <= 0) return null;
   switch (m.scale) {
     case 'mph':
@@ -35,6 +42,43 @@ export function settingToMph(setting: number | null, m: Treadmill): number | nul
 }
 
 const round1 = (x: number) => Math.round(x * 10) / 10;
+
+/* ---------------- Story 33 (OBS-AEAF05): measured, not guessed ---------------- */
+
+export const MILE_PER_KM = 0.621371;
+
+/**
+ * What the machine itself reported: the distance on its display over the minutes walked. The one piece
+ * of ground truth a treadmill gives, and the only way his speed stops being Philip's best guess.
+ */
+export const CALIBRATION = {
+  /** Under this many minutes the distance is too coarse to divide. */
+  minMinutes: 3,
+  /** A sane correction: beyond this the numbers were misread, so don't save them. */
+  ratio: [0.3, 3] as const,
+  maxDistance: 30,
+} as const;
+
+export function measuredMph(distance: number | null, unit: 'mi' | 'km', minutes: number | null): number | null {
+  if (distance === null || minutes === null) return null;
+  if (!Number.isFinite(distance) || !Number.isFinite(minutes)) return null;
+  if (distance <= 0 || distance > CALIBRATION.maxDistance || minutes < CALIBRATION.minMinutes) return null;
+  const miles = unit === 'mi' ? distance : distance * MILE_PER_KM;
+  return round1(miles / (minutes / 60));
+}
+
+/**
+ * Saves the correction for this machine: what it really did over what the dial model said. Returns null
+ * when the measurement can't be trusted (no projection to compare with, or an absurd ratio).
+ */
+export function calibrateSpeed(m: Treadmill, setting: number | null, measured: number | null, at: string): Treadmill | null {
+  const from = dialMph(setting, m);
+  if (from === null || from <= 0 || measured === null || measured <= 0) return null;
+  const speedRatio = measured / from;
+  const [lo, hi] = CALIBRATION.ratio;
+  if (speedRatio < lo || speedRatio > hi) return null;
+  return { ...m, calibration: { speedRatio: Math.round(speedRatio * 1000) / 1000, measuredMph: measured, fromMph: from, at } };
+}
 const within = (v: unknown, [lo, hi]: readonly [number, number]): number | null =>
   typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? v : null;
 
@@ -124,9 +168,18 @@ export interface TreadmillRead extends TreadmillEstimate {
  * walk are then computed here from those dials (`inclineToPct`, `settingToMph`), so the app never takes a
  * converted number it can't reproduce. Null when the reply isn't usable.
  */
-export function parseTreadmillRead(raw: unknown, name: string, incline: number | null, speed: number | null): TreadmillRead | null {
+export function parseTreadmillRead(
+  raw: unknown,
+  name: string,
+  incline: number | null,
+  speed: number | null,
+  /** Story 33: the machine as stored, so a re-read of the same one keeps what he measured on it. */
+  current?: Treadmill,
+): TreadmillRead | null {
   const est = parseTreadmillEstimate(raw, name);
   if (!est) return null;
+  const sameMachine = !!current?.calibration && current.name.trim().toLowerCase() === name.trim().toLowerCase();
+  if (sameMachine && current?.calibration) est.treadmill = { ...est.treadmill, calibration: current.calibration };
   const o = raw as Record<string, unknown>;
   let inc: NonNullable<Treadmill['incline']> = { scale: 'pct' };
   if (o.inclineScale === 'level') {

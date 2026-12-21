@@ -8,6 +8,7 @@ import type { AccessoryOverride, LoggedPr, CardioLog, CoachChange, CoachThread, 
 import { isValidYmd } from '../../date';
 import type { Gym, Machine } from '../../../db/types';
 import { PB_LOADS } from '../../playbook/rules';
+import { CALIBRATION } from '../treadmill';
 import { LIFTS, fail, obj, list, num, numOrNull, str, oneOf, int, bool } from './check';
 import { availability } from './sessions';
 
@@ -193,6 +194,19 @@ export function treadmill(x: unknown, path: string): Treadmill {
     ...(o.maxMph != null ? { maxMph: num(o, 'maxMph', path, 4, 15) } : {}),
     source: oneOf(o, 'source', ['philip', 'me'] as const, path),
     ...(o.incline != null ? { incline: treadmillIncline(o.incline, `${path}.incline`) } : {}),
+    // Story 33 (optional; schemaVersion stays 1).
+    ...(o.calibration != null ? { calibration: treadmillCalibration(o.calibration, `${path}.calibration`) } : {}),
+  };
+}
+
+/** Story 33 (OBS-AEAF05): the speed correction he measured on this machine. */
+export function treadmillCalibration(x: unknown, path: string): NonNullable<Treadmill['calibration']> {
+  const o = obj(x, path);
+  return {
+    speedRatio: num(o, 'speedRatio', path, CALIBRATION.ratio[0], CALIBRATION.ratio[1]),
+    measuredMph: num(o, 'measuredMph', path, 0, 20),
+    fromMph: num(o, 'fromMph', path, 0, 20),
+    at: str(o, 'at', path, 10),
   };
 }
 

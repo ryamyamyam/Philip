@@ -11,6 +11,20 @@ export const s33Strings = {
   'carry.ask': 'That was {w}, not the {ordered} I ordered. Same weight for the sets left?',
   'carry.yes': 'Yes, {w} for the rest',
   'carry.no': 'No, keep the order',
+  // OBS-AEAF05: the machine's own distance is the one number it can prove, so the speed stops being a guess.
+  'cal.open': 'Check this against the machine',
+  'cal.hint': 'Walk a few minutes, then type the distance its own display shows. I work the rest out from that.',
+  'cal.distance': 'Distance shown',
+  'cal.unitLabel': 'Distance unit',
+  'cal.mi': 'miles',
+  'cal.km': 'km',
+  'cal.save': 'Save what it measured',
+  'cal.cancel': 'Not now',
+  'cal.need': 'Set a speed and walk at least {n} minutes, then I can check it.',
+  'cal.bad': 'That does not divide into a believable speed. Check the distance and the minutes.',
+  'cal.saved': 'Measured {mph} mph where I had you at {from}. Saved for this machine.',
+  'cal.mph': '{mph} mph, measured on this machine',
+  'cal.again': 'Measure it again',
 } as const;
 
 export type S33Key = keyof typeof s33Strings;

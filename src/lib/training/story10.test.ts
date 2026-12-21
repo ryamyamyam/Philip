@@ -3,14 +3,14 @@
  * the moment a check-in flag is tapped (OBS-097D6D).
  */
 import { describe, expect, it } from 'vitest';
-import type { SessionExercise, WorkoutSession } from '../../db/types';
+import type { SessionExercise, Treadmill, WorkoutSession } from '../../db/types';
 import { addLaterRest, applyTodayChange, checkinOptions, mergeOptions, remainingWork, repsShort } from './checkin';
 import { validateChange, type CoachContext } from './coach';
 import { DEFAULT_BAR_SETUP } from './plates';
 import { missedLoad, nextAccessoryKg, nextTargetReps } from './program';
 import { buildSession } from './session';
 import { dropIndex, moveTo } from './order';
-import { parseTreadmillEstimate, settingToMph, treadmillPrompt, validTreadmill } from './treadmill';
+import { calibrateSpeed, dialMph, measuredMph, parseTreadmillEstimate, parseTreadmillRead, settingToMph, treadmillPrompt, validTreadmill } from './treadmill';
 import { createSession } from './sessionLog';
 
 const TMS = { squat: 135, bench: 90, rdl: 103.5, ohp: 45 };
@@ -162,5 +162,70 @@ describe('OBS-4E1000: Philip persuades, never scolds', () => {
     }
     expect(report).toMatch(/Never comment on body, weight or appearance/);
     expect(typeof askPrompt).toBe('function');
+  });
+});
+
+/**
+ * Story 33 (OBS-AEAF05): "Philip is supposed to switch the numbers to actual speed in mph and slope by %
+ * based on the machine the user is using." The AI read is a guess; the machine's own distance is not.
+ */
+describe('OBS-AEAF05 treadmill calibration', () => {
+  const johnson = (): Treadmill => ({ name: 'Johnson', scale: 'mph', source: 'philip' });
+
+  it('measures mph from the distance its display showed over the minutes walked', () => {
+    // 0.75 mile in 15 minutes = 3 mph.
+    expect(measuredMph(0.75, 'mi', 15)).toBeCloseTo(3);
+    // The same walk in km.
+    expect(measuredMph(1.2, 'km', 15)).toBeCloseTo(3);
+    // Too short to divide, or nonsense in: nothing out.
+    expect(measuredMph(0.1, 'mi', 1)).toBeNull();
+    expect(measuredMph(0, 'mi', 15)).toBeNull();
+    expect(measuredMph(null, 'mi', 15)).toBeNull();
+  });
+
+  it('saves the correction and applies it to every later projection', () => {
+    const m = johnson();
+    // The dial said 2.7 and Philip passed it through as 2.7 mph; the belt really did 3.4.
+    expect(settingToMph(2.7, m)).toBe(2.7);
+    const cal = calibrateSpeed(m, 2.7, 3.4, '2026-12-21')!;
+    expect(cal.calibration).toMatchObject({ measuredMph: 3.4, fromMph: 2.7 });
+    expect(settingToMph(2.7, cal)).toBeCloseTo(3.4, 1);
+    // The dial model itself is untouched, so the raw reading is still available.
+    expect(dialMph(2.7, cal)).toBe(2.7);
+    // Another setting on the same machine is corrected by the same ratio.
+    expect(settingToMph(3.4, cal)!).toBeGreaterThan(3.4);
+  });
+
+  it('refuses a measurement that cannot be true', () => {
+    const m = johnson();
+    expect(calibrateSpeed(m, 2.7, 20, '2026-12-21')).toBeNull();
+    expect(calibrateSpeed(m, 2.7, 0.1, '2026-12-21')).toBeNull();
+    expect(calibrateSpeed(m, null, 3.4, '2026-12-21')).toBeNull();
+  });
+
+  it('a re-read of the same machine keeps what he measured on it', () => {
+    const cal = calibrateSpeed(johnson(), 2.7, 3.4, '2026-12-21')!;
+    const reply = { scale: 'mph', confidence: 'high', note: '', inclineScale: 'pct' };
+    const again = parseTreadmillRead(reply, 'Johnson', 14, 2.7, cal);
+    expect(again!.treadmill.calibration).toEqual(cal.calibration);
+    // A different machine starts clean.
+    const other = parseTreadmillRead(reply, 'Life Fitness', 14, 2.7, cal);
+    expect(other!.treadmill.calibration).toBeUndefined();
+  });
+});
+
+describe('OBS-AEAF05 calibration survives a backup (schemaVersion stays 1)', () => {
+  const base = { program: null, tmHistory: [], cycles: [], sessions: [], slotChoices: [] };
+  const prog = { id: 'me', startedAt: 1, bar: { barKg: 20, plateUnit: 'kg', plates: [20, 10, 5, 2.5] }, weightUnit: 'kg', unavailableEquipment: [], currentCycle: 1, createdAt: 1, updatedAt: 1 };
+
+  it('round-trips the measured ratio, and refuses an impossible one', async () => {
+    const { parseTraining } = await import('./trainingBackup');
+    const treadmill = { name: 'Johnson', scale: 'mph', source: 'philip', calibration: { speedRatio: 1.259, measuredMph: 3.4, fromMph: 2.7, at: '2026-12-21' } };
+    const got = parseTraining({ ...base, program: { ...prog, treadmill } });
+    expect(got.program?.treadmill?.calibration).toEqual(treadmill.calibration);
+    // An older backup with no calibration still parses.
+    expect(parseTraining({ ...base, program: { ...prog, treadmill: { name: 'J', scale: 'mph', source: 'me' } } }).program?.treadmill?.calibration).toBeUndefined();
+    // Out of band: refused rather than trusted.
+    expect(() => parseTraining({ ...base, program: { ...prog, treadmill: { ...treadmill, calibration: { ...treadmill.calibration, speedRatio: 9 } } } })).toThrow();
   });
 });

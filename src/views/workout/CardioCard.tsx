@@ -4,7 +4,20 @@ import { t } from '../../i18n';
 import { t17 } from '../../i18n/s17';
 import { parseDecimal } from '../../lib/numbers';
 import { CARDIO_LIMITS, canFinishCardio, clampField } from '../../lib/training/cardio';
-import { inclineToPct, parseTreadmillRead, settingToMph, TREADMILL_LIMITS, treadmillReadPrompt, type TreadmillRead } from '../../lib/training/treadmill';
+import {
+  CALIBRATION,
+  calibrateSpeed,
+  dialMph,
+  inclineToPct,
+  measuredMph,
+  parseTreadmillRead,
+  settingToMph,
+  TREADMILL_LIMITS,
+  treadmillReadPrompt,
+  type TreadmillRead,
+} from '../../lib/training/treadmill';
+import { t33 } from '../../i18n/s33';
+import { todayYmd } from '../../lib/date';
 import { useProfile } from '../../hooks/useData';
 import { useCloudPaired } from '../../hooks/useCoach';
 import '../../i18n/lazyEn';
@@ -46,6 +59,11 @@ export function CardioCard({
   const [read, setRead] = useState<TreadmillRead | null>(null);
   const [readNote, setReadNote] = useState<string | null>(null);
   const [speed, setSpeed] = useState(cardio.speed === null ? '' : String(cardio.speed));
+  // Story 33 (OBS-AEAF05): the machine's own distance, so its speed stops being Philip's best guess.
+  const [calOpen, setCalOpen] = useState(false);
+  const [dist, setDist] = useState('');
+  const [distUnit, setDistUnit] = useState<'mi' | 'km'>(machine.scale === 'kmh' ? 'km' : 'mi');
+  const [calNote, setCalNote] = useState<string | null>(null);
   const parse = (v: string) => parseDecimal(v);
   const edit = (m: string, i: string, s: string, mach: Treadmill = machine) => {
     setMin(m);
@@ -70,6 +88,25 @@ export function CardioCard({
     else delete next.inclineSetting;
     onChange(next);
   };
+  /** His measurement beats any estimate: save the correction on the machine and redo today's numbers with it. */
+  const saveCalibration = async () => {
+    const mins = clampField('minutes', parse(min));
+    const measured = measuredMph(parse(dist), distUnit, mins);
+    const was = dialMph(parse(speed), machine);
+    const next = measured === null ? null : calibrateSpeed(machine, parse(speed), measured, todayYmd());
+    if (!next || measured === null || was === null) {
+      setCalNote(t33('cal.bad'));
+      return;
+    }
+    await onTreadmill?.(next);
+    edit(min, incline, speed, next);
+    setCalOpen(false);
+    setDist('');
+    setCalNote(t33('cal.saved', { mph: measured, from: was }));
+  };
+  const canCalibrate =
+    !simple && !!onTreadmill && (clampField('minutes', parse(min)) ?? 0) >= CALIBRATION.minMinutes && dialMph(parse(speed), machine) !== null;
+
   const inRange = (r: TreadmillRead): string | null => {
     if (r.inclinePct !== null && (r.inclinePct < CARDIO_LIMITS.inclinePct[0] || r.inclinePct > CARDIO_LIMITS.inclinePct[1])) return t17('tread.out', { what: `${r.inclinePct}%`, min: `${CARDIO_LIMITS.inclinePct[0]}%`, max: `${CARDIO_LIMITS.inclinePct[1]}%` });
     if (r.mph !== null && (r.mph < CARDIO_LIMITS.speed[0] || r.mph > CARDIO_LIMITS.speed[1])) return t17('tread.out', { what: `${r.mph} mph`, min: CARDIO_LIMITS.speed[0], max: `${CARDIO_LIMITS.speed[1]} mph` });
@@ -91,7 +128,7 @@ export function CardioCard({
       const iv = parse(incline);
       const sv = parse(speed);
       const { raw } = await coachJson(treadmillReadPrompt(name, iv, sv), { apiKey: profile?.geminiKey ?? null, model: profile?.geminiModel ?? null });
-      const r = parseTreadmillRead(raw, name, iv, sv);
+      const r = parseTreadmillRead(raw, name, iv, sv, machine);
       if (!r) return setReadNote(t17('tread.failed'));
       const bad = inRange(r);
       if (bad) return setReadNote(bad);
@@ -166,11 +203,66 @@ export function CardioCard({
                 </button>
               </div>
             )}
-            {!simple && machine.scale !== 'mph' && (
+            {/* Story 33 (OBS-AEAF05): the machine's own distance beats any guess about its dial. */}
+            {!simple && onTreadmill && (
+              calOpen ? (
+                <div className="stack-xs" data-testid="cardio-calibrate">
+                  <p className="small muted">{t33('cal.hint')}</p>
+                  <label className="field">
+                    <span className="field-label">{t33('cal.distance')}</span>
+                    <input className="input num" inputMode="decimal" value={dist} onChange={(e) => setDist(e.target.value)} />
+                  </label>
+                  <div className="segmented" role="radiogroup" aria-label={t33('cal.unitLabel')}>
+                    {(['mi', 'km'] as const).map((u) => (
+                      <button key={u} type="button" role="radio" aria-checked={distUnit === u} onClick={() => setDistUnit(u)}>
+                        {t33(u === 'mi' ? 'cal.mi' : 'cal.km')}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="ex-actions">
+                    <button type="button" className="btn btn-sm btn-primary" disabled={!dist.trim()} onClick={() => void saveCalibration()}>
+                      {t33('cal.save')}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-ghost"
+                      onClick={() => {
+                        setCalOpen(false);
+                        setCalNote(null);
+                      }}
+                    >
+                      {t33('cal.cancel')}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost"
+                  data-testid="cardio-calibrate-open"
+                  onClick={() => {
+                    setCalNote(canCalibrate ? null : t33('cal.need', { n: CALIBRATION.minMinutes }));
+                    if (canCalibrate) setCalOpen(true);
+                  }}
+                >
+                  {machine.calibration ? t33('cal.again') : t33('cal.open')}
+                </button>
+              )
+            )}
+            {calNote && (
+              <p className="small" role="status">
+                {calNote}
+              </p>
+            )}
+            {!simple && (machine.scale !== 'mph' || !!machine.calibration) && (
               <p className="small muted num cardio-mph" aria-live="polite">
                 {(() => {
                   const mph = settingToMph(parse(speed), machine);
-                  if (mph !== null) return t(machine.scale === 'level' || machine.source === 'philip' ? 'cardio.mphEstimate' : 'cardio.mph', { mph });
+                  if (mph !== null) {
+                    return machine.calibration
+                      ? t33('cal.mph', { mph })
+                      : t(machine.scale === 'level' || machine.source === 'philip' ? 'cardio.mphEstimate' : 'cardio.mph', { mph });
+                  }
                   return machine.scale === 'level' && machine.maxLevel === undefined ? t('cardio.mphNeedsMachine') : null;
                 })()}
               </p>

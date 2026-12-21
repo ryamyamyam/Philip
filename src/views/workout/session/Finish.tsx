@@ -26,6 +26,8 @@ import { adjustedTm, type ReviewContext, type ReviewItem } from '../../../lib/tr
 import { fmtBoth, fmtIn } from '../units';
 import { t25 } from '../../../i18n/s25';
 import { ratedKey, ratedSets, unratedSets } from '../../../lib/training/ratedSets';
+import { biasVerdict, testGap, testedExercise } from '../../../lib/training/rirTest';
+import { t33 } from '../../../i18n/s33';
 import { lazyRetry } from '../../../lib/lazyRetry';
 import '../../../i18n/lazyEn';
 import { LIFT_KEY, exName } from './shared';
@@ -179,6 +181,7 @@ export function Summary({
           ))}
         </dl>
         <StrengthDateLine session={session} cycle={cycle} />
+        <RirBiasLine session={session} lift={lift} />
       </section>
       {/* OBS-59DEFD: a fixed log from a finished cycle changes the record only; its TMs were set long ago. */}
       {isPastCycleLog(session, program) ? (
@@ -198,6 +201,24 @@ export function Summary({
         {t('summary.home')}
       </button>
     </div>
+  );
+}
+
+/**
+ * Story 33 (PB-4.14, OBS-31490F): what the test set measured. He can't picture how many clean reps he has
+ * left, so this is the one place he gets told, from his own set rather than a rule of thumb. Computed
+ * locally: no AI needed to read two numbers.
+ */
+export function RirBiasLine({ session, lift }: { session: WorkoutSession; lift: LiftId }) {
+  const ex = testedExercise(session);
+  const gap = ex ? testGap(ex) : null;
+  if (!gap) return null;
+  const verdict = biasVerdict(gap);
+  const name = t(LIFT_KEY[lift]);
+  return (
+    <p className="small" data-testid="rir-bias">
+      {verdict === 'close' ? t33('bias.close', { lift: name }) : t33(verdict === 'under' ? 'bias.under' : 'bias.over', { lift: name, n: Math.abs(gap.diff) })}
+    </p>
   );
 }
 

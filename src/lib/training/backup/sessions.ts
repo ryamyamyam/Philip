@@ -167,6 +167,8 @@ export function exercise(x: unknown, path: string): SessionExercise {
     ...(o.endedEarly === true ? { endedEarly: true } : {}),
     ...(o.continues === true ? { continues: true } : {}),
     ...(o.heavyOk === true ? { heavyOk: true } : {}),
+    // Story 33 (optional; schemaVersion stays 1).
+    ...(o.rirTest === true ? { rirTest: true } : {}),
     ...(typeof o.machineId === 'string' ? { machineId: str(o, 'machineId', path, 100) } : {}),
     ...(o.machineRatio != null ? { machineRatio: num(o, 'machineRatio', path, PB_LOADS.machineRatio[0], PB_LOADS.machineRatio[1]) } : {}),
     // Story 24 (PB-5.7): supersets.

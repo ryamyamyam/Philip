@@ -381,6 +381,12 @@ export interface SessionExercise {
   otherMachine?: boolean;
   /** Story 19 (OBS-87398C): he confirmed a load heavier than ordered is real; the load check trusts it. */
   heavyOk?: boolean;
+  /**
+   * Story 33 (PB-4.14, OBS-31490F): this exercise's last work set was the calibration set, taken to the
+   * real end. Set when the session is finished; it dates the next test and marks the set the gap is read
+   * from. Its reps are a true-failure number, so they are his gauge being measured, not a miss.
+   */
+  rirTest?: boolean;
   /** Story 22 (OBS-C76DE3): he ended this exercise early ("Done for this one"); `originalPrescription` has the sets left. */
   endedEarly?: boolean;
   /**

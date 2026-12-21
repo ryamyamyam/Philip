@@ -44,6 +44,8 @@ import { UnitSwitch } from '../SetupView';
 import { fmtIn, fmtRest } from '../units';
 import { useCoachReady } from '../../../hooks/useCoach';
 import { t22 } from '../../../i18n/s22';
+import { t33 } from '../../../i18n/s33';
+import { dueForTest } from '../../../lib/training/rirTest';
 import { useCheckinChunk } from '../useCheckinChunk';
 import { useWakeLock } from '../../../hooks/useWakeLock';
 import { lazyRetry } from '../../../lib/lazyRetry';
@@ -547,6 +549,10 @@ export function LiveSession({
   // Older in-progress sessions have no cardio yet: show the plan, store it on first edit.
   const cardio = session.cardio ?? plannedCardio(cycle.phase, program.treadmill?.scale ?? (program.weightUnit === 'lb' ? 'mph' : 'kmh'), cycle.cardioMin);
 
+  // Story 33 (PB-4.14, OBS-31490F): every few weeks the main lift's last work set is a test set, so his
+  // reps-in-reserve gauge gets measured against the real end instead of guessed at forever.
+  const mainEx = session.exercises.find((e) => e.slot === 'main');
+  const testDue = !session.editing && !!mainEx && dueForTest(sessions, mainEx.exerciseId, session.date);
   // Story 23: after a long session (or when fixing a log) the finish check asks when he left.
   const longRun = !session.editing && Date.now() - session.startedAt >= LEAVE_ASK_MIN * 60_000;
   const [endAt, setEndAt] = useState<number | null>(null);
@@ -559,6 +565,12 @@ export function LiveSession({
     const close = (s: WorkoutSession): WorkoutSession => {
       const done: WorkoutSession = { ...s, status: 'done', finishedAt };
       delete done.editing;
+      // Story 33 (PB-4.14): mark the set the gap is read from, and date the next test. Only if he logged it.
+      if (testDue) {
+        done.exercises = done.exercises.map((e) =>
+          e.slot === 'main' && e.actual.some((a) => a.done && a.reps !== null) ? { ...e, rirTest: true } : e,
+        );
+      }
       return done;
     };
     // The stored session, so the summary includes a set written a moment ago (Story 29).
@@ -684,7 +696,15 @@ export function LiveSession({
           extra={pairLine(i, ex)}
           onSwap={(to, keep) => swap(i, to, keep)}
           swapNudge={swapNudge === i}
-          notice={calNote?.index === i ? calNote.text : ex.slot === 'main' && mainLater ? t22('order.afterWork') : null}
+          notice={
+            calNote?.index === i
+              ? calNote.text
+              : testDue && ex.slot === 'main'
+                ? t33('cal.set.ask')
+                : ex.slot === 'main' && mainLater
+                  ? t22('order.afterWork')
+                  : null
+          }
           swapPreviewKg={(to) => swapPreview(i, to)}
           onCheckin={(order, flag, note, ask, reps) => void checkin(i, order, flag, note, ask, reps)}
           onMissed={(order, next) => missed(i, order, next)}

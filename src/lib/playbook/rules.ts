@@ -254,6 +254,21 @@ export const PB_WAVE = { weeks: 4, deloadWeek: 4, tmShare: 0.9 } as const;
  */
 export const PB_EFFORT = { fatiguePerSet: 1, controlShare: 0.9, maxRir: 5, hardMaxRir: 4, tolerance: 2, phaseIn: 0.5, rdlMinRir: 2 } as const;
 
+/**
+ * PB-4.14 (Story 33, OBS-31490F): calibrating his reps-in-reserve gauge. Lifters mis-read how close to
+ * failure they are, and under-predict reps left by about one rep, more so the further from failure
+ * (Halperin et al. 2022, Sports Med 52:377-390). A tip can't fix that; only taking a set to the real end
+ * and seeing the gap can. Every `testEveryWeeks` weeks one main lift's last work set is a test set, and
+ * what he gets is compared with the failure point his order implied (target reps + ordered RIR).
+ */
+export const PB_RIR = {
+  testEveryWeeks: 4,
+  /** Under this many reps of difference his gauge is good enough to leave alone. */
+  biasMinReps: 1,
+  /** Beyond this the set wasn't the test that was asked for (wrong weight, miscount), so say nothing. */
+  biasMaxReps: 12,
+} as const;
+
 /** PB-4.11: Epley reps to failure at a share of the lift's 1RM (0–1). */
 export const repsToFailure = (shareOf1Rm: number): number => (shareOf1Rm > 0 ? 30 * (1 / shareOf1Rm - 1) : Infinity);
 

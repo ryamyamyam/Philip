@@ -42,21 +42,30 @@ test('PB-4.12: the last work set asks for reps left; one tap logs it, a second k
   const ask = squat.getByTestId('rir-ask');
   await expect(ask).toBeVisible();
   await expect(ask).toContainText('How many more clean reps did you have?');
-  const two = ask.getByRole('radio', { name: '2 more' });
-  await two.click();
-  await expect(two).toHaveAttribute('aria-checked', 'true');
-  await expect(ask.getByRole('radio', { name: '5 or more' })).toHaveAttribute('aria-checked', 'false');
-  // Story 29 (D-052, item 1): a second tap no longer clears it; another number changes it.
-  await two.click();
-  await expect(two).toHaveAttribute('aria-checked', 'true');
+  // Story 33 (OBS-31490F): one yes/no at a time instead of naming a number. Two yeses then a no = 2 left.
+  await expect(ask.getByTestId('rir-question')).toHaveText('Could you have done one more clean rep?');
+  await ask.getByTestId('rir-yes').click();
+  await expect(ask.getByTestId('rir-question')).toHaveText('And 2 more?');
+  await ask.getByTestId('rir-yes').click();
+  await expect(ask.getByTestId('rir-question')).toHaveText('And 3 more?');
+  await ask.getByTestId('rir-no').click();
+  await expect(ask).toContainText('Logged: 2 left.');
+
+  // Changing it starts the ladder again; one no = none left.
+  await ask.getByTestId('rir-change').click();
+  await expect(ask.getByTestId('rir-question')).toHaveText('Could you have done one more clean rep?');
+  await ask.getByTestId('rir-no').click();
+  await expect(ask).toContainText('Logged: nothing left.');
 
   // Survives a reload (stored on the set).
-  await ask.getByRole('radio', { name: '1 more' }).click();
+  await ask.getByTestId('rir-change').click();
+  await ask.getByTestId('rir-yes').click();
+  await ask.getByTestId('rir-no').click();
   await page.waitForTimeout(300); // let the autosave land before the reload
   await page.reload();
   await tab(page, 'Home').click();
   await main(page).getByRole('button', { name: /^Workout/ }).click();
   await main(page).getByRole('button', { name: /(?:Today’s workout|Train today anyway)|Next workout|Resume:/ }).click();
-  await expect(main(page).getByRole('region', { name: 'Back squat', exact: true }).getByTestId('rir-ask').getByRole('radio', { name: '1 more' })).toHaveAttribute('aria-checked', 'true');
+  await expect(main(page).getByRole('region', { name: 'Back squat', exact: true }).getByTestId('rir-ask')).toContainText('Logged: 1 left.');
   await noHorizontalScroll(page);
 });

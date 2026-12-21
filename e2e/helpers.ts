@@ -81,9 +81,9 @@ export async function addManualFood(
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 
-/** Settings › Daily nutrition targets (Story 3). */
+/** Settings › Meal log › Daily nutrition targets (Story 3; the group is Story 33). */
 export async function openTargets(page: Page) {
-  await tab(page, 'Settings').click();
+  await openSettings(page);
   await page.getByRole('button', { name: 'Change daily nutrition targets' }).click();
   await expect(page.getByRole('heading', { name: 'Daily nutrition targets', level: 1 })).toBeVisible();
 }

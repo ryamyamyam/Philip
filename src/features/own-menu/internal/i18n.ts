@@ -9,7 +9,7 @@ export const ownStrings = {
   intro: 'You pick the moves today. I fill each one from last time with the next step. Change anything you like.',
   start: 'Start today’s workout',
   doneToday: 'Done today: {n} sets. Rest up, you earned it.',
-  philipOpen: 'Philip’s workout is still open. Switch back to Philip’s plan in Settings › Training to finish it.',
+  philipOpen: 'Philip’s workout is still open. Switch back to Philip’s plan in Settings › Workout to finish it.',
   recentTitle: 'Your last workouts',
   recentLine: '{date}: {list}',
   none: 'No workouts logged yet.',

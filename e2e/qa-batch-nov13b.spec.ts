@@ -30,17 +30,21 @@ test('OBS-C856D1: the top-left kg ⇄ lb switch is on every screen and is the Se
   await noHorizontalScroll(page);
 });
 
-test('OBS-46BCAD: Settings is Targets plus four collapsible groups, closed until tapped', async ({ page }) => {
+test('OBS-46BCAD: Settings is five collapsible groups, closed until tapped', async ({ page }) => {
   await fresh(page);
   await tab(page, 'Settings').click();
-  await expect(page.getByRole('button', { name: 'Change daily nutrition targets' })).toBeVisible();
   const groups = page.locator('details.settings-group');
-  await expect(groups).toHaveCount(4);
-  await expect(groups.locator('summary')).toHaveText(['Training', 'Philip & AI', 'Units, help & feedback', 'Your data']);
-  // Story 29 (D-052, item 6): the key sits in Philip's brain at the top, always open.
-  await expect(page.getByRole('region', { name: 'Philip’s brain' }).getByRole('textbox', { name: 'Gemini API key' })).toBeVisible();
+  await expect(groups).toHaveCount(5);
+  await expect(groups.locator('summary')).toHaveText(['Meal log', 'Workout', 'Philip & AI', 'Units, help & feedback', 'Your data']);
+  // Story 33 (owner, 2026-12-21): the targets and the brain moved into their groups, so Settings
+  // lands with nothing open.
+  await expect(page.getByRole('button', { name: 'Change daily nutrition targets' })).toBeHidden();
+  await expect(page.getByRole('region', { name: 'Philip’s brain' })).toBeHidden();
   await expect(page.getByRole('region', { name: 'Philip’s memory' })).toBeHidden();
-  await groups.filter({ hasText: 'Philip & AI' }).locator('summary').click();
+  await page.locator('#settings-meals').locator('> summary').click();
+  await expect(page.getByRole('button', { name: 'Change daily nutrition targets' })).toBeVisible();
+  await page.locator('#settings-ai').locator('> summary').click();
+  await expect(page.getByRole('region', { name: 'Philip’s brain' }).getByRole('textbox', { name: 'Gemini API key' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Philip’s memory' })).toBeVisible();
   // Open groups stay open when coming back.
   await tab(page, 'Home').click();

@@ -39,10 +39,11 @@ const ExtrasSettings = lazyRetry(() => import('../features/extras/ExtrasSettings
 const ImportHistory = lazyRetry(() => import('../features/history-import/ImportHistory'));
 
 /**
- * OBS-46BCAD: Settings in five blocks instead of ten. Targets stays open on top (the one used most); the
- * rest are collapsible groups, closed until tapped: Training · Philip & AI (photo analysis, cloud,
+ * OBS-46BCAD: Settings in a handful of blocks instead of ten, every one a collapsible group closed
+ * until tapped: Meal log (daily nutrition targets) · Workout · Philip & AI (brain, photo analysis,
  * memory) · Units, help & feedback · Your data (backup, delete all). Open groups stay open while the
- * app is running.
+ * app is running. Story 33 (owner, 2026-12-21): the brain and the targets moved into their groups
+ * and Training became Workout.
  */
 export default function SettingsView() {
   return (
@@ -51,12 +52,14 @@ export default function SettingsView() {
         <h1>{t('settings.title')}</h1>
       </header>
       <div className="stack">
-        <BrainCard />
-        <TargetsLink />
+        <SettingsGroup id="settings-meals" title={t('settings.group.meals')}>
+          <TargetsLink />
+        </SettingsGroup>
         <SettingsGroup id="settings-training" title={t('training.title')}>
           <TrainingSettings />
         </SettingsGroup>
         <SettingsGroup id="settings-ai" title={t('settings.group.ai')}>
+          <BrainCard />
           <section className="stack-sm settings-sub" aria-labelledby="photo-h">
             <h3 id="photo-h">{t('settings.photoTitle')}</h3>
             <p className="small">{t('settings.photoNote')}</p>
@@ -93,8 +96,8 @@ function BrainCard() {
     if (takeSettingsFocus() === 'brain') ref.current?.scrollIntoView?.({ block: 'start' });
   }, []);
   return (
-    <section ref={ref} id="settings-brain" className="card stack-sm" aria-labelledby="brain-h">
-      <h2 id="brain-h">{t('brain.title')}</h2>
+    <section ref={ref} id="settings-brain" className="stack-sm settings-sub" aria-labelledby="brain-h">
+      <h3 id="brain-h">{t('brain.title')}</h3>
       <p className="num" role="status" data-testid="brain-status">
         {ready ? t(ready === 'cloud' ? 'brain.cloud' : ready === 'device' ? 'brain.device' : 'brain.off') : ''}
       </p>
@@ -112,8 +115,8 @@ function TargetsLink() {
   const plans = useTargetPlans();
   const current = plans ? planForDate(plans, todayYmd()) : null;
   return (
-    <section className="card stack-sm" aria-labelledby="targets-h">
-      <h2 id="targets-h">{t('targets.pageTitle')}</h2>
+    <section className="stack-sm settings-sub" aria-labelledby="targets-h">
+      <h3 id="targets-h">{t('targets.pageTitle')}</h3>
       <p className="subtle num">
         {current
           ? t('settings.targetsSummary', { kcal: fmtKcal(current.calories), p: fmtG(current.proteinG), f: fmtG(current.fatG), c: fmtG(current.carbsG) })

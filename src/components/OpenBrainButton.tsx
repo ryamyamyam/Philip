@@ -16,6 +16,8 @@ export function OpenBrainButton({ before }: { before?: () => void }) {
         before?.();
         const card = document.getElementById('settings-brain');
         if (card) {
+          // Story 33: the card lives in the Philip & AI group; open it or the scroll lands on nothing.
+          card.closest('details')?.setAttribute('open', '');
           card.scrollIntoView?.({ block: 'start' });
           card.setAttribute('data-flash', '');
           window.setTimeout(() => card.removeAttribute('data-flash'), 1500);

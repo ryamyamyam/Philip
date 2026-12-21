@@ -3,7 +3,12 @@
  * lazy screens so other screens can open a group before navigating there. Story 18 (D-041): Progress
  * uses the same groups and the same rule (closed until tapped, open while the app runs).
  */
-export type SettingsGroupId = 'settings-training' | 'settings-ai' | 'settings-app' | 'settings-data';
+export type SettingsGroupId =
+  | 'settings-meals'
+  | 'settings-training'
+  | 'settings-ai'
+  | 'settings-app'
+  | 'settings-data';
 export type ProgressGroupId = 'progress-body' | 'progress-strength' | 'progress-goals' | 'progress-estimate';
 export type GroupId = SettingsGroupId | ProgressGroupId;
 
@@ -19,6 +24,9 @@ export type SettingsCardId = 'brain';
 let focusCard: SettingsCardId | null = null;
 export function focusSettingsCard(id: SettingsCardId): void {
   focusCard = id;
+  // Story 33: the brain sits inside Philip & AI, so that group has to be open before Settings
+  // renders -- otherwise the card would be scrolled to while the group still hides it.
+  if (id === 'brain') openSettingsGroups.add('settings-ai');
 }
 export function takeSettingsFocus(): SettingsCardId | null {
   const id = focusCard;

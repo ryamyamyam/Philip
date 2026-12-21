@@ -453,7 +453,7 @@ export const en = {
   'strength.legendEst': 'Estimated 1RM, best set of the week',
   'strength.prLabel': '{lift}: PR entered {pr} ({date}).',
   'strength.estLabel': 'Latest estimate {est} ({date}), {weeks} weeks logged.',
-  'training.title': 'Training',
+  'training.title': 'Workout',
   'training.setUp': 'Set up training',
   'training.retest': 'Re-test a lift',
   'training.retestHint': 'Work up to one heavy set of 3 to 10 reps with 2 left in the tank. That sets a new training max from this cycle on.',

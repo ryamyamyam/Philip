@@ -176,7 +176,8 @@ test.describe('Workout T-014: briefing, plan, strength, settings', () => {
     await expect(squat.locator('rect[data-dot="model"]')).toHaveCount(1);
 
     await openSettings(page);
-    const training = main(page).getByRole('region', { name: 'Training' });
+    // Story 33: the Settings group is called Workout.
+    const training = main(page).getByRole('region', { name: 'Workout' });
     await training.getByRole('radio', { name: 'Bench' }).click();
     await training.getByRole('textbox', { name: 'Weight (kg)' }).fill('90');
     await training.getByRole('textbox', { name: 'Reps' }).fill('5');

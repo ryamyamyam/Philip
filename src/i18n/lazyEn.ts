@@ -64,6 +64,7 @@ export const lazyStrings = {
   'settings.data': 'Your data',
   'settings.backup': 'Backup & restore',
   'settings.group.ai': 'Philip & AI',
+  'settings.group.meals': 'Meal log',
   'settings.group.app': 'Units, help & feedback',
   'settings.dataNote': 'Everything is stored only on this device. Back up regularly — deleting Safari website data or the home-screen app removes it.',
   'settings.export': 'Export backup',

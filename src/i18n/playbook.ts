@@ -12,7 +12,7 @@ export const playbookStrings = {
   'pb.lineNone': 'Your plan already follows my playbook. Nothing had to move.',
   'pb.lineManual': 'Your targets are your own typed numbers, so I left them exactly as they are.',
   'pb.years.title': 'How long have you lifted consistently?',
-  'pb.years.why': 'It sets how fast a bulk should go (PB-2.3): newer lifters grow faster. Asked once; change it in Settings › Training.',
+  'pb.years.why': 'It sets how fast a bulk should go (PB-2.3): newer lifters grow faster. Asked once; change it in Settings › Workout.',
   'pb.years.lt1': 'Under 1 year',
   'pb.years.1to3': '1 to 3 years',
   'pb.years.gt3': 'Over 3 years',

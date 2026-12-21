@@ -30,8 +30,8 @@ const ex = (over: Partial<SessionExercise> = {}, reps = 12): SessionExercise => 
   note: '',
   prescription: [order(0, 5, 0, 'warmup'), order(1, 12, 1)],
   actual: [
-    { order: 0, kg: 60, reps: 5, done: true },
-    { order: 1, kg: 100, reps, done: true },
+    { order: 0, kg: 60, reps: 5, done: true, pain: false, copiedFromOrder: false },
+    { order: 1, kg: 100, reps, done: true, pain: false, copiedFromOrder: false },
   ],
   ...over,
 });

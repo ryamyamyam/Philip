@@ -795,8 +795,13 @@ button {
   background: var(--color-surface-2);
   border-radius: var(--radius-md);
 }
-/* iOS Safari renders date inputs with their own width/height and centered text; normalize it. */
-.input-date {
+/* iOS Safari renders date and time inputs with their own width/height and centered text; normalize it.
+   Story 33: keyed off the type as well as the class. The class was missed on the newer controls ("When
+   did you start lifting?", Log a PR, the reminder times), so the native control kept its intrinsic
+   min-width, grew past the panel and the panel's own border cut straight through the box. */
+.input-date,
+.input[type='date'],
+.input[type='time'] {
   -webkit-appearance: none;
   appearance: none;
   display: block;
@@ -805,11 +810,15 @@ button {
   text-align: left;
   line-height: calc(var(--touch) - 2 * var(--space-2) - 2px);
 }
-.input-date::-webkit-date-and-time-value {
+.input-date::-webkit-date-and-time-value,
+.input[type='date']::-webkit-date-and-time-value,
+.input[type='time']::-webkit-date-and-time-value {
   text-align: left;
   margin: 0;
 }
-.input-date::-webkit-datetime-edit {
+.input-date::-webkit-datetime-edit,
+.input[type='date']::-webkit-datetime-edit,
+.input[type='time']::-webkit-datetime-edit {
   padding: 0;
 }
 .error-detail {

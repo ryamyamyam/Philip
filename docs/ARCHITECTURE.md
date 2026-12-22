@@ -402,3 +402,13 @@ These are the seams that keep parallel work safe. Changing any of them is an arc
 - `src/features/history-import/` (public: `parse.ts`, `store.ts`, `summary.ts`, `labels.ts`, `ImportHistory.tsx` lazy in Settings › Backup, `PastTraining.tsx` in Progress › Strength). `StrengthPanel` draws the "All-time best" line (`data-line="best"`).
 - Data: `WorkoutSession.fit`, `SessionExercise.feltOff`, `ImportedHistory` in `meta` `historyImport`; backup `training.history` (`lib/training/backup/history.ts`, `io.ts#restoreHistory`). All optional; schemaVersion 1.
 
+## Story 33 (D-056)
+- **Settings** is five collapsible groups, nothing open on landing: Meal log (the targets link) · Workout (`training.title`, renamed) · Philip & AI (the brain card, photo note, memory) · Units, help & feedback · Your data. `settingsGroups.ts` adds `settings-meals`; `focusSettingsCard('brain')` opens `settings-ai`, and `OpenBrainButton` opens the card's `<details>` before scrolling.
+- **Reps left (PB-4.12 update):** `views/workout/RirAsk.tsx` is a yes/no ladder (`i18n/s33rir.ts`), same stored 0–5.
+- **Calibration set (PB-4.14):** `lib/training/rirTest.ts` (`dueForTest`, `lastTestDate`) decides it in `LiveSession` and marks `SessionExercise.rirTest` at finish; `lib/training/rirGap.ts` (`testGap`, `biasVerdict`, `testedExercise`) is read by the lazy summary line. `PB_RIR` in `rules.ts`; instruction in `i18n/s33session.ts`.
+- **Treadmill (OBS-AEAF05):** `Treadmill.calibration` (`speedRatio`, measured/from mph, date). `treadmill.ts` splits `dialMph` (model) from `settingToMph` (model × ratio) and adds `measuredMph`, `calibrateSpeed`, `CALIBRATION`; `parseTreadmillRead` takes the stored machine so a re-read keeps it. UI in `CardioCard` (`i18n/s33cardio.ts`); backup `treadmillCalibration` in `backup/program.ts`.
+- **Carry the weight (OBS-098875):** `ExerciseCard` asks after an off-order logged set; panel is `views/workout/Story33.tsx#CarryAsk` (lazy).
+- **Last week vs this week (OBS-31567E):** `lib/strength/e1rm.ts#lastWeekLines` returns what he did and what was ordered; `StrengthStrip` labels them and shows the order when they differ.
+- **QA module:** the correction box sits under "Original words"; prompt heading "Correction or extra detail the user added later". `originalText` stays immutable.
+- **CSS:** the iOS date normalisation is keyed off `[type='date']` / `[type='time']`, not only `.input-date`.
+- **Budgets:** new words and panels in their own chunks (`s33*`, `Story33.tsx`, `rirGap.ts`) to keep the workout chunk inside D-030. It sits at exactly 30.0/30 KB gzip.

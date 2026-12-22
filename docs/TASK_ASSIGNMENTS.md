@@ -55,6 +55,8 @@ Statuses: **Proposed** → **In progress** → **Ready for owner review** → **
 
 ## Entry template
 
+- **T-039 Story 33 (QA batch on 0.32.1):** built on `story-33`, 0.33.1. Unit 945/945, typecheck, build, size ok (workout chunk 30.0/30). WebKit on the Mac and the owner's review pending. Open: the correction-vs-reps engine rule (D-056 item 5) and editable original words (item 6) both wait on the owner.
+
 ```
 ### T-0XX — <feature name>
 - **Role:** Core | Feature | QA | PM

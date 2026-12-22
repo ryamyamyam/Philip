@@ -34,6 +34,7 @@ When a story ships, add **one line** here (version, D-ID, a few words, state). D
 | 31.2 | 0.31.2 | D-054 add. | Record follows TM steps, strength date on charts, cycle-1 TM fix, unrated fallback, protein 2.0, Gemini relay, goal pace block, deload blue | Built on `story-31.2`; WebKit on the Mac pending; Worker deploy needed |
 | 31 | 0.31.1 | D-054 | Record chart, several photos, QA order, unit switch, Talk to Philip fixes | Merged into `main`; WebKit 176 passed, 7 skipped, 0 failed |
 | 32 | 0.32.1 | D-055 | Past training import, all-time best line, time fit, Low battery, "Didn't feel it here", pain line | Built on `story-32`; WebKit on the Mac pending |
+| 33 | 0.33.1 | D-056 | QA batch on 0.32.1: reps-left ladder + calibration set, treadmill measured, carry-the-weight ask, honest last-week line, Settings regrouped | Built on `story-33`; WebKit on the Mac pending |
 
 ## Open verification
 

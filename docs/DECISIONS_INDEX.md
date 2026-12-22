@@ -62,3 +62,4 @@ When you add a decision, add its full entry to DECISIONS.md **and** one line her
 - D-054 — Story 31: record chart, several photos, QA order, unit switch, Talk to Philip fixes (0.31.1)
 - D-054 addendum — Story 31.2: record follows TM steps, strength date on the charts, cycle-1 TM fix, unrated fallback, protein 2.0, Gemini relay, goal pace block, deload blue (0.31.2)
 - D-055 — Story 32: past training import, time fit, Low battery, "Didn't feel it here", pain line (0.32.1)
+- D-056 — Story 33: reps-left ladder + calibration set (PB-4.14), treadmill measured, carry-the-weight ask, honest last-week line, Settings regrouped (0.33.1)

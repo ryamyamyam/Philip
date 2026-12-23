@@ -1088,9 +1088,12 @@ details.pm-panel > summary.pm-panel-head:focus-visible {
   bottom: auto;
 }
 .pm-tour-portrait {
+  /* D-057: a 128x112 portrait, not the old full body — keep it clear of the dialog's left frame. */
   position: relative;
   z-index: 1;
+  align-self: end;
   margin-right: calc(-1 * var(--space-2));
+  margin-bottom: calc(-1 * var(--space-1));
   filter: drop-shadow(var(--space-0-5) 0 0 var(--color-ink));
 }
 .pm-tour-dialog {

@@ -235,7 +235,7 @@ export default function UpdateGoalsSheet() {
   return (
     <Sheet title={tg('upd.title')} onClose={closeSheet} full footer={showReview ? footer() : undefined}>
       <div className="stack goal-sheet upd-sheet">
-        <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose="point-up" framing="bust" scale={2} className="pm-dialog-portrait" />}>
+        <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose="point-up" scale={1} className="pm-dialog-portrait" />}>
           {line}
         </DialogBar>
         {showReview && !confirming && (ready as GoalProposalRecord).outside && <OutsideTag />}

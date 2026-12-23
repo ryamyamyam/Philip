@@ -35,9 +35,13 @@ When a story ships, add **one line** here (version, D-ID, a few words, state). D
 | 31 | 0.31.1 | D-054 | Record chart, several photos, QA order, unit switch, Talk to Philip fixes | Merged into `main`; WebKit 176 passed, 7 skipped, 0 failed |
 | 32 | 0.32.1 | D-055 | Past training import, all-time best line, time fit, Low battery, "Didn't feel it here", pain line | Built on `story-32`; WebKit on the Mac pending |
 | 33 | 0.33.1 | D-056 | QA batch on 0.32.1: reps-left ladder + calibration set, treadmill measured, carry-the-weight ask, honest last-week line, Settings regrouped | Built on `story-33`; WebKit on the Mac pending |
+| 34 | 0.34.1 | D-057 | Sharper Philip, portraits drawn to size, same budget: 8 portraits at their final framing, no crop, tour uses the portrait (closes T-018). **+ Story 34.1 in the same commit:** the 12 pre-existing Chromium failures, 8 causes — service-worker `Vary`, cold-offline crash, two lost writes, two forms ahead of their data, four flaky specs | Built in the chat session; unit 945/945, typecheck/build/size; Chromium 189/189; WebKit 181 passed, 7 skipped, 1 known parallel flake (`story29` crash safety, passes at 1 worker). Ready to commit |
 
 ## Open verification
 
+- **The 12 pre-existing Chromium failures are fixed** (Story 34.1, in the 0.34.1 commit; causes in D-057). Worth re-checking after the next few stories that the suite stays at 0 failed: the cluster built up because "known failing" was accepted without a cause from Story 26 on.
+- **Budget:** largest lazy chunk **26.3 / 30 KB** after Story 34.1 split the finish screens out of the workout chunk; precache 1099 / 1435. Both comfortable again.
+- **WebKit at 5 workers:** `story29` "crash safety" fails there and passes at 1 worker (reload + a fresh chunk fetch inside a 5 s wait). Re-check at 1 worker before treating it as a bug.
 - Real-iPhone checklist (T-003): install, offline launch, camera, share sheet, Dynamic Type, VoiceOver.
 - Live Gemini key (T-004): photo, text, invalid key, rate limit.
 - Worker redeploy for `/health` (Story 28).

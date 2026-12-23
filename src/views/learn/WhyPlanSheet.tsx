@@ -37,7 +37,7 @@ export default function WhyPlanSheet({ phase: asked }: { phase?: Phase }) {
   return (
     <Sheet title={tl('learn.title')} onClose={closeSheet} full>
       <div className="stack why-plan">
-        <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose="point-up" framing="bust" scale={2} className="pm-dialog-portrait" />}>
+        <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose="point-up" scale={1} className="pm-dialog-portrait" />}>
           {tl('learn.line')}
         </DialogBar>
 

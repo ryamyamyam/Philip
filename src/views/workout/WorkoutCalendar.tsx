@@ -224,7 +224,7 @@ export function WorkoutCalendar({ sessions, state, program, cycle, tmHistory, pr
 }
 
 const Philip = ({ pose, children }: { pose: Parameters<typeof GymCharacter>[0]['pose']; children: React.ReactNode }) => (
-  <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose={pose} framing="bust" scale={2} className="pm-dialog-portrait" />}>
+  <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose={pose} scale={1} className="pm-dialog-portrait" />}>
     {children}
   </DialogBar>
 );

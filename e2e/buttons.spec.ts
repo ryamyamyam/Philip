@@ -180,7 +180,13 @@ test(`every enabled button works: ${group}`, async ({ page }) => {
       page.on('download', onSide);
       page.on('popup', onSide);
       await btn.click({ timeout: 3000 }).catch(() => undefined);
-      await page.waitForTimeout(300);
+      // Story 34.1: wait for the screen to change rather than a flat 300 ms. A view that reads Dexie and
+      // then renders (the QA inbox lists) could take longer than that on a slower machine, and a button
+      // that had simply not finished opening was reported as dead.
+      for (let waited = 0; waited < 1500; waited += 100) {
+        await page.waitForTimeout(100);
+        if ((await fingerprint(page)) !== before) break;
+      }
       page.off('filechooser', onSide);
       page.off('download', onSide);
       page.off('popup', onSide);

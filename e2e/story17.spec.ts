@@ -92,8 +92,17 @@ test('AC 10 (Story 18): today’s line on Home is the Strength card only, window
 
 test('AC 1–2: moving today’s workout to Saturday moves the gym-day food with it, this week only', async ({ page }) => {
   await setUp(page);
-  const plans = await readStore<{ id: number; weekdayOverrides: Record<string, { calories: number }> | null; inputsSnapshot: Record<string, unknown> | null }>(page, 'targetPlans');
-  const plan = plans.sort((a, b) => b.id - a.id)[0]!;
+  // Story 34.1: setUp's plan row is written asynchronously, so read until it is there rather than once
+  // (an empty read made this fail as "cannot read inputsSnapshot of undefined" on a slower machine).
+  type PlanRow = { id: number; weekdayOverrides: Record<string, { calories: number }> | null; inputsSnapshot: Record<string, unknown> | null };
+  let plan!: PlanRow;
+  await expect
+    .poll(async () => {
+      const plans = await readStore<PlanRow>(page, 'targetPlans');
+      plan = plans.sort((a, b) => b.id - a.id)[0]!;
+      return plans.length;
+    })
+    .toBeGreaterThan(0);
   expect(plan.inputsSnapshot?.carbDays).toBe(true);
   const tue = plan.weekdayOverrides!['2']!.calories; // Tuesday: a gym day on Philip's pick
   const sun = plan.weekdayOverrides!['0']!.calories; // Sunday: a rest day

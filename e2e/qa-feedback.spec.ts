@@ -38,7 +38,9 @@ async function capture(page: Page, text: string, opts: { type?: string; feature?
   await panel.getByLabel('What did you notice?').fill(text);
   if (opts.type) await panel.getByRole('button', { name: opts.type, exact: true }).click();
   await panel.getByRole('button', { name: 'Save observation' }).click();
-  await expect(panel.getByText(/Saved “/)).toBeVisible();
+  // Story 34.1: wait for THIS save. The notice stays up from the previous capture, so a bare /Saved “/
+  // matched the old one straight away and the next capture clicked Save while it still read "Saving…".
+  await expect(panel.getByText(new RegExp(`Saved “${text.slice(0, 24).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`))).toBeVisible();
   // OBS-A09A21: Feature or screen is no longer on the capture form; it's set on the detail screen.
   if (opts.feature !== undefined) {
     await panel.getByRole('button', { name: 'open it' }).click();

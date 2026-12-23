@@ -41,6 +41,9 @@ test.describe('Home (Story 5, T-011)', () => {
       await fresh(page, { at: 'home' });
       await setManualTargets(page, { calories: '2400', protein: '150', fat: '70', carbs: '280' });
       await tab(page, 'Home').click();
+      // Story 34.1: measure the settled screen. Home reads its cards from live queries, so measuring the
+      // moment the tab changes could catch a half-filled layout on a slower machine (3 flaky failures).
+      await expect(home(page).getByRole('button', { name: /^Meal log/ })).toContainText('2,400 kcal left');
       await noHorizontalScroll(page);
       const overflow = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
       expect(overflow).toBeLessThanOrEqual(0);

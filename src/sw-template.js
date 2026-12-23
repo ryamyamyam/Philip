@@ -38,13 +38,16 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE).then((c) => c.put('./', copy));
           return res;
         })
-        .catch(() => caches.match('./').then((r) => r || Response.error())),
+        .catch(() => caches.match('./', { ignoreVary: true }).then((r) => r || Response.error())),
     );
     return;
   }
 
+  // Story 34.1: ignoreVary. The dev/preview server answers with `Vary: Origin`, and a module import from
+  // the page carries a different Origin header than the request the install stored, so a precached chunk
+  // never matched and the fetch fell through to the network — the app broke on a cold offline start.
   event.respondWith(
-    caches.match(req).then(
+    caches.match(req, { ignoreVary: true }).then(
       (cached) =>
         cached ||
         fetch(req).then((res) => {

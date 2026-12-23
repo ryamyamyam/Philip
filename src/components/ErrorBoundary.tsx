@@ -3,8 +3,12 @@ import { t } from '../i18n';
 import { ActionButton } from './ActionButton';
 
 interface Props {
-  /** `session`: the workout screen, where the fallback says the ticked sets are saved. */
-  where?: 'app' | 'session';
+  /**
+   * `session`: the workout screen, where the fallback says the ticked sets are saved.
+   * `background`: Story 34.1 — a component nobody looks at (the watchers). It renders nothing on an error,
+   * so a chunk it cannot load (a cold offline start) never takes the whole app down with it.
+   */
+  where?: 'app' | 'session' | 'background';
   children: ReactNode;
 }
 
@@ -32,6 +36,7 @@ export class ErrorBoundary extends Component<Props, State> {
   render(): ReactNode {
     const { error, details } = this.state;
     if (!error) return this.props.children;
+    if (this.props.where === 'background') return null;
     return (
       <div className="view error-fallback" role="alert">
         <div className="banner banner-danger">

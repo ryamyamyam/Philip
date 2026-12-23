@@ -98,17 +98,26 @@ export function App() {
   }, []);
   const endTour = useCallback(
     (how: TourEnd) => {
-      setTourCtx(null);
+      // Story 34.1: write first, hide second. Hiding on React state alone and letting the writes run
+      // unawaited lost them to a reload a moment later, so Skip did not stick (e2e, and a real user who
+      // closes the app straight after skipping).
       if (how === 'setTargets') {
         // Not the end (owner feedback, Nov 5): pause, and resume at the next line back on Home or Meal log.
-        void setMeta(META.tutorialStep, nextStep.current);
-        navigate('targets');
+        // finally, not then: a failed write must never leave the tour stuck open.
+        void setMeta(META.tutorialStep, nextStep.current).finally(() => {
+          setTourCtx(null);
+          navigate('targets');
+        });
         return;
       }
-      setTourEnded(true);
-      void setMeta(META.tutorialSeenAt, Date.now());
-      void setMeta(META.tutorialStep, null);
-      void setMeta(META.tutorialFocus, null);
+      void Promise.all([
+        setMeta(META.tutorialSeenAt, Date.now()),
+        setMeta(META.tutorialStep, null),
+        setMeta(META.tutorialFocus, null),
+      ]).finally(() => {
+        setTourCtx(null);
+        setTourEnded(true);
+      });
     },
     [navigate],
   );
@@ -160,10 +169,13 @@ export function App() {
               onFocus={onTourFocus}
             />
           )}
-          <Suspense fallback={null}>
-            <PlaybookWatcher busy={!!sheet || showTour || seenAt === null} />
-            <GoalWatcher busy={!!sheet || showTour || seenAt === null} />
-          </Suspense>
+          {/* Story 34.1: background only — if their chunk cannot load, the app carries on without them. */}
+          <ErrorBoundary where="background">
+            <Suspense fallback={null}>
+              <PlaybookWatcher busy={!!sheet || showTour || seenAt === null} />
+              <GoalWatcher busy={!!sheet || showTour || seenAt === null} />
+            </Suspense>
+          </ErrorBoundary>
           <QaFeedback config={qaFeedbackConfig} />
         </div>
       </ToastProvider>

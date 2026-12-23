@@ -63,7 +63,7 @@ export const TUTORIAL_STEPS: readonly TourStep[] = [
   { id: 'homeWorkout', textKey: 'tutorial.homeWorkout', pose: 'flex', screen: 'home', anchor: 'home-workout', when: always },
   // Story 29: the workout's Start button only exists after setup, so the line points at the Workout card.
   { id: 'trainStart', textKey: 'tutorial.trainStart', pose: 'point-down-smirk', screen: 'home', anchor: 'home-workout', when: training },
-  { id: 'trainProgress', textKey: 'tutorial.trainProgress', pose: 'point-down-cheer', screen: 'home', anchor: 'tab-progress', when: training },
+  { id: 'trainProgress', textKey: 'tutorial.trainProgress', pose: 'flex', screen: 'home', anchor: 'tab-progress', when: training },
   { id: 'trainBye', textKey: 'tutorial.bye', pose: 'fist-pump', screen: 'home', anchor: null, when: training },
   { id: 'phase', textKey: 'tutorial.phase', pose: 'point-up', screen: 'home', anchor: 'phase-chip', when: food },
   // No anchor: the Meal log is still loading when this line starts.
@@ -73,9 +73,9 @@ export const TUTORIAL_STEPS: readonly TourStep[] = [
   { id: 'noTarget', textKey: 'tutorial.noTarget', pose: 'cross-unimpressed', screen: 'meals', anchor: 'calories-empty', when: (c) => food(c) && !c.hasTarget, choices: ['setTargets', 'later'] },
   { id: 'photo', textKey: 'tutorial.photo', pose: 'phone', screen: 'meals', anchor: 'photo', when: food },
   { id: 'type', textKey: 'tutorial.type', pose: 'point-down-smirk', screen: 'meals', anchor: 'type', when: food },
-  { id: 'dialog', textKey: 'tutorial.dialog', pose: 'point-down-warm', screen: 'meals', anchor: 'dialog', when: (c) => food(c) && c.hasTarget },
-  { id: 'progress', textKey: 'tutorial.progress', pose: 'point-down-cheer', screen: 'meals', anchor: 'tab-progress', when: food },
-  { id: 'key', textKey: 'tutorial.key', pose: 'hair-flick', screen: 'meals', anchor: 'tab-settings', when: (c) => food(c) && !c.hasKey },
+  { id: 'dialog', textKey: 'tutorial.dialog', pose: 'point-down-smirk', screen: 'meals', anchor: 'dialog', when: (c) => food(c) && c.hasTarget },
+  { id: 'progress', textKey: 'tutorial.progress', pose: 'flex', screen: 'meals', anchor: 'tab-progress', when: food },
+  { id: 'key', textKey: 'tutorial.key', pose: 'cross-smug', screen: 'meals', anchor: 'tab-settings', when: (c) => food(c) && !c.hasKey },
   { id: 'bye', textKey: 'tutorial.bye', pose: 'fist-pump', screen: 'meals', anchor: null, when: food },
 ];
 

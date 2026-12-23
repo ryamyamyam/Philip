@@ -52,7 +52,8 @@ import { lazyRetry } from '../../../lib/lazyRetry';
 import '../../../i18n/lazyEn';
 import { LIFT_KEY, exName } from './shared';
 import { planFor, useBodyWeightKg } from './StartScreen';
-import { FinishCheck } from './Finish';
+// Story 34.1 budget: lazy, so the finish screens are their own chunk (still precached).
+const FinishCheck = lazyRetry(() => import('./Finish').then((m) => ({ default: m.FinishCheck })));
 
 /**
  * Story 8 (battery): a clock that ticks every `ms`, only while the page is visible, and catches up
@@ -581,6 +582,7 @@ export function LiveSession({
   const [checking, setChecking] = useState(false);
   if (checking) {
     return (
+      <Suspense fallback={null}>
       <FinishCheck
         session={session}
         unit={unit}
@@ -607,6 +609,7 @@ export function LiveSession({
           window.scrollTo({ top: 0 });
         }}
       />
+      </Suspense>
     );
   }
 
@@ -629,7 +632,7 @@ export function LiveSession({
         <UnitSwitch value={unit} onChange={setUnit} label={t('session.unitFirst')} />
       </header>
       {over && (
-        <DialogBar speaker={t('coach.speaker')} live portrait={<GymCharacter pose="phone" framing="bust" scale={2} className="pm-dialog-portrait" />}>
+        <DialogBar speaker={t('coach.speaker')} live portrait={<GymCharacter pose="phone" scale={1} className="pm-dialog-portrait" />}>
           {t('session.overTime')}
         </DialogBar>
       )}

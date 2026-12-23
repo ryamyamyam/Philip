@@ -58,18 +58,39 @@ test.describe('Efficiency budgets (Story 8)', () => {
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
     await page.goto('./');
     await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
-    const t = await page.evaluate(() => {
-      const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming;
-      const fcp = performance.getEntriesByName('first-contentful-paint')[0];
-      const res = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
-      return {
-        fcpMs: Math.round(fcp?.startTime ?? -1),
-        domContentLoadedMs: Math.round(nav.domContentLoadedEventEnd),
-        loadMs: Math.round(nav.loadEventEnd),
-        jsRequests: res.filter((r) => r.name.endsWith('.js')).length,
-        transferKb: Math.round(res.reduce((s, r) => s + (r.encodedBodySize || 0), 0) / 1024),
-      };
-    });
+    // Story 34.1: wait for the paint entry instead of reading once. toBeVisible() only means the element
+    // has a box; the first-contentful-paint entry can reach the timeline a moment later, and a single read
+    // then returns nothing (seen as fcpMs -1 on the Mac, 2026-12-23). Still fails if it never arrives.
+    const t = await page.evaluate(
+      () =>
+        new Promise<{ fcpMs: number; domContentLoadedMs: number; loadMs: number; jsRequests: number; transferKb: number }>((resolve) => {
+          const fcpNow = () => performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? null;
+          const done = (startTime: number | null) => {
+            const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming;
+            const res = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
+            resolve({
+              fcpMs: Math.round(startTime ?? -1),
+              domContentLoadedMs: Math.round(nav.domContentLoadedEventEnd),
+              loadMs: Math.round(nav.loadEventEnd),
+              jsRequests: res.filter((r) => r.name.endsWith('.js')).length,
+              transferKb: Math.round(res.reduce((s, r) => s + (r.encodedBodySize || 0), 0) / 1024),
+            });
+          };
+          const first = fcpNow();
+          if (first !== null) return done(first);
+          const obs = new PerformanceObserver(() => {
+            const v = fcpNow();
+            if (v === null) return;
+            obs.disconnect();
+            done(v);
+          });
+          obs.observe({ type: 'paint', buffered: true });
+          setTimeout(() => {
+            obs.disconnect();
+            done(fcpNow());
+          }, 5000);
+        }),
+    );
     console.log('PERF ' + JSON.stringify({ label: 'cold-start', ...t }));
     expect(t.fcpMs).toBeGreaterThan(0);
     expect(t.fcpMs).toBeLessThan(BUDGET.coldFcpMs);

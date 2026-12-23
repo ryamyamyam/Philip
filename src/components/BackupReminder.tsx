@@ -57,9 +57,10 @@ export function BackupReminder() {
     dismissedThisSession = true;
     setDismissed(true);
   };
+  // Story 34.1: persist the snooze before the pop-up goes, so a reload straight after keeps it shut.
   const later = () => {
-    close();
-    void setMeta(META.backupReminderSnoozedAt, Date.now());
+    // finally, not then: a failed write must still close the pop-up.
+    void setMeta(META.backupReminderSnoozedAt, Date.now()).finally(close);
   };
 
   useEffect(() => {

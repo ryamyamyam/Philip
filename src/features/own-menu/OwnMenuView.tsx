@@ -35,7 +35,7 @@ export default function OwnMenuView({ program, sessions }: { program: TrainingPr
   const unit: PlateUnit = program.weightUnit;
   if (open && !open.own) {
     return (
-      <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose="phone" framing="bust" scale={2} className="pm-dialog-portrait" />}>
+      <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose="phone" scale={1} className="pm-dialog-portrait" />}>
         {to('philipOpen')}
       </DialogBar>
     );
@@ -45,7 +45,7 @@ export default function OwnMenuView({ program, sessions }: { program: TrainingPr
   const recent = sessions.filter((s) => s.own && s.status === 'done').sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
   return (
     <div className="stack own">
-      <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose="cross-smug" framing="bust" scale={2} className="pm-dialog-portrait" />}>
+      <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose="cross-smug" scale={1} className="pm-dialog-portrait" />}>
         {doneToday.length ? to('doneToday', { n: doneToday.reduce((n, s) => n + doneSets(s), 0) }) : to('intro')}
       </DialogBar>
       {!doneToday.length && (

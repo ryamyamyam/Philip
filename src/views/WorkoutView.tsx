@@ -77,7 +77,7 @@ export default function WorkoutView({ plan = false }: { plan?: boolean }) {
           <PlanView program={program} cycle={cycle} sessions={sessions} tmHistory={tmHistory} choices={choiceMap} />
         </Suspense>
       ) : loaded ? (
-        <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose="phone" framing="bust" scale={2} className="pm-dialog-portrait" />}>
+        <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose="phone" scale={1} className="pm-dialog-portrait" />}>
           {t('plan.noCycle')}
         </DialogBar>
       ) : null;

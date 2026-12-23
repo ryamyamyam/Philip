@@ -98,7 +98,7 @@ export default function PlaybookSheet({ kind = 'playbook' }: { kind?: UpdateKind
       }
     >
       <div className="stack playbook-sheet">
-        <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose="point-up" framing="bust" scale={2} className="pm-dialog-portrait" />}>
+        <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose="point-up" scale={1} className="pm-dialog-portrait" />}>
           {line}
         </DialogBar>
 

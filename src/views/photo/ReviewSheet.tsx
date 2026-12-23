@@ -211,7 +211,10 @@ export default function ReviewSheet(props: Props) {
               {mealNameError && <span className="field-error">{t('error.nameRequired')}</span>}
             </div>
           )}
-          {(props.savedMealId || asMeal) && (
+          {/* Story 34.1: for a saved meal, wait for its record before offering the tick. It used to render
+              unchecked while the live query was still reading, so a tap in that window was read against the
+              wrong state and the real value overwrote it a moment later. */}
+          {((props.savedMealId && savedMeals !== undefined) || (!props.savedMealId && asMeal)) && (
             <label className="checkbox-row">
               <input type="checkbox" checked={everyday} onChange={(e) => setEverydayTouched(e.target.checked)} />
               <span>{t('meals.everyday', { meal: t(`meal.${meal}`).toLocaleLowerCase() })}</span>

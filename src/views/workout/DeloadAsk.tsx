@@ -44,7 +44,7 @@ export default function DeloadAsk({ q, cycle }: { q: DeloadQuestion; cycle: numb
     } else toast(t20('deload.kept'));
   };
   return (
-    <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose="point-up" framing="bust" scale={2} className="pm-dialog-portrait" />}>
+    <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose="point-up" scale={1} className="pm-dialog-portrait" />}>
       <span className="stack-sm" data-testid="deload-ask">
         <span>{t20('deload.ask', { date: fmtDate(q.deloadDate, 'short'), n: q.days, end: fmtDate(q.since, 'short') })}</span>
         <span className="small">{stepLine(q.stepLifts)}</span>

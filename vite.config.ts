@@ -10,6 +10,11 @@ import { readFileSync } from 'node:fs';
  * entry chunk and what it imports, and the workout screen (the chunk holding SessionView, what it imports and
  * what it loads lazily). Every other chunk (Settings, Progress, Talk to Philip, Targets, sheets) is cached by
  * the fetch handler the first time it is opened.
+ *
+ * Story 34.1 (D-057 addendum, owner approved 2026-12-22): "Enter yourself" (TypeFoodView) joins the list.
+ * Story 27 moved it to its own page (#/meals/type), which put it outside the precache, so a cold offline
+ * start could not type a meal in at all — against the offline-first invariant, and the cause of the
+ * long-standing `food-logging` "works offline after first load" failure.
  */
 function precachedCode(bundle: OutputBundle): Set<string> {
   const keep = new Set<string>();
@@ -23,8 +28,15 @@ function precachedCode(bundle: OutputBundle): Set<string> {
   };
   const chunks = Object.values(bundle).filter((c) => c.type === 'chunk');
   for (const c of chunks) if (c.isEntry) add(c.fileName);
+  const screens = [
+    '/src/views/workout/SessionView.tsx',
+    // Story 34.1: the food flow and the two watchers the shell mounts on every screen.
+    '/src/views/TypeFoodView.tsx',
+    '/src/components/GoalWatcher.tsx',
+    '/src/components/PlaybookWatcher.tsx',
+  ];
   for (const c of chunks) {
-    if (!Object.keys(c.modules).some((m) => m.endsWith('/src/views/workout/SessionView.tsx'))) continue;
+    if (!Object.keys(c.modules).some((m) => screens.some((s) => m.endsWith(s)))) continue;
     add(c.fileName);
     c.dynamicImports.forEach(add);
   }

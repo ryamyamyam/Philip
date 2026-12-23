@@ -425,7 +425,7 @@ function WeighInTake({
     <StatPanel title={t('weighIn.title')}>
       <div ref={ref} className="stack-sm weigh-in-take" role="status">
         {line && (
-          <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose="point-up" framing="bust" scale={2} className="pm-dialog-portrait" />}>
+          <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose="point-up" scale={1} className="pm-dialog-portrait" />}>
             {line}
           </DialogBar>
         )}

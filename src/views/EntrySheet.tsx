@@ -128,6 +128,17 @@ export function EntrySheet({ date, meal, entryId }: Props) {
     );
   }
 
+  // Story 34.1: while the record is still being read, show nothing to type into. The fields used to render
+  // empty and editable and were then overwritten the moment the live query answered, so anything typed in
+  // that window was silently thrown away (seen as a flaky e2e, real for a fast tap on a slow phone).
+  if (editing && entry === undefined) {
+    return (
+      <Sheet title={t('entry.editTitle')} onClose={closeSheet} full>
+        {null}
+      </Sheet>
+    );
+  }
+
   return (
     <Sheet
       title={editing ? t('entry.editTitle') : t('entry.addTitle')}

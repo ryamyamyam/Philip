@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fresh, noHorizontalScroll, openSettings, seedWeights, tab, openProgressGroup, liftsInKg } from './helpers';
+import { fresh, noHorizontalScroll, openSettings, seedWeights, tab, openProgressGroup, liftsInKg, readPhilip } from './helpers';
 
 /**
  * Story 15: Update goals. Progress › Goals › Update goals → now (unchanged or new) → target →
@@ -145,7 +145,7 @@ test('Philip plans; a note in Others sends it back; the revision moves the date;
   await s.getByLabel(/^Weight today/).fill('163');
   await s.getByLabel(/^Target weight/).fill('170');
   await s.getByRole('button', { name: 'Generate plan' }).click();
-  await expect(s).toContainText('Lean bulk. A touch more food');
+  expect(await readPhilip(s, 'Lean bulk.')).toContain('Lean bulk. A touch more food');
   expect(prompts).toHaveLength(1);
   expect(prompts[0]).toContain('Now: 73.9 kg');
   expect(prompts[0]).toContain('estimates the goal date');
@@ -154,7 +154,7 @@ test('Philip plans; a note in Others sends it back; the revision moves the date;
   // Close and come back: the plan waits for him ("See Philip's plan"), no second request.
   await s.getByRole('button', { name: 'Close' }).click();
   await page.getByRole('region', { name: 'Goals' }).getByRole('button', { name: 'See Philip’s plan' }).click();
-  await expect(s).toContainText('Lean bulk. A touch more food');
+  expect(await readPhilip(s, 'Lean bulk.')).toContain('Lean bulk. A touch more food');
   expect(prompts).toHaveLength(1);
   const dateBefore = await s.getByText(/^By /).first().textContent();
   await shot(page, '4-philip-plan');

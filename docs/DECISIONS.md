@@ -679,3 +679,69 @@ The first run of Story 34 showed 177 passed, 12 failed. A stashed tree at 0.33.1
 **Validation of the whole commit (2026-12-23).** Unit 945/945, typecheck, build, size. Chromium (1 worker) 189/189. WebKit on the Mac (5 workers) 181 passed, 7 skipped, 1 failed — `story29` crash safety, which passes on its own at 1 worker; the reload plus a fresh chunk fetch loses the 5 s wait under five parallel workers. Known and not a regression (ROADMAP records the same shape for other long specs). The 7 skips are the Chromium-only perf tests and the service-worker ones, which `webkit-iphone` blocks by config.
 
 **Rule from this (applies to every later story):** a story that leaves a failing spec records the failure *and its named cause* in its decision entry, or fixes it. "Known failing" with no cause is how these drifted for eight stories.
+
+
+## D-058 — Story 35: body fat and the tape on a weigh-in; Philip stands in a paged dialog box
+
+**Owner, 2026-12-23.** Two asks in one story: he could log only body weight, and Philip's portrait sat below his own line.
+
+### Body fat and the tape
+`WeightEntry` gains five optional fields — `bodyFatPct`, `bodyFatSource` (`scale` | `calipers` | `dexa` | `guess`), `chestCm`, `upperArmCm`, `thighCm` — joining Story 24's `waistCm` and `shoulderCm`. All optional, so Dexie stays at v6 with no migration and backup `schemaVersion` stays 1 (`lib/backup.ts` validates each field only when present; older files import unchanged and older builds ignore the new ones). Ranges: body fat reuses `BODY_FAT_RANGE` (3–60); shoulders, chest and waist reuse `MEASURE_CM` (30–250); `ARM_CM` 15–80 and `THIGH_CM` 30–120 are new. `TAPE_FIELDS` in `db/types.ts` is the single list the form, the panel and the validator all iterate, so a sixth site is one row.
+
+**The profile's body fat is an average, not the last reading** (`lib/bodyFat.ts`). `currentBodyFat` takes the newest reading's source and means the newest up to three readings *from that source*. Every method is noisy day to day, and a scale, a caliper pinch and a DEXA scan do not measure the same thing, so blending them would move the owner's targets for no physical reason. Switching method therefore starts a fresh average and the first reading of a new method takes effect at once. `repo.logWeight` writes that average into `profile.bodyFatPct` (plus `bodyFatDate`) inside the same transaction that already syncs `profile.weightKg`, and only when the logged date is the newest — so `targets.ts` (Katch–McArdle), `weighIn.ts`, `replan.ts` and `cycleGoal.ts` pick it up with no change of their own. The manual field in Settings › Targets still writes the profile directly and still wins until the next reading replaces it, exactly as a manual weight behaves.
+
+Body fat is visible in the weigh-in form by default; the five tape sites stay behind `extras.measurements` (D-051). The source picker defaults to the last method used, read off the newest entry that carries one, so nothing extra is stored to remember it. Progress › Body gains a Body fat panel: what the targets are using, the latest reading with its method, the change since the first, and the readings list. Numbers only — Philip does not comment on the body (D-020).
+
+### Philip stands in his own box
+The portrait was still laid out for the pre-v3 full-body sprite: `align-self: end` with a negative bottom margin. With the art v3 head-and-shoulders portraits (D-057) that put his face 16 px below the line on a one-row box and 52 px below it on a box with an action button. He is now drawn at **2x (128×112)**, out of flow, shoulders on the bottom frame, so his head breaks above the top edge — the owner's "pops out rather than floating". The name plate moves right because at 2x he covers the left corner.
+
+That only holds while the box stays shorter than he is, which drove the rest:
+- **The box is capped at two rows** (`lib/dialogPages.ts`, `DIALOG_ROWS`). Three rows makes the box 120 px, taller than the 112 px portrait, and the pop-out disappears — measured, not guessed. The owner chose two rows over three for that reason.
+- **A longer line is paged, and every cut lands between sentences.** `paginate` packs whole sentences into pages; a sentence too long for the cap on its own keeps its own page and the box grows for it, so Philip sits inside the frame there. The first build split such a sentence between words and produced pages reading "weigh-in." and "189 g." on their own — breaking a clause to protect a visual effect is the wrong trade, so the word-splitting fallback is gone. The pages joined by single spaces give the text back, so paging can never drop what Philip said. Measuring is injected (`fits`), which keeps the module pure and lets `useDialogPages` re-page on width and Dynamic Type changes without the measurement feeding back into its own observer.
+- **The whole box is "tap to continue"** while a page follows, with the caret back in the bottom-right. D-022 removed that caret because on a static line it read as "tap to continue"; here it means exactly that, so it returns. It blinks 8 times and then rests: an endless blink is idle CPU on Home and `perf.spec` budgets infinite animations at zero (found by the first e2e run, below). The paged paragraph is the accessible text as well, and the caret is a real button in the accessibility tree, so a screen reader advances the box the same way everyone else does.
+- **The action button hangs on the bottom frame**, out of flow. In flow it added 32 px and pushed the box past the portrait. It renders on **every** page at `z-index: 2`, above the full-box tap layer at `z-index: 1`: tapping the button fires the action, tapping anywhere else advances. The first draft showed it only on the last page, which hid "Tell Philip" and "See it" behind a page the owner had not reached — two specs caught it (below). Its face is painted 28 px tall inside a 44 px box (the two `.btn` layers are inset vertically), so it looks smaller as the owner asked while the touch target stays at `--touch` (D-022).
+- Toasts opt out (`unpaged`): they dismiss themselves, so a half-read toast would lose text. A bar given markup rather than a string is left whole, since paging needs plain text.
+
+**Known limit:** a *single* box can only ever be two rows — screens that pass markup instead of a string (none today in a portrait bar) would not page. And Philip pops above the frame, so a bar with an action needs about 12 px of clearance beneath it and the portrait overlaps roughly 38 px above; both were checked on the screens that use one.
+
+### First e2e run (owner's Mac, 2026-12-23): 8 Chromium / 6 WebKit failures, all fixed
+Playwright's browsers cannot be installed in the cloud sandbox, so the first full run was the owner's. Recorded here with causes, per the rule set at the end of D-057. Three were app defects in this story, three were specs this story made stale, and none were pre-existing.
+
+**App defects (fixed):**
+1. **`perf.spec` "Home is quiet when idle"** — `pm-caret@pm-dialog-caret`. Home's line now pages, so the caret ran forever and broke the zero-infinite-animations budget. The blink is finite (8) in the base rule, which also calms the tour's caret.
+2. **`story11` "Tell Philip" and `story26` "See it" (3 specs)** — the action only rendered on the last page, so an action the owner needs was unreachable until he tapped through. It now renders on every page above the tap layer (see above). This was a real usability bug, not a test artefact.
+3. **`story21` (WebKit) strict-mode violation on "Rest day. Next up…"** — the `.visually-hidden` copy of the full line meant every `getByText` on Philip's line matched twice. Dropping the duplicate fixed it and simplified the accessible story rather than complicating it.
+
+**Specs this story made stale (updated):**
+4. **`story18`** — `getByRole('heading', { name: 'Body' })` is not exact, so the new "Body fat" panel heading made it ambiguous. The spec now asks for `exact: true`, which is what it meant.
+5. **`story28`** — the extras switch was renamed from "Waist and shoulder measurements" to "Tape measurements" (it now covers five sites). Spec updated.
+6. **`story35` (own spec)** — it typed into "Weight (kg)", but a US-English locale starts the body-weight switch on **lb** (a known issue listed in `CLAUDE.md`). The spec now matches `/^Weight \(/`. The second run then showed the deeper half of the same mistake: 77.7 was a *kilogram* value typed into a pound field, and `WEIGHT_LOG_RANGE` is 35–300 kg, i.e. 78–660 lb, so the form refused it ("Must be at least 78") and nothing was ever logged. The spec now uses 170, which is valid in both units.
+
+### Second e2e run (2026-12-24): what paging really costs
+Removing the `.visually-hidden` copy of the full line revealed what the first run had masked: that hidden copy was satisfying every assertion on Philip's full text, so the truncation caused by paging was invisible to the suite. With it gone, six specs assert on text that now sits on page 2.
+
+Measured against the real strings and the real CSS, at the Home bar (text column ~229 px) and inside a panel such as "Philip's take" (~181 px, because the panel's own padding eats into it):
+
+| line | Home | in a panel |
+|---|---|---|
+| `weighIn.fits` | 2 pages | 2 pages |
+| `weighIn.noPlan` | 1 page | 1 page |
+| `weighIn.auto` | 2 pages | 2 pages |
+| `home.line.calib` | 1 page | 2 pages |
+| `cal.line.restDay` | 2 pages | 3 pages |
+| `session.startLine` | 2 pages | 2 pages |
+
+Dropping the word-split fixed four of the six failures on its own, because the first sentence of each line is now a whole page and the assertions read it. The rest are genuinely multi-sentence lines whose second sentence needs a tap — `weighIn.auto` ("Updated from today: …"), `session.startLine` ("Give me 60 minutes…"), the Update goals line and the weekly calorie sheet. **That is the designed behaviour, not a defect.** The owner was shown the table above and chose to accept it (2026-12-24): Philip's longer lines cost a tap, and the handheld feel stays consistent everywhere. The width is the real driver: Philip at 2x takes 128 of 393 px, and inside a panel the column is about 181 px, roughly 16 characters a row.
+
+**`readPhilip(scope)` in `e2e/helpers.ts`** is how a spec now asserts on what Philip said rather than on what fits one page: it taps through every page of the first dialog bar in `scope` and returns the whole line. `obs-nov13`, `story12`, `story15` and `story26` use it. The box resets to page 1 whenever its text changes, so one call per message; there is no way back from the last page, which is the app's behaviour and not a limitation of the helper. Any future spec asserting on a line of Philip's with more than one sentence should use it instead of `toContainText`.
+
+**Third run (2026-12-24), 5 Chromium / 3 WebKit, all fixed.** Three causes, none in the app:
+- **Reading a box that still held the previous message.** `readPhilip` read page 1 the instant after the click, got the old text, and its first tap then landed on the *new* message's page 2 — `obs-nov13` returned "Change nothing, keep stacking days." and `story15` returned the intro line glued to page 2 of the plan. The helper now takes `startsWith`, the new message's first page, and waits for it before tapping. Callers that replace a message on screen pass it.
+- **`story21`'s rest-day line pages on Home too.** The Home bar is narrower than the measurement assumed, so page 1 is just "Rest day." It now reads through the helper like the others.
+- **Two mistakes in this story's own spec.** `fmtNum` is `maximumFractionDigits`, so the panel reads "15 %", not "15.0 %" — the expectation was wrong, not the app. And the second weigh-in never landed: the form clears its fields after the save resolves, so filling the next reading before that wiped it, and Chromium lost the race while WebKit won it. The spec now waits for the field to clear between logs.
+
+**Fourth run (2026-12-24): green.** Chromium no failures; WebKit 187 passed, 7 skipped (the Chromium-only perf and service-worker specs that `webkit-iphone` blocks by config), 0 failed. No spec is left failing, so nothing is carried as "known failing" out of this story — the rule set at the end of D-057 holds.
+
+**Worth carrying forward.** Four runs were needed, and every defect after the first came from paging changing what is on screen rather than from the body-fat work. Two lessons for the next story that touches `DialogBar`: an assertion on Philip's copy is an assertion on *a page*, so use `readPhilip`; and a hidden duplicate of visible text (the `.visually-hidden` copy in the first build) hides real breakage from the suite — the specs passed for two runs on text no user could see.
+
+**Budget (measured, no raise):** initial JS 174.6 → 175.6 / 177 KB, initial CSS 15.8 → **15.9 / 16 KB**, largest lazy chunk 26.3 / 30, precache 1099 → 1102.3 / 1435. The CSS number is exact: 16,218 of 16,384 bytes, **166 bytes of headroom**. It reached the limit twice during this story and was pulled back both times by trimming (`flex`/`align-self` on `.pm-dialog-caret`, now dead; the `--pm-face-inset` custom property, used twice and cheaper inlined; `z-index`/`margin` made redundant by the base `.pm-dialog-action` rule). **The next CSS addition has to trim first or raise `initialCssGzKb`, which needs the owner's approval** (Story 25 budget policy).

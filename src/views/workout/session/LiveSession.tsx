@@ -632,7 +632,7 @@ export function LiveSession({
         <UnitSwitch value={unit} onChange={setUnit} label={t('session.unitFirst')} />
       </header>
       {over && (
-        <DialogBar speaker={t('coach.speaker')} live portrait={<GymCharacter pose="phone" scale={1} className="pm-dialog-portrait" />}>
+        <DialogBar speaker={t('coach.speaker')} live portrait={<GymCharacter pose="phone" scale={2} className="pm-dialog-portrait" />}>
           {t('session.overTime')}
         </DialogBar>
       )}

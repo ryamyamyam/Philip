@@ -41,9 +41,9 @@ test('Progress: Body, Strength, Goals and Progress estimation are collapsible gr
   await expect(group(page, 'Strength')).not.toHaveAttribute('open', '');
   await group(page, 'Strength').getByRole('heading', { name: 'Strength' }).click();
   await expect(group(page, 'Strength')).toHaveAttribute('open', '');
-  await group(page, 'Body').getByRole('heading', { name: 'Body' }).click();
+  await group(page, 'Body').getByRole('heading', { name: 'Body', exact: true }).click();
   await expect(group(page, 'Body')).toHaveAttribute('open', '');
-  await group(page, 'Body').getByRole('heading', { name: 'Body' }).click();
+  await group(page, 'Body').getByRole('heading', { name: 'Body', exact: true }).click();
   await expect(group(page, 'Body')).not.toHaveAttribute('open', '');
   // Open state survives leaving and coming back in the same run.
   await tab(page, 'Home').click();

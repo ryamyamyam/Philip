@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fresh, markBackedUp, openTargets, tab, openSettings, openProgressGroup } from './helpers';
+import { fresh, markBackedUp, openTargets, tab, openSettings, openProgressGroup, readPhilip } from './helpers';
 
 /** QA batch, Nov 13 2026. */
 
@@ -34,14 +34,15 @@ test('OBS-3037F2: after a weigh-in Philip checks the targets and offers new ones
   // A small change: targets still fit.
   await form.getByLabel('Weight (kg)').fill('89.8');
   await form.getByRole('button', { name: 'Log weight' }).click();
-  await expect(take).toContainText('Your targets still fit this weight.');
+  expect(await readPhilip(take)).toContain('Your targets still fit this weight.');
   await expect(take).toContainText('Training stays on plan');
 
   // A bigger change: Story 27: the targets renew by themselves, from today, with Undo.
   const status = page.getByRole('region', { name: 'Weight log' }).getByRole('status');
   await form.getByLabel('Weight (kg)').fill('86');
   await form.getByRole('button', { name: 'Log weight' }).click();
-  await expect(take).toContainText('New weight, new numbers. Updated from today:');
+  // Story 35: the box pages at two rows, so the second sentence is a tap away.
+  expect(await readPhilip(take, 'New weight, new numbers.')).toContain('New weight, new numbers. Updated from today:');
   await expect(take.getByTestId('weighin-auto')).toBeVisible();
   await page.screenshot({ path: 'e2e/screenshots/393-weigh-in-take.png', fullPage: true });
   // The plan line did not restart from 86 kg.
@@ -50,7 +51,7 @@ test('OBS-3037F2: after a weigh-in Philip checks the targets and offers new ones
   // Logging the same weight again: nothing left to change.
   await form.getByLabel('Weight (kg)').fill('86');
   await form.getByRole('button', { name: 'Log weight' }).click();
-  await expect(take).toContainText('Your targets still fit this weight.');
+  expect(await readPhilip(take, 'Your targets still fit this weight.')).toContain('Your targets still fit this weight.');
 });
 
 test('Story 27: Undo after a weigh-in renewed the targets puts the old ones back', async ({ page }) => {
@@ -63,10 +64,10 @@ test('Story 27: Undo after a weigh-in renewed the targets puts the old ones back
   const take = page.getByRole('region', { name: 'Philip’s take' });
   await form.getByLabel('Weight (kg)').fill('86');
   await form.getByRole('button', { name: 'Log weight' }).click();
-  await expect(take).toContainText('Updated from today:');
+  expect(await readPhilip(take)).toContain('Updated from today:');
   await take.getByRole('button', { name: 'Undo, keep my old targets' }).click();
   await expect(page.getByText('Old targets are back from today.')).toBeVisible();
-  await expect(take).toContainText('Targets kept.');
+  expect(await readPhilip(take, 'Targets kept.')).toContain('Targets kept.');
 });
 
 test('OBS-3037F2: no calculated targets → Philip points to Targets', async ({ page }) => {
@@ -78,7 +79,7 @@ test('OBS-3037F2: no calculated targets → Philip points to Targets', async ({ 
   await form.getByLabel(/Weight \((kg|lb)\)/).fill('180');
   await form.getByRole('button', { name: 'Log weight' }).click();
   const take = page.getByRole('region', { name: 'Philip’s take' });
-  await expect(take).toContainText('Give me calculated targets');
+  expect(await readPhilip(take)).toContain('Give me calculated targets');
   await take.getByRole('button', { name: 'Open Targets' }).click();
   await expect(page.getByRole('region', { name: 'Calculator' })).toBeVisible();
 });

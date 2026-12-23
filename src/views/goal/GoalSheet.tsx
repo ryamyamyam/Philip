@@ -321,7 +321,7 @@ export default function GoalSheet({ manual = false, autoAsk = false }: { manual?
       }
     >
       <div className="stack goal-sheet">
-        <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose={kind === 'reached' || kind === 'manual' ? 'point-up' : 'cross-smug'} scale={1} className="pm-dialog-portrait" />}>
+        <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose={kind === 'reached' || kind === 'manual' ? 'point-up' : 'cross-smug'} scale={2} className="pm-dialog-portrait" />}>
           {proposal ? proposal.message : tg(lineKey)}
         </DialogBar>
         {proposal?.outside && <OutsideTag />}

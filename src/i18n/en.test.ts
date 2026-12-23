@@ -72,6 +72,13 @@ describe('D-023 no emoji in the Story 24 packs', async () => {
   });
 });
 
+describe('D-023 no emoji in the Story 35 pack', async () => {
+  const { s35Strings } = await import('./s35');
+  it('has no emoji in any string', () => {
+    expect(Object.entries(s35Strings).filter(([, v]) => EMOJI.test(v))).toEqual([]);
+  });
+});
+
 describe('D-023 no emoji in the Story 26 pack', async () => {
   const { calibrateStrings } = await import('./calibrate');
   it('has no emoji in any string', () => {

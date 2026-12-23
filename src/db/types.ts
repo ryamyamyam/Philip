@@ -128,10 +128,37 @@ export interface WeightEntry {
   /** Story 24 (optional): waist at the navel and shoulder circumference, cm. */
   waistCm?: number;
   shoulderCm?: number;
+  /** Story 35 (optional): body fat % for this weigh-in, and how it was read. */
+  bodyFatPct?: number;
+  bodyFatSource?: BodyFatSource;
+  /** Story 35 (optional): the rest of the tape, cm. */
+  chestCm?: number;
+  upperArmCm?: number;
+  thighCm?: number;
 }
 
-/** Story 24: accepted tape measurements (cm). */
+/**
+ * Story 35: where a body-fat reading came from. Readings are only averaged against others from the
+ * same source, because a scale and a DEXA scan do not measure the same thing.
+ */
+export type BodyFatSource = 'scale' | 'calipers' | 'dexa' | 'guess';
+export const BODY_FAT_SOURCES: readonly BodyFatSource[] = ['scale', 'calipers', 'dexa', 'guess'];
+
+/** Story 24: accepted tape measurements (cm). Waist, shoulders and chest share this range. */
 export const MEASURE_CM = { min: 30, max: 250 } as const;
+/** Story 35: the narrower tape sites (cm). */
+export const ARM_CM = { min: 15, max: 80 } as const;
+export const THIGH_CM = { min: 30, max: 120 } as const;
+
+/** Story 35: every tape field on a weigh-in, with the range each one accepts. */
+export const TAPE_FIELDS = [
+  { key: 'shoulderCm', range: MEASURE_CM },
+  { key: 'chestCm', range: MEASURE_CM },
+  { key: 'waistCm', range: MEASURE_CM },
+  { key: 'upperArmCm', range: ARM_CM },
+  { key: 'thighCm', range: THIGH_CM },
+] as const;
+export type TapeKey = (typeof TAPE_FIELDS)[number]['key'];
 
 /** One food inside a saved meal. Values are for `grams` (when known). */
 export interface SavedMealItem extends Macros {

@@ -277,14 +277,12 @@
   overflow-wrap: anywhere;
 }
 .pm-dialog-caret {
-  flex: none;
-  align-self: flex-end;
   width: 0;
   height: 0;
   border-left: var(--space-1) solid transparent;
   border-right: var(--space-1) solid transparent;
   border-top: var(--space-2) solid var(--color-on-dialog);
-  animation: pm-caret var(--dur-blink) steps(2, jump-none) infinite;
+  animation: pm-caret var(--dur-blink) steps(2, jump-none) 8;
 }
 @keyframes pm-caret {
   50% {
@@ -298,6 +296,8 @@
   }
 }
 .pm-dialog-action {
+  position: relative;
+  z-index: 2;
   flex: none;
   margin-left: auto;
   text-transform: uppercase;
@@ -1020,23 +1020,66 @@ details.pm-panel > summary.pm-panel-head:focus-visible {
     animation: none;
   }
 }
-/* Philip's face beside Today's coach line (owner Q3): face | line, action under the line */
+/*
+ * Philip standing in his own dialog box (D-058, owner Dec 2026). He is drawn at 2x (128x112), out of
+ * flow with his shoulders on the bottom frame, so his head breaks above the top edge instead of
+ * floating inside. That only holds while the box stays shorter than he is, which is why the text is
+ * paged to two rows (lib/dialogPages.ts) and the action button hangs on the bottom frame rather than
+ * stacking under the line. The name plate moves right because at 2x he covers the left corner.
+ */
 .pm-dialog-with-portrait {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  column-gap: var(--space-3);
-  row-gap: var(--space-2);
-  align-items: center;
+  display: block;
+  min-height: 76px;
+  padding: var(--space-6) var(--space-3) var(--space-5) calc(var(--space-3) + 128px + var(--space-3));
 }
 .pm-dialog-with-portrait .pm-dialog-portrait {
-  grid-row: span 2;
-  align-self: end;
-  margin-bottom: calc(-1 * var(--space-3));
+  position: absolute;
+  left: var(--space-3);
+  bottom: 0;
+  margin-bottom: 0;
 }
-.pm-dialog-with-portrait .pm-dialog-action,
-.pm-dialog-with-portrait .pm-dialog-caret {
-  grid-column: 2;
-  justify-self: end;
+.pm-dialog-with-portrait .pm-dialog-speaker {
+  left: auto;
+  right: var(--space-3);
+}
+/*
+ * The action hangs on the bottom frame so it never adds to the box's height. Its face is drawn 28px
+ * tall inside a 44px box: the two painted layers are inset vertically, so the button looks small
+ * while the touch target stays at --touch (D-022).
+ */
+.pm-dialog-with-portrait .pm-dialog-action {
+  position: absolute;
+  right: var(--space-3);
+  bottom: calc(-1 * var(--space-5));
+  /* beats .btn-sm's 36px: the box keeps the 44px target while the face paints 28px */
+  min-height: var(--touch);
+  padding: var(--space-0-5) var(--space-3);
+  font-size: var(--text-xs);
+}
+.pm-dialog-with-portrait .pm-dialog-action::before {
+  inset: var(--space-2) 0;
+}
+.pm-dialog-with-portrait .pm-dialog-action::after {
+  inset: calc(var(--space-2) + var(--border-frame)) var(--border-frame);
+}
+
+/* Story 35: the whole box advances a page; the caret says another page follows. */
+.pm-dialog-next {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 0;
+  background: none;
+  border: none;
+}
+.pm-dialog-next .pm-dialog-caret {
+  position: absolute;
+  right: var(--space-3);
+  bottom: var(--space-2);
+}
+.pm-dialog-next:focus-visible {
+  outline: 3px solid var(--color-focus-on-dark);
+  outline-offset: calc(-1 * var(--border-frame));
 }
 
 .pm-tour {

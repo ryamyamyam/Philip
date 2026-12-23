@@ -1,5 +1,7 @@
 /** Data access functions. UI components call these instead of touching tables directly. */
 import { db, newId, defaultProfile, type PhilipDB } from './db';
+import { TAPE_FIELDS, type BodyFatSource, type TapeKey } from './types';
+import { currentBodyFat } from '../lib/bodyFat';
 import type {
   CoachChatMessage,
   CoachNote,
@@ -137,26 +139,46 @@ export async function updateProfile(changes: Partial<Omit<Profile, 'id'>>, datab
 
 /* ---------- Weight log ---------- */
 
+/** Story 35: everything a weigh-in can carry besides the weight. Null clears nothing; it just skips. */
+export interface WeighInExtras extends Partial<Record<TapeKey | 'bodyFatPct', number | null>> {
+  bodyFatSource?: BodyFatSource | null;
+}
+
 /**
  * Logs body weight for a date (default today). One entry per date: logging again overwrites it.
  * When the date is the newest in the log, profile.weightKg is updated too so the calculator uses it.
  */
-export async function logWeight(date: YMD, weightKg: number, database: PhilipDB = db, tape: { waistCm?: number | null; shoulderCm?: number | null } = {}): Promise<WeightEntry> {
+export async function logWeight(date: YMD, weightKg: number, database: PhilipDB = db, extras: WeighInExtras = {}): Promise<WeightEntry> {
   const kg = Math.round(weightKg * 10) / 10;
   return database.transaction('rw', database.weightEntries, database.profile, async () => {
     const now = Date.now();
     const existing = await database.weightEntries.get(date);
-    // Story 24: optional tape measurements; a weigh-in without them keeps the day's earlier ones.
-    const cm = (k: 'waistCm' | 'shoulderCm') => {
-      const v = tape[k] ?? existing?.[k];
+    // Story 24/35: optional readings; a weigh-in without one keeps the day's earlier value.
+    const num = (k: TapeKey | 'bodyFatPct') => {
+      const v = extras[k] ?? existing?.[k];
       return v != null ? { [k]: Math.round(v * 10) / 10 } : {};
     };
-    const entry: WeightEntry = { date, weightKg: kg, createdAt: existing?.createdAt ?? now, updatedAt: now, ...cm('waistCm'), ...cm('shoulderCm') };
+    // Story 35: the source belongs to the reading, so it only lands when a reading does.
+    const bf = num('bodyFatPct');
+    const src = 'bodyFatPct' in bf ? { bodyFatSource: extras.bodyFatSource ?? existing?.bodyFatSource ?? 'guess' } : {};
+    const entry: WeightEntry = {
+      date,
+      weightKg: kg,
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+      ...TAPE_FIELDS.reduce((acc, f) => ({ ...acc, ...num(f.key) }), {}),
+      ...bf,
+      ...src,
+    };
     await database.weightEntries.put(entry);
-    const newest = await database.weightEntries.orderBy('date').last();
+    const all = await database.weightEntries.orderBy('date').toArray();
+    const newest = all[all.length - 1];
     if (newest?.date === date) {
       const p = (await database.profile.get('me')) ?? defaultProfile();
-      await database.profile.put({ ...p, weightKg: kg, id: 'me' });
+      // Story 35: the profile carries the averaged body fat, so the calculator and Philip use it.
+      const avg = currentBodyFat(all);
+      const bodyFat = avg ? { bodyFatPct: avg.pct, bodyFatDate: date } : {};
+      await database.profile.put({ ...p, weightKg: kg, ...bodyFat, id: 'me' });
     }
     return entry;
   });

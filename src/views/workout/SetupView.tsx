@@ -88,7 +88,7 @@ export function SetupView() {
 
   return (
     <div className="stack workout-setup">
-      <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose="cross-smug" scale={1} className="pm-dialog-portrait" />}>
+      <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose="cross-smug" scale={2} className="pm-dialog-portrait" />}>
         {t('setup.intro')}
       </DialogBar>
 

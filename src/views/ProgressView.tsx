@@ -32,7 +32,10 @@ import { useGoalState } from '../hooks/useGoal';
 import { tg } from '../i18n/goal';
 import { t18 } from '../i18n/s18';
 import { t24 } from '../i18n/s24';
-import { MEASURE_CM } from '../db/types';
+import { t35 } from '../i18n/s35';
+import { BODY_FAT_SOURCES, TAPE_FIELDS, type BodyFatSource, type TapeKey } from '../db/types';
+import { bodyFatReadings, currentBodyFat, lastBodyFatSource } from '../lib/bodyFat';
+import { BODY_FAT_RANGE } from '../lib/targets';
 import { CollapsibleGroup } from '../components/CollapsibleGroup';
 import '../i18n/lazyEn';
 import { lazyRetry } from '../lib/lazyRetry';
@@ -153,10 +156,11 @@ export default function ProgressView() {
               </>
             )}
           </StatPanel>
-          <WeighIn tapeOn={extras.measurements} lb={lb} unit={unit} onLogged={(date, kg) => setLogged((cur) => ({ n: (cur?.n ?? 0) + 1, date, kg }))} />
+          <WeighIn tapeOn={extras.measurements} entries={entries} lb={lb} unit={unit} onLogged={(date, kg) => setLogged((cur) => ({ n: (cur?.n ?? 0) + 1, date, kg }))} />
           {logged && loggedIn && latest && (
             <WeighInTake key={logged.n} plans={plans} profile={profile} entries={entries} today={today} unit={unit} toUnit={toUnit} latestKg={latest.weightKg} onDone={() => setLogged(null)} />
           )}
+          <BodyFatPanel entries={entries} />
           {extras.measurements && <Measurements entries={entries} />}
           {entries.length > 0 && <WeightHistory entries={entries} fmtW={fmtW} unit={unit} />}
         </CollapsibleGroup>
@@ -187,17 +191,56 @@ function signed(n: number): string {
   return n > 0 ? `+${v}` : n < 0 ? `−${v}` : v;
 }
 
-function WeighIn({ lb, unit, onLogged, tapeOn }: { lb: boolean; unit: string; onLogged: (date: string, kg: number) => void; tapeOn: boolean }) {
+/** Story 35: labels for each tape site, in the order they are measured. */
+const TAPE_LABEL: Record<TapeKey, () => string> = {
+  shoulderCm: () => t24('body.shoulders'),
+  chestCm: () => t35('body.chest'),
+  waistCm: () => t24('body.waist'),
+  upperArmCm: () => t35('body.upperArm'),
+  thighCm: () => t35('body.thigh'),
+};
+const TAPE_ROW_LABEL: Record<TapeKey, () => string> = {
+  shoulderCm: () => t24('body.shouldersRow'),
+  chestCm: () => t35('body.chestRow'),
+  waistCm: () => t24('body.waistRow'),
+  upperArmCm: () => t35('body.upperArmRow'),
+  thighCm: () => t35('body.thighRow'),
+};
+const BF_SOURCE_LABEL: Record<BodyFatSource, () => string> = {
+  scale: () => t35('bf.source.scale'),
+  calipers: () => t35('bf.source.calipers'),
+  dexa: () => t35('bf.source.dexa'),
+  guess: () => t35('bf.source.guess'),
+};
+const EMPTY_TAPE: Record<TapeKey, string> = { shoulderCm: '', chestCm: '', waistCm: '', upperArmCm: '', thighCm: '' };
+
+function WeighIn({
+  lb,
+  unit,
+  onLogged,
+  tapeOn,
+  entries,
+}: {
+  lb: boolean;
+  unit: string;
+  onLogged: (date: string, kg: number) => void;
+  tapeOn: boolean;
+  entries: WeightEntry[];
+}) {
   const toast = useToast();
   const today = todayYmd();
   const [value, setValue] = useState('');
   const [date, setDate] = useState(today);
   const [error, setError] = useState<FieldError | null>(null);
-  // Story 24: optional tape measurements (cm), saved with the weigh-in.
-  const [waist, setWaist] = useState('');
-  const [shoulders, setShoulders] = useState('');
-  const [tapeError, setTapeError] = useState<FieldError | null>(null);
+  // Story 35: body fat is always offered; the tape sites sit behind the Extra features switch.
+  const [bodyFat, setBodyFat] = useState('');
+  const [pickedSource, setPickedSource] = useState<BodyFatSource | null>(null);
+  const [tape, setTape] = useState<Record<TapeKey, string>>(EMPTY_TAPE);
+  const [extraError, setExtraError] = useState<FieldError | null>(null);
   const dateId = useId();
+  const sourceId = useId();
+  // "Remember last": the method falls back to the newest logged one until he picks another.
+  const source: BodyFatSource = pickedSource ?? lastBodyFatSource(entries) ?? 'scale';
   const range = lb
     ? { min: Math.ceil(WEIGHT_LOG_RANGE.min / KG_PER_LB), max: Math.floor(WEIGHT_LOG_RANGE.max / KG_PER_LB) }
     : WEIGHT_LOG_RANGE;
@@ -208,16 +251,28 @@ function WeighIn({ lb, unit, onLogged, tapeOn }: { lb: boolean; unit: string; on
       setError(v.error ?? 'invalid');
       return;
     }
-    const w = validateNumber(waist, { ...MEASURE_CM, required: false });
-    const sh = validateNumber(shoulders, { ...MEASURE_CM, required: false });
-    if (w.error || sh.error) {
-      setTapeError(w.error ?? sh.error ?? 'invalid');
+    const bf = validateNumber(bodyFat, { ...BODY_FAT_RANGE, required: false });
+    if (bf.error) {
+      setExtraError(bf.error);
       return;
     }
-    const saved = await logWeight(date, lb ? v.value * KG_PER_LB : v.value, undefined, { waistCm: w.value ?? null, shoulderCm: sh.value ?? null });
+    const sites: Partial<Record<TapeKey, number | null>> = {};
+    for (const f of TAPE_FIELDS) {
+      const r = validateNumber(tape[f.key], { ...f.range, required: false });
+      if (r.error) {
+        setExtraError(r.error);
+        return;
+      }
+      sites[f.key] = r.value ?? null;
+    }
+    const saved = await logWeight(date, lb ? v.value * KG_PER_LB : v.value, undefined, {
+      ...sites,
+      bodyFatPct: bf.value ?? null,
+      bodyFatSource: bf.value != null ? source : null,
+    });
     setValue('');
-    setWaist('');
-    setShoulders('');
+    setBodyFat('');
+    setTape(EMPTY_TAPE);
     toast(t('progress.logged', { value: fmtNum(v.value, 1), unit }));
     onLogged(saved.date, saved.weightKg);
   };
@@ -242,8 +297,51 @@ function WeighIn({ lb, unit, onLogged, tapeOn }: { lb: boolean; unit: string; on
           min={range.min}
           max={range.max}
         />
-        {tapeOn && <NumberField label={t24('body.waist')} value={waist} onChange={(x) => { setWaist(x); setTapeError(null); }} error={tapeError} min={MEASURE_CM.min} max={MEASURE_CM.max} />}
-        {tapeOn && <NumberField label={t24('body.shoulders')} value={shoulders} onChange={(x) => { setShoulders(x); setTapeError(null); }} error={null} min={MEASURE_CM.min} max={MEASURE_CM.max} />}
+        <NumberField
+          label={t35('bf.label')}
+          value={bodyFat}
+          onChange={(x) => {
+            setBodyFat(x);
+            setExtraError(null);
+          }}
+          error={extraError}
+          min={BODY_FAT_RANGE.min}
+          max={BODY_FAT_RANGE.max}
+          hint={t35('bf.hint')}
+        />
+        <div className="field">
+          <label className="field-label" htmlFor={sourceId}>
+            {t35('bf.source')}
+          </label>
+          <select
+            id={sourceId}
+            className="select"
+            value={source}
+            onChange={(e) => setPickedSource(e.target.value as BodyFatSource)}
+          >
+            {BODY_FAT_SOURCES.map((x) => (
+              <option key={x} value={x}>
+                {BF_SOURCE_LABEL[x]()}
+              </option>
+            ))}
+          </select>
+        </div>
+        {tapeOn &&
+          TAPE_FIELDS.map((f) => (
+            <NumberField
+              key={f.key}
+              label={TAPE_LABEL[f.key]()}
+              value={tape[f.key]}
+              onChange={(x) => {
+                setTape((cur) => ({ ...cur, [f.key]: x }));
+                setExtraError(null);
+              }}
+              error={null}
+              min={f.range.min}
+              max={f.range.max}
+            />
+          ))}
+        {tapeOn && <p className="small muted">{t35('body.tapeHint')}</p>}
         <div className="field">
           <label className="field-label" htmlFor={dateId}>
             {t('entry.date')}
@@ -258,17 +356,78 @@ function WeighIn({ lb, unit, onLogged, tapeOn }: { lb: boolean; unit: string; on
   );
 }
 
-/** Story 24: the latest tape measurements, the shoulder-to-waist ratio and the change since the first. Numbers only. */
+/**
+ * Story 35: body fat in Progress › Body — what the targets are using, the latest reading with its
+ * method, the change since the first, and the readings themselves. Numbers only, no comment.
+ */
+function BodyFatPanel({ entries }: { entries: WeightEntry[] }) {
+  const readings = bodyFatReadings(entries);
+  const using = currentBodyFat(entries);
+  const latest = readings[readings.length - 1];
+  const first = readings[0];
+  const change = latest && first && first !== latest ? latest.pct - first.pct : null;
+  return (
+    <StatPanel title={t35('bf.title')}>
+      {!latest || !using ? (
+        <p className="small muted">{t35('bf.none')}</p>
+      ) : (
+        <>
+          <dl className="pm-rows" data-testid="body-fat">
+            <StatRow
+              label={t35('bf.usingRow')}
+              value={
+                using.from.length > 1
+                  ? t35('bf.usingMany', { pct: fmtNum(using.pct, 1), n: using.from.length })
+                  : t35('bf.usingOne', { pct: fmtNum(using.pct, 1) })
+              }
+            />
+            <StatRow
+              label={t35('bf.latestRow')}
+              value={t35('bf.latest', { pct: fmtNum(latest.pct, 1), source: BF_SOURCE_LABEL[latest.source](), date: fmtDate(latest.date) })}
+            />
+            {change !== null && first && (
+              <StatRow label={t35('bf.changeRow')} value={t35('bf.change', { d: signed(change), date: fmtDate(first.date) })} />
+            )}
+          </dl>
+          <details className="pm-panel weight-history">
+            <summary className="pm-panel-head">{t35('bf.historyTitle')}</summary>
+            <dl className="pm-rows">
+              {[...readings].reverse().slice(0, 30).map((r) => (
+                <StatRow
+                  key={r.date}
+                  label={fmtDate(r.date)}
+                  value={t35('bf.historyRow', { pct: fmtNum(r.pct, 1), source: BF_SOURCE_LABEL[r.source]() })}
+                />
+              ))}
+            </dl>
+          </details>
+        </>
+      )}
+      <p className="small muted">{t35('bf.hint')}</p>
+    </StatPanel>
+  );
+}
+
+/**
+ * Story 24/35: the latest tape measurements, the shoulder-to-waist ratio and the change since the
+ * first of each. Numbers only.
+ */
 function Measurements({ entries }: { entries: WeightEntry[] }) {
-  const tape = entries.filter((e) => e.waistCm != null || e.shoulderCm != null);
-  const last = (k: 'waistCm' | 'shoulderCm') => [...tape].reverse().find((e) => e[k] != null) ?? null;
-  const first = (k: 'waistCm' | 'shoulderCm') => tape.find((e) => e[k] != null) ?? null;
-  const row = (k: 'waistCm' | 'shoulderCm', label: string) => {
+  const tape = entries.filter((e) => TAPE_FIELDS.some((f) => e[f.key] != null));
+  const last = (k: TapeKey) => [...tape].reverse().find((e) => e[k] != null) ?? null;
+  const first = (k: TapeKey) => tape.find((e) => e[k] != null) ?? null;
+  const row = (k: TapeKey) => {
     const a = first(k);
     const b = last(k);
     if (!b) return null;
     const d = a && a !== b ? (b[k] ?? 0) - (a[k] ?? 0) : null;
-    return <StatRow label={label} value={`${fmtNum(b[k] ?? 0, 1)} cm${d !== null ? ` (${t24('body.change', { d: signed(d), date: fmtDate(a!.date) })})` : ''} · ${fmtDate(b.date)}`} />;
+    return (
+      <StatRow
+        key={k}
+        label={TAPE_ROW_LABEL[k]()}
+        value={`${fmtNum(b[k] ?? 0, 1)} cm${d !== null ? ` (${t24('body.change', { d: signed(d), date: fmtDate(a!.date) })})` : ''} · ${fmtDate(b.date)}`}
+      />
+    );
   };
   const w = last('waistCm')?.waistCm;
   const sh = last('shoulderCm')?.shoulderCm;
@@ -278,8 +437,7 @@ function Measurements({ entries }: { entries: WeightEntry[] }) {
         <p className="small muted">{t24('body.none')}</p>
       ) : (
         <dl className="pm-rows" data-testid="measurements">
-          {row('shoulderCm', t24('body.shouldersRow'))}
-          {row('waistCm', t24('body.waistRow'))}
+          {TAPE_FIELDS.map((f) => row(f.key))}
           {w && sh ? <StatRow label={t24('body.ratio')} value={fmtNum(sh / w, 2)} /> : null}
         </dl>
       )}
@@ -425,7 +583,7 @@ function WeighInTake({
     <StatPanel title={t('weighIn.title')}>
       <div ref={ref} className="stack-sm weigh-in-take" role="status">
         {line && (
-          <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose="point-up" scale={1} className="pm-dialog-portrait" />}>
+          <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose="point-up" scale={2} className="pm-dialog-portrait" />}>
             {line}
           </DialogBar>
         )}

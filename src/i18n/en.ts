@@ -23,6 +23,7 @@ export const en = {
   'nav.main': 'Main',
   'nav.targets': 'Targets',
 
+  'dialog.more': 'More',
   'common.save': 'Save',
   'common.cancel': 'Cancel',
   'common.close': 'Close',

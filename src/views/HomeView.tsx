@@ -202,7 +202,7 @@ export function HomeView() {
 
         <DialogBar
           speaker={t('coach.speaker')}
-          portrait={<GymCharacter pose="cross-smug" scale={1} className="pm-dialog-portrait" />}
+          portrait={<GymCharacter pose="cross-smug" scale={2} className="pm-dialog-portrait" />}
           className="home-dialog"
           action={
             goalAsk(goal)

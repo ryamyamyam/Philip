@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 /**
  * Clean install. Philip's tour (T-010) shows on a fresh install; it is skipped here so specs that
@@ -201,4 +201,30 @@ export async function setExtras(page: Page, on: boolean) {
  */
 export async function liftsInKg(page: Page) {
   await page.getByRole('radiogroup', { name: 'Unit for these numbers' }).getByRole('radio', { name: 'kg' }).click();
+}
+
+/**
+ * Story 35 (D-058): Philip's box is capped at two rows, so a line of more than one sentence needs a
+ * tap to read in full. Taps through every page of the first dialog bar inside `scope` and returns
+ * the whole line, so a spec can assert on what Philip said rather than on what fits one page.
+ *
+ * The box resets to page 1 whenever its text changes, so one call per message. There is no way back
+ * from the last page, which is the app's behaviour, not a limitation of this helper — so when a
+ * message replaces one already on screen, pass `startsWith` and the read waits for it.
+ */
+export async function readPhilip(scope: Locator, startsWith?: string): Promise<string> {
+  const inner = scope.locator('.pm-dialog');
+  const bar = (await inner.count()) ? inner.first() : scope;
+  // When the box already holds an older message, reading it the instant after a click races the
+  // re-render: page 1 comes back stale and the first tap then lands on the new message's page 2.
+  // `startsWith` is the new message's first page, so the read waits for it before tapping.
+  if (startsWith) await expect(bar.locator('.pm-dialog-text')).toContainText(startsWith);
+  const parts: string[] = [];
+  for (let i = 0; i < 8; i++) {
+    parts.push((await bar.locator('.pm-dialog-text').innerText()).trim());
+    const more = bar.getByRole('button', { name: 'More' });
+    if (!(await more.count())) break;
+    await more.click();
+  }
+  return parts.join(' ').replace(/\s+/g, ' ').trim();
 }

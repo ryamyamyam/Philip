@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fresh, noHorizontalScroll, openSettings, setManualTargets, tab } from './helpers';
+import { fresh, noHorizontalScroll, openSettings, setManualTargets, tab, readPhilip } from './helpers';
 import { buildSession } from '../src/lib/training/session';
 import { createSession } from '../src/lib/training/sessionLog';
 import type { WorkoutSession } from '../src/db/types';
@@ -215,7 +215,8 @@ test.describe('393×793', () => {
     const overflow = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
     expect(overflow).toBeLessThanOrEqual(0);
     await card.click();
-    await expect(main(page).getByText(/Rest day\. Next up: Day 3, Romanian deadlift, Thu/)).toBeVisible();
+    // Story 35: the box pages at two rows, so read the line by tapping through it.
+    expect(await readPhilip(main(page), 'Rest day.')).toMatch(/Rest day\. Next up: Day 3, Romanian deadlift, Thu/);
     const anyway = main(page).getByRole('button', { name: 'Train today anyway: Day 3, Romanian deadlift' });
     await expect(anyway).toBeVisible();
     await expect(anyway).toHaveClass(/btn-secondary/);

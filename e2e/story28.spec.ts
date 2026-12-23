@@ -61,8 +61,8 @@ test('extras are hidden by default and come back from Settings › App', async (
   const extras = main(page).getByTestId('extras-settings');
   await expect(extras.getByRole('checkbox')).toHaveCount(5);
   for (const box of await extras.getByRole('checkbox').all()) await expect(box).not.toBeChecked();
-  await extras.getByRole('checkbox', { name: /Waist and shoulder/ }).click();
-  await expect(extras.getByRole('checkbox', { name: /Waist and shoulder/ })).toBeChecked();
+  await extras.getByRole('checkbox', { name: /Tape measurements/ }).click();
+  await expect(extras.getByRole('checkbox', { name: /Tape measurements/ })).toBeChecked();
   await tab(page, 'Progress').click();
   await openProgressGroup(page, 'body'); // Story 31: Body starts closed
   await expect(main(page).getByLabel(/Waist/).first()).toBeVisible();

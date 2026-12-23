@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { addManualFood, fresh, noHorizontalScroll, seedWeights, tab, openSettings, openProgressGroup, liftsInKg } from './helpers';
+import { addManualFood, fresh, noHorizontalScroll, seedWeights, tab, openSettings, openProgressGroup, liftsInKg, readPhilip } from './helpers';
 
 // The version line follows package.json (bumped every story, CLAUDE.md).
 const VERSION = (JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }).version;
@@ -79,7 +79,7 @@ test('the button: hidden before the first cycle; on Plan, Goals and Ask Philip d
   // Open workout → disabled with the plain line.
   await main(page).getByRole('button', { name: /^Workout/ }).click();
   await main(page).getByRole('button', { name: /(?:Today’s workout|Train today anyway)/ }).click();
-  await expect(main(page)).toContainText('Give me 60 minutes');
+  expect(await readPhilip(main(page))).toContain('Give me 60 minutes');
   await expect(main(page)).toContainText('(outside the 60)');
   await main(page).getByRole('button', { name: 'Start workout' }).click();
   // Story 15: Update goals never restarts the cycle, so an open workout doesn't block it.
@@ -121,7 +121,7 @@ test('your time: days a week and minutes re-plan on Confirm; the version line', 
   await tab(page, 'Home').click();
   await main(page).getByRole('button', { name: /^Workout/ }).click();
   await main(page).getByRole('button', { name: /(?:Today’s workout|Train today anyway)/ }).click();
-  await expect(main(page)).toContainText('Give me 45 minutes');
+  expect(await readPhilip(main(page))).toContain('Give me 45 minutes');
 });
 
 test('copy to today from a swipe, with a meal choice; the day slides when it changes', async ({ page, browserName }) => {

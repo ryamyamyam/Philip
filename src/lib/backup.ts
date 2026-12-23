@@ -19,7 +19,8 @@ import type { PhilipDB } from '../db/db';
 import { defaultProfile } from '../db/db';
 import {
   MEALS,
-  MEASURE_CM,
+  BODY_FAT_SOURCES,
+  TAPE_FIELDS,
   type ActivityLevel,
   type FoodEntry,
   type FoodEstimate,
@@ -34,6 +35,7 @@ import {
   type Weekday,
   type WeightEntry,
 } from '../db/types';
+import { BODY_FAT_RANGE } from './targets';
 import { isValidYmd } from './date';
 import {
   emptyTraining,
@@ -234,9 +236,14 @@ function validateWeight(raw: unknown, i: number): WeightEntry {
     weightKg: v.num(raw, 'weightKg', 20, 400),
     createdAt: v.num(raw, 'createdAt', 0, 1e14),
     updatedAt: v.num(raw, 'updatedAt', 0, 1e14),
-    // Story 24 (optional): tape measurements (cm).
-    ...(raw.waistCm != null ? { waistCm: v.num(raw, 'waistCm', MEASURE_CM.min, MEASURE_CM.max) } : {}),
-    ...(raw.shoulderCm != null ? { shoulderCm: v.num(raw, 'shoulderCm', MEASURE_CM.min, MEASURE_CM.max) } : {}),
+    // Story 24/35 (optional): tape measurements (cm). Absent fields stay absent.
+    ...TAPE_FIELDS.reduce(
+      (acc, f) => (raw[f.key] != null ? { ...acc, [f.key]: v.num(raw, f.key, f.range.min, f.range.max) } : acc),
+      {},
+    ),
+    // Story 35 (optional): the weigh-in's body-fat reading and how it was read.
+    ...(raw.bodyFatPct != null ? { bodyFatPct: v.num(raw, 'bodyFatPct', BODY_FAT_RANGE.min, BODY_FAT_RANGE.max) } : {}),
+    ...(raw.bodyFatSource != null ? { bodyFatSource: v.oneOf(raw, 'bodyFatSource', BODY_FAT_SOURCES) } : {}),
   };
 }
 
@@ -274,7 +281,7 @@ function validateProfile(raw: unknown): Profile | null {
     birthDate: raw.birthDate == null ? null : v.ymd(raw, 'birthDate'),
     heightCm: v.numOrNull(raw, 'heightCm', 50, 260),
     weightKg: v.numOrNull(raw, 'weightKg', 20, 400),
-    bodyFatPct: v.numOrNull(raw, 'bodyFatPct', 3, 60),
+    bodyFatPct: v.numOrNull(raw, 'bodyFatPct', BODY_FAT_RANGE.min, BODY_FAT_RANGE.max),
     activityLevel: v.oneOfOrNull<ActivityLevel>(raw, 'activityLevel', ['sedentary', 'light', 'moderate', 'active', 'veryActive']),
     trainingDaysPerWeek: v.numOrNull(raw, 'trainingDaysPerWeek', 0, 7),
     goal: v.oneOfOrNull<Goal>(raw, 'goal', ['lose', 'maintain', 'gain']),

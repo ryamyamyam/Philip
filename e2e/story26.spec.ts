@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fresh, noHorizontalScroll } from './helpers';
+import { fresh, noHorizontalScroll, readPhilip } from './helpers';
 
 /** Story 26 (D-049): the weekly PB-2.4 calorie check, from Home's line to a new plan. */
 test.use({ serviceWorkers: 'block', viewport: { width: 393, height: 793 } });
@@ -38,11 +38,13 @@ test('PB-2.4: two weeks off pace → Home offers the fix; Yes saves new targets,
   await seed(page);
   await page.reload();
   const main = page.getByRole('main');
-  await expect(main.getByText('Two weeks off the planned pace. I have a small calorie fix ready.')).toBeVisible();
+  // Story 35: Philip's box pages at two rows, so read his line by tapping through it.
+  const calib = main.locator('.pm-dialog', { has: page.getByRole('button', { name: 'See it' }) });
+  expect(await readPhilip(calib)).toContain('Two weeks off the planned pace. I have a small calorie fix ready.');
   await main.getByRole('button', { name: 'See it' }).click();
 
   const sheet = page.getByRole('dialog', { name: 'Weekly calorie check' });
-  await expect(sheet).toContainText('kcal a day less, protein untouched');
+  expect(await readPhilip(sheet)).toContain('kcal a day less, protein untouched');
   await expect(sheet).toContainText('Week of');
   await expect(sheet).toContainText('Measured maintenance (last 28 days');
   await expect(sheet).toContainText('P 160 g');

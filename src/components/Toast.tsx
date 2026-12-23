@@ -31,6 +31,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <DialogBar
             key={msg.id}
             className="toast"
+            unpaged
             action={
               msg.action && {
                 label: msg.action.label,

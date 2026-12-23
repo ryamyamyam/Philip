@@ -20,7 +20,7 @@ const md = (d: YMD) => fmtDate(d, 'short');
  */
 export function AwayPrompt({ gap, onYes, past = false }: { gap: BreakRange; onYes: () => void; past?: boolean }) {
   return (
-    <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose="phone" scale={1} className="pm-dialog-portrait" />}>
+    <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose="phone" scale={2} className="pm-dialog-portrait" />}>
       <span className="stack-sm" data-testid="away-prompt">
         <span>{past ? t20('gap.askPast', { from: md(gap.start), to: md(gap.end) }) : ta('away.ask', { from: md(gap.start), to: md(gap.end) })}</span>
         <span className="row-wrap">

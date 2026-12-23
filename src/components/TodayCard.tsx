@@ -136,7 +136,7 @@ export function TodayCard({
         speaker={t('coach.speaker')}
         className="today-hint"
         tourAnchor="dialog"
-        portrait={<GymCharacter pose={COACH_POSE[hit ? 'goalHit' : r.calories.status]} scale={1} className="pm-dialog-portrait" />}
+        portrait={<GymCharacter pose={COACH_POSE[hit ? 'goalHit' : r.calories.status]} scale={2} className="pm-dialog-portrait" />}
         action={onAsk && { label: t('suggest.open'), onClick: onAsk }}
       >
         {hit ? t('today.goalHit') : t(KCAL_HINT[r.calories.status])}

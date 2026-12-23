@@ -63,7 +63,7 @@ export function FinishCheck({
   const toRate = ratedSets(session).filter((u) => unratedKeys.includes(ratedKey(u)));
   return (
     <div className="stack session">
-      <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose="phone" scale={1} className="pm-dialog-portrait" />}>
+      <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose="phone" scale={2} className="pm-dialog-portrait" />}>
         {t('finishCheck.line')}
       </DialogBar>
       <section className="card stack-sm" aria-labelledby="finish-check-h">
@@ -169,7 +169,7 @@ export function Summary({
   );
   return (
     <div className="stack">
-      <DialogBar speaker={summary.pain ? undefined : t('coach.speaker')} portrait={summary.pain ? undefined : <GymCharacter pose={pose} scale={1} className="pm-dialog-portrait" />}>
+      <DialogBar speaker={summary.pain ? undefined : t('coach.speaker')} portrait={summary.pain ? undefined : <GymCharacter pose={pose} scale={2} className="pm-dialog-portrait" />}>
         {t(line)}
       </DialogBar>
       <section className="card stack-sm" aria-labelledby="sum-h">

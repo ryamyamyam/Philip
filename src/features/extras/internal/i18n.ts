@@ -10,8 +10,8 @@ export const extrasStrings = {
   'gyms.hint': 'Gym picker, machine photos and load conversion, treadmill speed and incline conversion.',
   'planTools.label': 'Focus, estimation table and export',
   'planTools.hint': 'Muscle priorities, the next-four-weeks table and CSV export.',
-  'measurements.label': 'Waist and shoulder measurements',
-  'measurements.hint': 'In Progress › Body.',
+  'measurements.label': 'Tape measurements',
+  'measurements.hint': 'Shoulders, chest, waist, upper arm and thigh, logged with a weigh-in. In Progress › Body.',
   'calibration.label': 'Calorie check-ins',
   'calibration.hint': 'Philip asks to adjust calories when your weight trend and food log disagree.',
 } as const;

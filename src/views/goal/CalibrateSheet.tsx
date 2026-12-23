@@ -61,7 +61,7 @@ export default function CalibrateSheet() {
         {offer === null && <p className="small">{tc('cal26.gone')}</p>}
         {offer && (
           <>
-            <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose="point-up" scale={1} className="pm-dialog-portrait" />}>
+            <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose="point-up" scale={2} className="pm-dialog-portrait" />}>
               {tc(offer.deltaKcal < 0 ? 'cal26.lineDown' : 'cal26.lineUp', { n: fmtKcal(Math.abs(offer.deltaKcal)) })}
             </DialogBar>
 

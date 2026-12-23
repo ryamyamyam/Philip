@@ -102,7 +102,7 @@ export default function AskView() {
         <h1>{t('ask.title')}</h1>
       </header>
       <div className="stack">
-        <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose="cross-smug" scale={1} className="pm-dialog-portrait" />}>
+        <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose="cross-smug" scale={2} className="pm-dialog-portrait" />}>
           {key ? t('ask.intro') : t('ask.noKey')}
         </DialogBar>
         <ReplanButton />

@@ -120,7 +120,7 @@ export function StartScreen({ program, cycle, sessions, tmHistory, choices }: Om
   const deload = plan.week === DELOAD_WEEK;
   return (
     <div className="stack">
-      <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose={deload ? 'cross-smug' : 'point-down-smirk'} scale={1} className="pm-dialog-portrait" />}>
+      <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose={deload ? 'cross-smug' : 'point-down-smirk'} scale={2} className="pm-dialog-portrait" />}>
         {plan.reentry
           ? t19('away.reentryLine', { pct: Math.round((activeReentry(cycle.breaks, sessions, todayYmd())?.loadPct ?? 1) * 100) })
           : t(deload ? 'session.startDeload' : 'session.startLine', { lift: t(LIFT_KEY[plan.lift]), min: program.availability?.strengthMin ?? SESSION_BUDGET_MIN })}
@@ -287,7 +287,7 @@ export function Calibration({ lift, cycle, unit: defaultUnit }: { lift: LiftId; 
   const tm = ok ? tmFromOneRm(epley(fromDisplay(kg, unit), reps)) : null;
   return (
     <div className="stack">
-      <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose="cross-unimpressed" scale={1} className="pm-dialog-portrait" />}>
+      <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose="cross-unimpressed" scale={2} className="pm-dialog-portrait" />}>
         {t('calib.line', { lift: t(LIFT_KEY[lift]) })}
       </DialogBar>
       <section className="card stack-sm" aria-labelledby="calib-h">

@@ -36,7 +36,7 @@ export default function ProgressEstimation() {
   if (state.kind === 'loading' || (state.kind === 'ready' && !plannedFor)) return <div className="est-placeholder" aria-hidden="true" />;
   if (state.kind !== 'ready' || !table) {
     return (
-      <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose="phone" scale={1} className="pm-dialog-portrait" />}>
+      <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose="phone" scale={2} className="pm-dialog-portrait" />}>
         {t18(state.kind === 'noProgram' ? 'est.noProgram' : 'est.noCycle')}
       </DialogBar>
     );

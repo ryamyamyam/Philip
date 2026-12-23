@@ -71,7 +71,7 @@ Today → Choose photo (camera or library; D-022) → analyzing (PhotoSheet) →
 | `savedFoods` | `id` (UUID) | `useCount`, `lastUsedAt`, `favorite` |
 | `meta` | `key` | `lastBackupAt`, `backupReminderSnoozedAt`, `storagePersisted`, `tutorialSeenAt` (T-010: ms when Philip's tour was finished or skipped; null = show it) |
 | `savedMeals` (v3) | `id` (UUID), indexes `name`, `lastUsedAt` | `{id, name, items: {name, grams, calories, proteinG, fatG, carbsG}[], useCount, lastUsedAt, createdAt, updatedAt}`. Saving with an existing name (case-insensitive) replaces its foods. Logging copies the foods into entries via the Review sheet (source `manual`). |
-| `weightEntries` (v2) | `date` | `{date, weightKg, createdAt, updatedAt}`; one per local date, logging again overwrites. Logging the newest date also updates `profile.weightKg`. |
+| `weightEntries` (v2) | `date` | `{date, weightKg, createdAt, updatedAt}` plus optional `waistCm`, `shoulderCm` (Story 24) and `bodyFatPct`, `bodyFatSource`, `chestCm`, `upperArmCm`, `thighCm` (Story 35); one per local date, logging again overwrites, and a field left blank keeps the day's earlier value. Logging the newest date also updates `profile.weightKg` and `profile.bodyFatPct` (the per-source average, `lib/bodyFat.ts`). |
 | `trainingProgram` (v4) | `id = 'me'` | bar (`barKg`, `plateUnit`, `plates`), `weightUnit`, `unavailableEquipment`, `currentCycle` (0 = briefing pending) |
 | `tmHistory` (v4) | `++id`, indexes `lift`, `effectiveCycle` | append-only `{lift, tmKg, effectiveCycle, reason: setup\|cycle\|miss\|pain\|retest}`; a cycle's TM = latest row with `effectiveCycle ≤ cycle` (`tmsForCycle`) |
 | `cycles` (v4) | `index` | snapshot at cycle start: `block`, `phase`, `tms`, `goal` (start/end weight, weekly rate %, BF line, source, target plan id) |
@@ -107,7 +107,7 @@ Rules:
 }
 ```
 
-`weightEntries` and `profile.bodyFatPct` were added in QA round 2 as **optional** fields without bumping `schemaVersion`: backups made before then import unchanged (empty weight log, `bodyFatPct = null`), and older app builds ignore the new fields. `savedMeals` (Story 3) follows the same rule: optional, `schemaVersion` still 1; merge adds missing ids and the newer `updatedAt` wins.
+Story 35's five weigh-in fields follow the same rule: optional, validated only when present, `schemaVersion` still 1. `weightEntries` and `profile.bodyFatPct` were added in QA round 2 as **optional** fields without bumping `schemaVersion`: backups made before then import unchanged (empty weight log, `bodyFatPct = null`), and older app builds ignore the new fields. `savedMeals` (Story 3) follows the same rule: optional, `schemaVersion` still 1; merge adds missing ids and the newer `updatedAt` wins.
 
 Import is validated completely before touching the database (types, ranges, dates, enums, schema version, duplicate IDs). Restore runs in one transaction:
 - **Merge**: keep local data, add missing records; on ID conflict the newer `updatedAt`/`lastUsedAt` wins; local profile kept.
@@ -412,3 +412,8 @@ These are the seams that keep parallel work safe. Changing any of them is an arc
 - **QA module:** the correction box sits under "Original words"; prompt heading "Correction or extra detail the user added later". `originalText` stays immutable.
 - **CSS:** the iOS date normalisation is keyed off `[type='date']` / `[type='time']`, not only `.input-date`.
 - **Budgets:** new words and panels in their own chunks (`s33*`, `Story33.tsx`, `rirGap.ts`) to keep the workout chunk inside D-030. It sits at exactly 30.0/30 KB gzip.
+
+## Story 35 (D-058)
+- **Body fat:** `db/types.ts` `BodyFatSource`, `BODY_FAT_SOURCES`, `ARM_CM`, `THIGH_CM`, `TAPE_FIELDS` (the one list the form, the Body panel and the backup validator iterate). `lib/bodyFat.ts` (pure): `bodyFatReadings`, `lastBodyFatSource`, `currentBodyFat` — the mean of the newest `BF_AVERAGE_OVER` (3) readings sharing the newest reading's source. `repo.logWeight(date, kg, db, extras: WeighInExtras)` writes the entry and, when the date is the newest, syncs `profile.weightKg` and `profile.bodyFatPct` + `bodyFatDate` in the same transaction. Nothing downstream changed: `targets.ts`, `weighIn.ts`, `replan.ts` and `cycleGoal.ts` already read `profile.bodyFatPct`.
+- **UI:** `ProgressView` `WeighIn` (body fat + source always, the five tape sites behind `extras.measurements`), `BodyFatPanel` (targets-use / latest / change / readings), `Measurements` now loops `TAPE_FIELDS`. Strings `i18n/s35.ts` (`t35`).
+- **Dialog box:** `lib/dialogPages.ts` (`DIALOG_ROWS` 2, `splitSentences`, `paginate(text, fits)` — pure, measurement injected), `hooks/useDialogPages.ts` (measures the real paragraph in a layout effect, re-pages on width change only), `components/DialogBar.tsx` (`unpaged` prop, caret button `.pm-dialog-next`, action only on the last page, full text in a `.visually-hidden` span). `GymCharacter` is called at `scale={2}` in every dialog bar. Styles in `components.css` under `.pm-dialog-with-portrait`.

@@ -35,6 +35,12 @@ describe('reading the paste', () => {
     expect(P.rows[1]).toMatchObject({ weightKg: 91.2, bodyFatPct: 22.1, musclePct: 34.1, bmrKcal: 1950, bodyAge: 41, visceralLevel: 9 });
   });
 
+  it('does not lose a reading to a missing comma or a full stop', () => {
+    const p = parseBodyText('2024\n5/11 體重 92.6體脂 23.4%, 骨骼肌 33.8%, 基礎代謝率1955, 體年齡42, 內臟轉換10%\n9/14 體重 88.1, 體脂率 21.2, 骨骼肌 34.7, 基礎代謝率1900. 體年齡 40, 內臟轉換 8%', '2026-12-25');
+    expect(p.rows[0]).toMatchObject({ weightKg: 92.6, bodyFatPct: 23.4, musclePct: 33.8, bmrKcal: 1955, bodyAge: 42, visceralLevel: 10 });
+    expect(p.rows[1]).toMatchObject({ weightKg: 88.1, bodyFatPct: 21.2, musclePct: 34.7, bmrKcal: 1900, bodyAge: 40, visceralLevel: 8 });
+  });
+
   it('reads a bare row by position, percent signs or not', () => {
     expect(P.rows[3]).toMatchObject({ weightKg: 86.3, bodyFatPct: 20.6, musclePct: 34.9, bmrKcal: 1875, bodyAge: 38, visceralLevel: 8 });
     expect(P.rows[5]).toMatchObject({ weightKg: 85.2, bodyFatPct: 19.8, musclePct: 35.3, bmrKcal: 1860, bodyAge: 37, visceralLevel: 7 });

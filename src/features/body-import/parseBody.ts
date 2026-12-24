@@ -130,12 +130,10 @@ export function parseBodyText(text: string, today: YMD): BodyParse {
     if (labelled) {
       // The order changes between rows (5/18 puts body fat before muscle), so each value is found by
       // its own label and what carries no label is left out.
-      for (const part of rest.split(/[,，、]/)) {
-        const hit = LABELS.find(([re]) => re.test(part));
-        const ns = numbers(part);
-        if (!hit || ns.length === 0) continue;
-        const key = hit[1] as Key;
-        if (got[key] === undefined) got[key] = ns[0];
+      // Never by the commas: 6/15 runs two readings together and 8/10 has a full stop between them.
+      for (const [re, key] of LABELS) {
+        const hit = new RegExp(`(?:${re.source})\\s*(\\d+(?:\\.\\d+)?)`).exec(rest);
+        if (hit) got[key as Key] = Number(hit[1]);
       }
     } else {
       const ns = numbers(rest);

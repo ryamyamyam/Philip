@@ -86,6 +86,7 @@ test('AC 5: first launch of 0.16.1 → today’s plan follows the playbook, logg
   const sheet = page.getByRole('dialog', { name: 'Today’s plan, by the playbook' });
   await expect(sheet).toBeVisible();
   // Asked once: when he started lifting (Story 31: years ago or a date).
+  await sheet.getByRole('radio', { name: 'Enter number of years' }).click(); // Story 36: he picks how to answer first
   await sheet.getByRole('textbox', { name: 'Years ago' }).fill('2');
   await sheet.getByRole('button', { name: 'Save' }).click();
   await expect(sheet).toContainText('Today’s targets');

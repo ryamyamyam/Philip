@@ -67,6 +67,8 @@ test.describe('Settings (owner asks, 2026-12-21)', () => {
     await openSettings(page);
     // The "line through the boxes" was the panel's own border, crossed by native controls that kept
     // their intrinsic width instead of shrinking to it.
+    // Story 36: the start date field shows once "Enter by date" is picked.
+    await page.getByRole('radio', { name: 'Enter by date' }).click();
     const fields = page.locator('.settings-group input[type="date"], .settings-group input[type="time"]');
     const n = await fields.count();
     expect(n).toBeGreaterThan(0);

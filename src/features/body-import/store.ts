@@ -5,8 +5,8 @@
  */
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/db';
-import { deleteWeight, logWeight } from '../../db/repo';
-import type { YMD } from '../../db/types';
+import { deleteWeight, logWeight, restoreWeight } from '../../db/repo';
+import type { WeightEntry, YMD } from '../../db/types';
 import { blocksOf, type BodyBlock, type BodyRow } from './parseBody';
 
 export const BODY_IMPORT_KEY = 'bodyImport';
@@ -14,6 +14,8 @@ export const BODY_IMPORT_KEY = 'bodyImport';
 export interface BodyImportStamp {
   at: number;
   dates: YMD[];
+  /** His own weigh-ins that "replace" wrote over, as they were, so Remove can put them back. */
+  replaced?: WeightEntry[];
   /**
    * The bulk and cut blocks his headers marked. Kept here because a stored weigh-in has no phase on
    * it: the blocks are what the paste said, not something read back out of the weigh-ins.
@@ -44,8 +46,13 @@ export async function clashingDates(rows: readonly BodyRow[]): Promise<YMD[]> {
 export async function importRows(rows: readonly BodyRow[], replace: boolean): Promise<number> {
   const clash = new Set(replace ? [] : await clashingDates(rows));
   const written: YMD[] = [];
+  const before = await loadStamp();
+  const imported = new Set(before?.dates ?? []);
+  const replaced = [...(before?.replaced ?? [])];
   for (const r of [...rows].sort((a, b) => a.date.localeCompare(b.date))) {
     if (clash.has(r.date)) continue;
+    const own = imported.has(r.date) ? undefined : await db.weightEntries.get(r.date);
+    if (own) replaced.push(own);
     await logWeight(r.date, r.weightKg, undefined, {
       bodyFatPct: r.bodyFatPct ?? null,
       bodyFatSource: r.bodyFatPct != null ? 'scale' : null,
@@ -56,17 +63,17 @@ export async function importRows(rows: readonly BodyRow[], replace: boolean): Pr
     });
     written.push(r.date);
   }
-  const before = await loadStamp();
   const dates = [...new Set([...(before?.dates ?? []), ...written])].sort();
-  await db.meta.put({ key: BODY_IMPORT_KEY, value: { at: Date.now(), dates, blocks: blocksOf(rows) } satisfies BodyImportStamp });
+  await db.meta.put({ key: BODY_IMPORT_KEY, value: { at: Date.now(), dates, replaced, blocks: blocksOf(rows) } satisfies BodyImportStamp });
   return written.length;
 }
 
-/** Takes out exactly the days this import wrote. */
+/** Takes out exactly the days this import wrote, and puts back the weigh-ins it replaced. */
 export async function removeImport(): Promise<number> {
   const stamp = await loadStamp();
   if (!stamp) return 0;
   for (const d of stamp.dates) await deleteWeight(d);
+  for (const e of stamp.replaced ?? []) await restoreWeight(e);
   await db.meta.delete(BODY_IMPORT_KEY);
   return stamp.dates.length;
 }

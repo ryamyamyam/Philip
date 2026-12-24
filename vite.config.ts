@@ -3,7 +3,7 @@ import { defineConfig, type Plugin } from 'vite';
 import type { OutputBundle } from 'rollup';
 import react from '@vitejs/plugin-react';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 
 /**
  * Story 29 (D-052, item 16; owner approved 2026-12-16): the JS and CSS the service worker precaches: the
@@ -71,10 +71,20 @@ function serviceWorker(): Plugin {
   };
 }
 
+/**
+ * Story 36.5: the mannequin renders checked in under public/body, so the app only asks for files that
+ * exist. They are not in the precache list above (publicFiles is explicit): the service worker keeps each
+ * one after its first view.
+ */
+function bodyRenders(): string[] {
+  const dir = new URL('./public/body/', import.meta.url);
+  return existsSync(dir) ? readdirSync(dir).filter((f) => /^body-l\d{2}-f\d{2}\.webp$/.test(f)).sort() : [];
+}
+
 export default defineConfig({
   // Relative base so the build works at https://<user>.github.io/<repo>/ for any repo name.
   base: './',
-  define: { __APP_VERSION__: JSON.stringify((JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }).version) },
+  define: { __APP_VERSION__: JSON.stringify((JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }).version), __BODY_RENDERS__: JSON.stringify(bodyRenders()) },
   plugins: [react(), serviceWorker()],
   build: { target: 'es2022', sourcemap: false },
   test: {

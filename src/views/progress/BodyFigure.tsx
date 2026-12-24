@@ -1,23 +1,45 @@
 /**
- * Story 36 (OBS-8C73DF): the faceless figure, front and side, drawn from height, weight and body fat
- * (`lib/body/silhouette.ts`). No face, no features - a mannequin of the numbers. Drawn entirely with
- * SVG attributes so it adds nothing to the stylesheet budget. Lazy.
+ * Story 36 (OBS-8C73DF): the faceless figure, from height, weight and body fat (`lib/body/silhouette.ts`).
+ *
+ * Story 36.5: one SVG frame, back to front: dotted backdrop and ground shadow, then the figure, then the
+ * dashed measurement rings. The figure is a pre-rendered mannequin when its file is checked in
+ * (public/body, `renderPick`) and has loaded; until then, or when it is missing or fails, it is the 0.36.4
+ * schematic. SVG attributes only, so nothing is added to the stylesheet budget. Lazy.
  */
+import { useId, useState } from 'react';
 import { StatPanel } from '../../components/StatPanel';
-import { useProfile } from '../../hooks/useData';
+import { useProfile, useWeightEntries } from '../../hooks/useData';
+import type { WeightEntry } from '../../db/types';
 import { useGoalState } from '../../hooks/useGoal';
 import { fmtNum } from '../../lib/format';
 import { t36 } from '../../i18n/s36';
-import { silhouetteOf, type BodyNumbers } from '../../lib/body/silhouette';
+import { renderPick, silhouetteOf, type BodyNumbers, type BodyReadings } from '../../lib/body/silhouette';
+import { RENDER_RINGS, type RingSet, type RingShape } from '../../lib/body/renderRings';
 
 const INK = 'var(--color-ink)';
 
 /**
- * One figure: front and side. Every part is a filled path with an ink outline, so nothing reads as a
- * black slab, and the square shoulders sit with the handheld look (D-022). Drawn with SVG attributes
- * only - no stylesheet bytes.
+ * The frame every render must match: 215 x 215 units (645 px square at 3x), transparent background, the
+ * mannequin's middle at x 50, feet at y 204, crown at y 8. `scripts/body-renders.py` renders to it.
  */
-function Figure({ n, label, tone }: { n: BodyNumbers; label: string; tone: string }) {
+const FRAME = 215;
+type Ring = keyof RingSet;
+const RINGS: readonly Ring[] = ['chest', 'waist', 'hips'];
+
+/** Where the rings go on the schematic. The renders carry their own, measured on each body. */
+function schematicRings(n: BodyNumbers): RingSet {
+  const s = silhouetteOf(n);
+  return { chest: [50, 62, s.chest / 2, 4], waist: [50, 94, s.waist / 2, 4], hips: [50, 110, s.hip / 2, 4] };
+}
+
+/** The rings for the render on screen: the nearest bucket's, moved towards the neighbour's by the blend. */
+function blendRings(a: RingSet, b: RingSet | undefined, t: number): RingSet {
+  const mix = (k: Ring) => a[k].map((v, i) => v + ((b?.[k][i] ?? v) - v) * t) as unknown as RingShape;
+  return { chest: mix('chest'), waist: mix('waist'), hips: mix('hips') };
+}
+
+/** The 0.36.4 schematic: the front, and the side beside it unless the callouts need that room. */
+function Schematic({ n, tone, side: withSide }: { n: BodyNumbers; tone: string; side: boolean }) {
   const s = silhouetteOf(n);
   const c = 50;
   const h = (w: number) => w / 2;
@@ -43,26 +65,114 @@ function Figure({ n, label, tone }: { n: BodyNumbers; label: string; tone: strin
   const sideArm = `M ${c - aw * 0.2} 48 C ${c + aw * 0.45} 70, ${c + aw * 0.5} 100, ${c + aw * 0.35} 126 L ${c - aw * 0.45} 126 C ${c - aw * 0.3} 100, ${c - aw * 0.45} 70, ${c - aw * 0.6} 48 Z`;
   const sideLeg = `M ${c - th * 0.45} 112 C ${c - th * 0.5} 150, ${c - th * 0.3} 180, ${c - th * 0.26} 204 L ${c + th * 0.36} 204 C ${c + th * 0.4} 180, ${c + th * 0.5} 150, ${c + th * 0.48} 112 Z`;
   return (
-    <figure style={{ margin: 0, flex: '1 1 0', minWidth: 0 }}>
-      <svg viewBox="0 0 215 215" width="100%" height="auto" role="img" aria-label={label}>
-        <g stroke={INK} strokeWidth={2} strokeLinejoin="round" fill={tone}>
-          <g>
-            <path d={leg(-1)} />
-            <path d={leg(1)} />
-            <path d={arm(-1)} />
-            <path d={arm(1)} />
-            <path d={`M ${c - 5.5} 30 L ${c - 5.5} 47 L ${c + 5.5} 47 L ${c + 5.5} 30 Z`} />
-            <path d={torso} />
-            <ellipse cx={c} cy={19} rx={9.5} ry={11.5} />
-          </g>
-          <g transform="translate(108 0)">
-            <path d={sideLeg} />
-            <path d={sideArm} />
-            <path d={`M ${c - 5} 30 L ${c - 5} 47 L ${c + 6} 47 L ${c + 6} 30 Z`} />
-            <path d={side} />
-            <ellipse cx={c + 1} cy={19} rx={10} ry={11.5} />
-          </g>
+    <g stroke={INK} strokeWidth={2} strokeLinejoin="round" fill={tone} data-testid="body-schematic">
+      <path d={leg(-1)} />
+      <path d={leg(1)} />
+      <path d={arm(-1)} />
+      <path d={arm(1)} />
+      <path d={`M ${c - 5.5} 30 L ${c - 5.5} 47 L ${c + 5.5} 47 L ${c + 5.5} 30 Z`} />
+      <path d={torso} />
+      <ellipse cx={c} cy={19} rx={9.5} ry={11.5} />
+      {withSide && (
+        <g transform="translate(108 0)">
+          <path d={sideLeg} />
+          <path d={sideArm} />
+          <path d={`M ${c - 5} 30 L ${c - 5} 47 L ${c + 6} 47 L ${c + 6} 30 Z`} />
+          <path d={side} />
+          <ellipse cx={c + 1} cy={19} rx={10} ry={11.5} />
         </g>
+      )}
+    </g>
+  );
+}
+
+type Loaded = Record<string, 'ok' | 'failed'>;
+
+/**
+ * The mannequin: the nearest render solid, its neighbour faded over it. Files not checked in are never
+ * requested. The schematic stays until the nearest one has loaded; a missing neighbour only drops the blend.
+ */
+function Mannequin({ n, r, tone, rings, cm }: { n: BodyNumbers; r: BodyReadings; tone: string; rings: boolean; cm: Cm }) {
+  const [loaded, setLoaded] = useState<Loaded>({});
+  const { base, blend } = renderPick(n, r);
+  const has = (f: string) => __BODY_RENDERS__.includes(f) && loaded[f] !== 'failed';
+  const ready = has(base) && loaded[base] === 'ok';
+  const blended = ready && blend && loaded[blend.file] === 'ok' ? blend : null;
+  const own = RENDER_RINGS[base.slice(5, 12)];
+  const shape = ready && own ? blendRings(own, blended ? RENDER_RINGS[blended.file.slice(5, 12)] : undefined, blended?.opacity ?? 0) : schematicRings(n);
+  const layer = (file: string, opacity: number) => (
+    <image
+      key={file}
+      href={`${import.meta.env.BASE_URL}body/${file}`}
+      width={FRAME}
+      height={FRAME}
+      opacity={ready && loaded[file] === 'ok' ? opacity : 0}
+      onLoad={() => setLoaded((cur) => ({ ...cur, [file]: 'ok' }))}
+      onError={() => setLoaded((cur) => ({ ...cur, [file]: 'failed' }))}
+    />
+  );
+  return (
+    <>
+      {!ready && <Schematic n={n} tone={tone} side={!rings} />}
+      {has(base) && layer(base, 1)}
+      {has(base) && blend && has(blend.file) && layer(blend.file, blend.opacity)}
+      {rings && <Rings shape={shape} cm={cm} />}
+    </>
+  );
+}
+
+type Cm = Partial<Record<Ring, number>>;
+const RING_LABEL: Record<Ring, () => string> = { chest: () => t36('fig.chest'), waist: () => t36('fig.waist'), hips: () => t36('fig.hips') };
+/** Callout baselines, spread out so two-line labels never meet. */
+const CALLOUT_Y: Record<Ring, number> = { chest: 48, waist: 96, hips: 144 };
+
+/** Dashed rings and their callouts. A callout shows a number only when he measured one. */
+function Rings({ shape, cm }: { shape: RingSet; cm: Cm }) {
+  return (
+    <g data-testid="body-rings">
+      {RINGS.map((k) => {
+        const [cx, cy, half, ry] = shape[k];
+        const rx = half + 2;
+        const y = CALLOUT_Y[k];
+        const v = cm[k];
+        return (
+          <g key={k}>
+            <ellipse cx={cx} cy={cy} rx={rx} ry={ry + 1} fill="none" stroke={INK} strokeWidth={1.8} strokeDasharray="4 3" />
+            <path d={`M ${cx + rx} ${cy} L 104 ${y - 6} L 112 ${y - 6}`} fill="none" stroke={INK} strokeWidth={1.2} />
+            <circle cx={cx + rx} cy={cy} r={2.4} fill={INK} />
+            <text x={116} y={y} fontSize={20} fill="var(--color-text)" fontFamily="var(--font-display)">
+              {RING_LABEL[k]()}
+              {v != null && (
+                <tspan x={116} dy={20}>
+                  {t36('fig.cm', { n: fmtNum(v, 1) })}
+                </tspan>
+              )}
+            </text>
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+function Figure({ n, r, label, tone, rings, cm = {} }: { n: BodyNumbers; r: BodyReadings; label: string; tone: string; rings: boolean; cm?: Cm }) {
+  const id = useId();
+  return (
+    <figure style={{ margin: 0, flex: '1 1 0', minWidth: 0 }}>
+      <svg viewBox={`0 0 ${FRAME} ${FRAME}`} style={{ display: 'block', width: '100%' }} role="img" aria-label={label}>
+        <defs>
+          <pattern id={`${id}d`} width={12} height={12} patternUnits="userSpaceOnUse">
+            <circle cx={6} cy={6} r={1} fill="var(--color-border-strong)" />
+          </pattern>
+          <radialGradient id={`${id}g`}>
+            <stop offset="0" stopColor={INK} stopOpacity={0.35} />
+            <stop offset="1" stopColor={INK} stopOpacity={0} />
+          </radialGradient>
+        </defs>
+        <rect width={FRAME} height={FRAME} fill="var(--color-surface-2)" />
+        <rect width={FRAME} height={FRAME} fill={`url(#${id}d)`} />
+        <ellipse cx={50} cy={205} rx={36} ry={6} fill={`url(#${id}g)`} />
+        <Mannequin n={n} r={r} tone={tone} rings={rings} cm={cm} />
       </svg>
       <figcaption className="small num" style={{ textAlign: 'center' }}>
         {label}
@@ -71,11 +181,16 @@ function Figure({ n, label, tone }: { n: BodyNumbers; label: string; tone: strin
   );
 }
 
+/** The newest weigh-in value of one kind, or null. */
+const newest = (entries: readonly WeightEntry[], k: 'chestCm' | 'waistCm') => [...entries].reverse().find((e) => e[k] != null)?.[k] ?? null;
+
 export default function BodyFigure() {
   const profile = useProfile();
   const goalState = useGoalState();
+  const entries = useWeightEntries();
+  const [rings, setRings] = useState(false);
   const g = goalState?.cycle?.goal ?? null;
-  if (!profile?.heightCm || !profile.weightKg) return null;
+  if (!profile?.heightCm || !profile.weightKg || !entries) return null;
   if (profile.bodyFatPct == null) {
     return (
       <StatPanel title={t36('fig.title')}>
@@ -86,14 +201,23 @@ export default function BodyFigure() {
   const now: BodyNumbers = { heightCm: profile.heightCm, weightKg: profile.weightKg, bodyFatPct: profile.bodyFatPct };
   const goal: BodyNumbers | null =
     g && g.bfLinePct != null ? { heightCm: profile.heightCm, weightKg: g.endWeightKg, bodyFatPct: g.bfLinePct } : null;
+  // The scale's readings belong to the weigh-in the current numbers come from; an older one says nothing about today.
+  const last = entries.at(-1);
+  const readings: BodyReadings = { musclePct: last?.musclePct, visceralLevel: last?.visceralLevel };
+  const chest = newest(entries, 'chestCm');
+  const waist = newest(entries, 'waistCm');
   return (
     <StatPanel title={t36('fig.title')}>
       <div style={{ display: 'flex', gap: 'var(--space-3)', alignItems: 'flex-end' }}>
-        <Figure n={now} label={t36('fig.now', { kg: fmtNum(now.weightKg, 1), bf: fmtNum(now.bodyFatPct, 1) })} tone="var(--color-surface)" />
+        <Figure n={now} r={readings} rings={rings} cm={{ ...(chest != null ? { chest } : {}), ...(waist != null ? { waist } : {}) }} label={t36('fig.now', { kg: fmtNum(now.weightKg, 1), bf: fmtNum(now.bodyFatPct, 1) })} tone="var(--color-surface)" />
         {goal && (
-          <Figure n={goal} label={t36('fig.goal', { kg: fmtNum(goal.weightKg, 1), bf: fmtNum(goal.bodyFatPct, 1) })} tone="var(--color-display-2, var(--color-surface))" />
+          <Figure n={goal} r={{}} rings={rings} label={t36('fig.goal', { kg: fmtNum(goal.weightKg, 1), bf: fmtNum(goal.bodyFatPct, 1) })} tone="var(--color-display-2, var(--color-surface))" />
         )}
       </div>
+      <label className="review-item">
+        <input type="checkbox" checked={rings} onChange={(e) => setRings(e.target.checked)} />
+        <span>{t36('fig.rings')}</span>
+      </label>
       <p className="small muted">{t36('fig.how')}</p>
     </StatPanel>
   );

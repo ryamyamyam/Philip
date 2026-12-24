@@ -166,8 +166,10 @@ export default function ProgressView() {
           )}
           <BodyFatPanel entries={entries} />
           {extras.measurements && <Measurements entries={entries} />}
-          <BodyFigure />
-          <PastBlocks />
+          <Suspense fallback={null}>
+            <BodyFigure />
+            <PastBlocks />
+          </Suspense>
           {entries.length > 0 && <WeightHistory entries={entries} fmtW={fmtW} unit={unit} />}
         </CollapsibleGroup>
         <CollapsibleGroup id="progress-strength" title={t('progress.strength')} lazy>

@@ -67,3 +67,75 @@ export function silhouetteOf({ heightCm, weightKg, bodyFatPct }: BodyNumbers): S
 /** Lean mass (kg) behind the figure, so a caller can show the number it was drawn from. */
 export const leanOf = ({ weightKg, bodyFatPct }: BodyNumbers): number =>
   Math.round(weightKg * (1 - bodyFatPct / 100) * 10) / 10;
+
+/* ---------------- Render buckets (Story 36.5) ---------------- */
+
+/**
+ * The pre-rendered mannequins sit on a grid of the same two indexes, so one build maps to one bucket at
+ * any height. Files: `public/body/body-l{ffmi}-f{fmi}.webp`.
+ */
+export const FFMI_BUCKETS = [17, 19, 21, 23] as const;
+export const FMI_BUCKETS = [2, 4, 6, 9] as const;
+
+export interface BodyReadings {
+  /** Muscle, % of body weight, as a scale reads it. */
+  musclePct?: number | null;
+  /** Visceral fat level, as a scale reads it. */
+  visceralLevel?: number | null;
+}
+
+/**
+ * How the optional readings move the pick. Drawing constants, not physiology: what a scale would be
+ * expected to read for these numbers, and how far a reading either side of that moves the index. Capped
+ * at one index point, so weight and body fat always decide the build.
+ */
+export const NUDGE = { muscleOfLean: 0.44, perMusclePct: 0.2, visceralPerFmi: 1.6, perVisceral: 0.15, max: 1 } as const;
+
+/** FFMI and FMI for the bucket pick. With no readings these are exactly the indexes. */
+export function bodyIndexes(n: BodyNumbers, r: BodyReadings = {}): { ffmi: number; fmi: number } {
+  const m = clamp(n.heightCm, 120, 230) / 100;
+  const kg = clamp(n.weightKg, 30, 300);
+  const bf = clamp(n.bodyFatPct, 3, 60);
+  const ffmi = (kg * (1 - bf / 100)) / (m * m);
+  const fmi = (kg * bf) / 100 / (m * m);
+  const cap = (v: number) => clamp(v, -NUDGE.max, NUDGE.max);
+  const dLean = r.musclePct != null && Number.isFinite(r.musclePct) ? cap((r.musclePct - (100 - bf) * NUDGE.muscleOfLean) * NUDGE.perMusclePct) : 0;
+  const dFat = r.visceralLevel != null && Number.isFinite(r.visceralLevel) ? cap((r.visceralLevel - fmi * NUDGE.visceralPerFmi) * NUDGE.perVisceral) : 0;
+  return { ffmi: ffmi + dLean, fmi: fmi + dFat };
+}
+
+/** The nearest bucket, the next one on the value's side, and how far towards it (0 to 0.5). */
+function pick(v: number, buckets: readonly number[]): { near: number; next: number; t: number } {
+  const x = clamp(v, buckets[0]!, buckets[buckets.length - 1]!);
+  let i = 0;
+  while (i < buckets.length - 2 && x >= buckets[i + 1]!) i++;
+  const lo = buckets[i]!;
+  const hi = buckets[i + 1]!;
+  const t = (x - lo) / (hi - lo);
+  return t <= 0.5 ? { near: lo, next: hi, t } : { near: hi, next: lo, t: 1 - t };
+}
+
+export const renderFile = (ffmi: number, fmi: number): string => `body-l${String(ffmi).padStart(2, '0')}-f${String(fmi).padStart(2, '0')}.webp`;
+
+/** Below this the second layer could not be seen, so it is not loaded. */
+export const MIN_BLEND = 0.05;
+
+export interface RenderPick {
+  /** The nearest bucket, drawn solid. */
+  base: string;
+  /** Its neighbour on the axis furthest from a bucket centre, drawn over it at `opacity` (at most 0.5). */
+  blend: { file: string; opacity: number } | null;
+}
+
+/** Which render, or which two, stand for these numbers. Off-grid builds clamp to the edge bucket. */
+export function renderPick(n: BodyNumbers, r: BodyReadings = {}): RenderPick {
+  const ix = bodyIndexes(n, r);
+  const l = pick(ix.ffmi, FFMI_BUCKETS);
+  const f = pick(ix.fmi, FMI_BUCKETS);
+  const onFat = f.t > l.t;
+  const opacity = r2(Math.max(l.t, f.t));
+  return {
+    base: renderFile(l.near, f.near),
+    blend: opacity < MIN_BLEND ? null : { file: onFat ? renderFile(l.near, f.next) : renderFile(l.next, f.near), opacity },
+  };
+}

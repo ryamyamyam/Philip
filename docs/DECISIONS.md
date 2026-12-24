@@ -808,3 +808,25 @@ Second of the three OBS-8C73DF features. He asked for "the expected 3D look of m
 **No new CSS:** the figure is SVG attributes and two inline flex rules, so the 16 KB stylesheet budget is untouched.
 
 Unit **998/998**, typecheck, build, size. JS **175.7 / 177**, CSS **15.9 / 16**, largest lazy 26.5/30, precache 1103.6/1435. **No raise.**
+
+
+### D-059 addendum 4 — Stories 36.5 to 36.7: rendered mannequins, and corrections (0.36.7)
+
+**The figure is a picture now, not a formula (36.5, owner 2026-12-25).** Procedural SVG anatomy never read as a body. Progress › Body draws one SVG frame: dotted backdrop and ground shadow, the figure, then optional dashed rings with callouts. The figure is a pre-rendered clay mannequin picked by `renderPick` on a 4 × 4 grid of FFMI and FMI, with the neighbouring bucket faded over it (at most half) on whichever axis is further from a bucket centre. Muscle % and visceral level from the latest weigh-in move the pick by at most one index point and do nothing when absent. **They had not existed before this:** the plan said `silhouette.ts` already had them, which was wrong; they were only in a scratch preview. `silhouetteOf` is unchanged.
+
+**The 0.36.4 schematic is the fallback** while a render loads, and when it is missing or fails. The build lists the files that exist (`__BODY_RENDERS__`), so a missing one is never requested. Renders are outside the precache; the service worker keeps each after its first view.
+
+**A callout shows centimetres only for what he measured** (chest, waist). A ring on a mannequin is not a measurement of him.
+
+**The renders (36.7)** come from `scripts/body-renders.py` (Blender + MPFB; checklist in `docs/BODY_RENDERS.md`). FFMI sets the muscle; the weight is solved until the mesh's own volume matches the bucket's mass at the density its body fat implies. The ring positions are measured on each mesh and written to `renderRings.ts`. 16 files, about 190 KB in total.
+
+**Corrections to 36.1 and 36.2 (36.6):**
+- **OBS-E5DD54 was not fixed in 0.36.1.** The cause given above (the next card painting over the button, cured with `z-index`) is wrong. `.pm-hero` is chamfered with `clip-path`, which cuts off anything outside the card whatever its `z-index`. The button now sits inside the box, which grows 12 px. e2e covers it.
+- **The import dropped two readings without saying so.** It split labelled rows on commas; 6/15/2024 has none before 體脂 and 8/10/2024 has a full stop. Values are now found by label. All 59 rows of his paste read in full, except what he did not write down.
+- **Import with "replace", then Remove, deleted his own weigh-ins.** Replaced entries are kept with the import and put back.
+- The svg `height="auto"` console error in the 0.36.4 figure.
+- Two specs (`story16` AC 5, `story33` date inputs) still used the start-lifting form from before 0.36.1.
+
+**Chromium e2e does run in the cloud workspace** (Playwright 1.63 is installed there); only WebKit needs the Mac. The four 36.x versions before this were committed without any e2e run, and that is how these got through.
+
+Budget, no raise: JS 175.7 / 177, CSS 15.9 / 16, largest lazy 26.5 / 30, precache 1103.6 / 1435.

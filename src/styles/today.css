@@ -1112,3 +1112,16 @@
   stroke-width: 1;
   stroke-dasharray: 2 2;
 }
+
+/*
+ * Story 36 (OBS-E5DD54): with a portrait the action hangs below the box's bottom frame. On Home the
+ * box stands alone and has room; inside the today-card it is the last child, so the card that follows
+ * painted over the button. It now hangs less far and paints above what follows. No height is added:
+ * Home and Meal log still fit 393x793 (D-022).
+ */
+.today-card .today-hint.pm-dialog {
+  z-index: 1;
+}
+.today-card .today-hint .pm-dialog-action {
+  bottom: calc(-1 * var(--space-3));
+}

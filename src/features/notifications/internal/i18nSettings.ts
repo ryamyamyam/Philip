@@ -65,6 +65,10 @@ export const notifSettingsStrings = {
   'timer.step3': 'Tap the time in the action, choose Shortcut Input, and set the unit to seconds.',
   'timer.step4': 'Name the shortcut exactly: {name}',
   'timer.test': 'Test with 10 seconds',
+  'timer.name': 'Shortcut name',
+  'timer.nameHint': 'Must match the shortcut on this phone exactly, letter for letter.',
+  'timer.nameSave': 'Save name',
+  'timer.after': 'Shortcuts should have opened. If it said it could not find {name}, the name here and the name on your phone are not the same.',
   'timer.start': 'iPhone timer',
 } as const;
 

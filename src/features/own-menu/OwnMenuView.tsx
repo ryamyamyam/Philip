@@ -20,7 +20,7 @@ import { customById, customExercises } from '../../lib/training/custom';
 import { EXERCISE_IDS } from '../../lib/training/exercises';
 import type { PlateUnit } from '../../lib/training/plates';
 import { fmtIn, fmtRest, fromDisplay, inputValue } from '../../views/workout/units';
-import { IPHONE_TIMER_KEY, startIphoneTimer } from '../notifications/iphoneTimer';
+import { IPHONE_TIMER_KEY, SHORTCUT_NAME, SHORTCUT_NAME_KEY, startIphoneTimer } from '../notifications/iphoneTimer';
 import { beep, cancelRestAlert, pushConfig, type StoredSubscription } from '../notifications/restPush';
 import { to } from './internal/i18n';
 import './internal/own.css';
@@ -83,6 +83,7 @@ function OwnSession({ session, sessions, unit }: { session: WorkoutSession; sess
   const soundOff = useMeta<boolean>(META.restSound) === false;
   const sub = useMeta<StoredSubscription>(META.restAlertSub) ?? null;
   const iphoneTimer = useMeta<{ on: boolean }>(IPHONE_TIMER_KEY)?.on === true;
+  const timerName = useMeta<string>(SHORTCUT_NAME_KEY) ?? SHORTCUT_NAME;
   const push = pushConfig();
   const alertPending = useRef(false);
 
@@ -113,7 +114,7 @@ function OwnSession({ session, sessions, unit }: { session: WorkoutSession; sess
     setNow(Date.now());
     setRestEnds(ends);
     // Inside the tap, so iOS lets the Shortcut open.
-    if (iphoneTimer) startIphoneTimer(sec);
+    if (iphoneTimer) startIphoneTimer(sec, timerName);
     if (push && sub) {
       alertPending.current = true;
       void import('../notifications/reminders').then((m) => m.scheduleRest(push, sub, ends, nextName ? { name: nextName, n: 1 } : null, t('session.timesUp'), ''));

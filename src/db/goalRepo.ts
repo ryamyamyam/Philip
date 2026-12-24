@@ -40,6 +40,25 @@ export async function addPlanChange(pc: Omit<PlanChange, 'id'>, database: Philip
   return (await database.planChanges.add(pc)) as number;
 }
 
+/**
+ * Story 36 (OBS-10BEA6): "Keep it, nothing changes". Picking "Keep this goal" was only a mode for the
+ * plan request, so nothing recorded the decision and Home went on asking: `isResolved` counts only an
+ * applied or dismissed row. This writes that row and touches nothing else. A later reading past the
+ * line is a new event, so he is not silenced for the rest of the cycle.
+ */
+export async function keepPlan(
+  cycleIndex: number,
+  choice: PlanChange['choice'],
+  event: PlanChange['event'],
+  reason: PlanChange['reason'],
+  database: PhilipDB = db,
+): Promise<number> {
+  return addPlanChange(
+    { at: Date.now(), cycle: cycleIndex, event, reason, restart: false, choice, status: 'dismissed', prompt: '', jobId: null, ranges: null, proposal: null, accepted: null, undo: null, appliedAt: null },
+    database,
+  );
+}
+
 export async function updatePlanChange(id: number, changes: Partial<Omit<PlanChange, 'id'>>, database: PhilipDB = db): Promise<void> {
   await database.planChanges.update(id, changes);
 }

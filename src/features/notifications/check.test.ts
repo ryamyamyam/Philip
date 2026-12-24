@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { healthSteps, NEEDS_WORKER_VERSION, runCheck, sendStep, workerFetch, type CheckDeps, type Reply, type Step } from './check';
-import { shortcutUrl, startIphoneTimer } from './iphoneTimer';
+import { SHORTCUT_NAME, shortcutUrl, startIphoneTimer } from './iphoneTimer';
 
 const KEY = 'BKEY-public-0123456789abcdef';
 const goodHealth: Reply = {
@@ -77,7 +77,9 @@ describe('Story 28 notification check', () => {
   it('iPhone timer opens the Philip Rest shortcut with the seconds', () => {
     expect(shortcutUrl(90)).toBe('shortcuts://run-shortcut?name=Philip%20Rest&input=text&text=90');
     const opened: string[] = [];
-    expect(startIphoneTimer(0.2, (u) => opened.push(u))).toBe(true);
+    expect(startIphoneTimer(0.2, SHORTCUT_NAME, (u) => opened.push(u))).toBe(true);
     expect(opened).toEqual(['shortcuts://run-shortcut?name=Philip%20Rest&input=text&text=1']);
+    // Story 36 (OBS-909AD2): his own name for the shortcut.
+    expect(shortcutUrl(60, '休息計時')).toBe('shortcuts://run-shortcut?name=%E4%BC%91%E6%81%AF%E8%A8%88%E6%99%82&input=text&text=60');
   });
 });

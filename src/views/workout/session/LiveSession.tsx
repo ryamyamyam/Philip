@@ -5,12 +5,12 @@ import { useExtras } from '../../../features/extras/flags';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { DialogBar } from '../../../components/DialogBar';
 import { GymCharacter } from '../../../components/GymCharacter';
-import { allCoachNotes, applyCheckin, deleteWorkoutSession, META, sameSessionExercise, setDayOrder, setNextLoad, setSlotChoice, updateProfile, updateTrainingProgram, updateWorkoutSession } from '../../../db/repo';
+import { allCoachNotes, applyCheckin, deleteWorkoutSession, META, sameSessionExercise, setDayOrder, setMeta, setNextLoad, setSlotChoice, updateProfile, updateTrainingProgram, updateWorkoutSession } from '../../../db/repo';
 import { exerciseHistory } from '../../../lib/coach/brief';
 import { useMeta, useProfile } from '../../../hooks/useData';
 import { roundingFor } from '../../../lib/playbook/loadContext';
 import { beep, cancelRestAlert, pushConfig, type StoredSubscription } from '../../../features/notifications/restPush';
-import { IPHONE_TIMER_KEY, startIphoneTimer } from '../../../features/notifications/iphoneTimer';
+import { IPHONE_TIMER_KEY, SHORTCUT_NAME, SHORTCUT_NAME_KEY, startIphoneTimer } from '../../../features/notifications/iphoneTimer';
 import type { ActualSet, CycleRecord, SessionExercise, TmRecord, TrainingProgram, WorkoutSession } from '../../../db/types';
 import { incrementKg, roundToStep } from '../../../lib/training/plates';
 import { barAt, LEAVE_ASK_MIN, memoryKey, shouldAskLeave } from '../../../lib/training/machines';
@@ -105,6 +105,20 @@ export function useAt(at: number | null, fn: () => void): void {
     };
   }, [at]);
 }
+
+/**
+ * Story 36 (OBS-C790AE): the rest that is running, kept outside the screen so it survives leaving it.
+ * `index` is the exercise the rest belongs to ("I need more time").
+ */
+export interface StoredRest {
+  sessionId: string;
+  endsAt: number;
+  durSec: number;
+  index: number | null;
+}
+
+/** Story 36: a rest that ended while he was away still says "Time's up" if it ended this recently. */
+const REST_BACK_MS = 60_000;
 
 /** The ticking rest countdown. Owns its 1 s clock so the session cards don't re-render each second. */
 export function RestBar({ ends, dur, onSkip }: { ends: number; dur: number; onSkip: () => void }) {
@@ -240,6 +254,8 @@ export function LiveSession({
   const alertSub = useMeta<StoredSubscription>(META.restAlertSub) ?? null;
   // Story 28 (D-051): the optional iPhone timer (a Shortcut), started inside the tap that starts the rest.
   const iphoneTimer = useMeta<{ on: boolean }>(IPHONE_TIMER_KEY)?.on === true;
+  // Story 36 (OBS-909AD2): his own name for the shortcut.
+  const timerName = useMeta<string>(SHORTCUT_NAME_KEY) ?? SHORTCUT_NAME;
   // Story 28: gyms, machine photos and treadmill conversion are an extra (off by default).
   const extras = useExtras();
   const push = pushConfig();
@@ -260,6 +276,7 @@ export function LiveSession({
       navigator.vibrate?.([80, 60, 80]);
     }
     setRestEnds(null);
+    void setMeta(META.restTimer, null);
   });
   useAt(timesUp ? timesUp.shownAt + 15000 : null, () => setTimesUp(null));
   // Leaving the session (finish, discard, back) cancels a pending alert.
@@ -273,7 +290,8 @@ export function LiveSession({
     setRestDur(sec);
     setRestEnds(ends);
     setTimesUp(null);
-    if (iphoneTimer) startIphoneTimer(sec);
+    void setMeta(META.restTimer, { sessionId: session.id, endsAt: ends, durSec: sec, index: restOf.current } satisfies StoredRest);
+    if (iphoneTimer) startIphoneTimer(sec, timerName);
     if (push && alertSub) {
       const body = next ? t('session.timesUpNextBody', { name: next.name, n: next.n }) : '';
       alertPending.current = true;
@@ -284,6 +302,7 @@ export function LiveSession({
   const stopRest = () => {
     setRestEnds(null);
     cancelAlert();
+    void setMeta(META.restTimer, null);
   };
 
   // Story 24 (PB-5.7): supersets. The first of a pair goes straight to its partner; the round's rest
@@ -291,6 +310,27 @@ export function LiveSession({
   const split = splitPairs(sessions, session.cycle);
   // Story 27 (OBS-5A88D2): which exercise's rest is running, for "I need more time".
   const restOf = useRef<number | null>(null);
+  /**
+   * Story 36 (OBS-C790AE): the screen's own state stays the live value and the stored copy is written
+   * beside it; this reads that copy once, when the screen opens. A rest that is still running comes
+   * back ticking, one that ended while he was away says "Time's up" if it just happened, and an older
+   * one is forgotten. The 10 s push is scheduled on the Worker, so it arrived either way.
+   */
+  const storedRest = useMeta<StoredRest>(META.restTimer);
+  const restRead = useRef(false);
+  useEffect(() => {
+    if (restRead.current || storedRest === undefined) return;
+    restRead.current = true;
+    if (!storedRest || storedRest.sessionId !== session.id) return;
+    if (storedRest.endsAt > Date.now()) {
+      setRestDur(storedRest.durSec);
+      setRestEnds(storedRest.endsAt);
+      restOf.current = storedRest.index;
+      return;
+    }
+    if (Date.now() - storedRest.endsAt < REST_BACK_MS) setTimesUp({ endedAt: storedRest.endsAt, shownAt: Date.now() });
+    void setMeta(META.restTimer, null);
+  }, [storedRest, session.id]);
   const moreTime = () => {
     setTimesUp(null);
     const i = restOf.current;

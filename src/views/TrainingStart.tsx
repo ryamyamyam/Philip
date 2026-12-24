@@ -1,6 +1,9 @@
 /**
  * Story 31 (D-054): "When did you start lifting?" (replaces the three years-of-lifting buttons). Years ago or a
- * date; a date asks "That would be X years ago. Is that correct?" first. Saves `trainingStart` and, for older
+ * date; a date asks "That would be X years ago. Is that correct?" first.
+ *
+ * Story 36 (OBS-FFB4E1): two empty boxes side by side did not say what to do with them. He picks how he
+ * wants to answer first - by date or by number of years - and only that one field is shown. Saves `trainingStart` and, for older
  * readers and backups, the derived `trainingYears`. Old answers (trainingYears only) show as "About X years ago".
  */
 import { useState } from 'react';
@@ -9,7 +12,7 @@ import { updateProfile } from '../db/repo';
 import type { Profile } from '../db/types';
 import { t31 } from '../i18n/s31';
 import { addDays, daysBetween, todayYmd } from '../lib/date';
-import { fmtDate } from '../lib/format';
+import { fmtDate, fmtNum } from '../lib/format';
 import { parseDecimal } from '../lib/numbers';
 import { profileYears } from '../lib/playbook/rules';
 
@@ -32,6 +35,7 @@ export const yearsBetween = (start: string, today: string): number => daysBetwee
 
 export function TrainingStart({ profile, onSaved }: { profile: Profile | null | undefined; onSaved?: (years: number) => void }) {
   const today = todayYmd();
+  const [mode, setMode] = useState<'date' | 'years' | null>(null);
   const [years, setYears] = useState('');
   const [date, setDate] = useState('');
   const [bad, setBad] = useState(false);
@@ -42,9 +46,17 @@ export function TrainingStart({ profile, onSaved }: { profile: Profile | null | 
     await updateProfile({ trainingStart: start, trainingYears: y });
     setYears('');
     setDate('');
+    setMode(null);
     setConfirm(null);
     onSaved?.(y);
   };
+  const pick = (m: 'date' | 'years') => {
+    setMode(m);
+    setBad(false);
+    setYears('');
+    setDate('');
+  };
+  const ready = mode === 'date' ? date !== '' : mode === 'years' ? years !== '' : false;
   const submit = () => {
     setBad(false);
     if (date) {
@@ -62,23 +74,38 @@ export function TrainingStart({ profile, onSaved }: { profile: Profile | null | 
       <h3 id="start-h">{t31('start.q')}</h3>
       {now !== null && (
         <p className="small num" data-testid="start-current">
-          {profile?.trainingStart ? t31('start.since', { date: fmtDate(profile.trainingStart, 'short') }) : t31('start.current', { n: Math.round(now * 10) / 10 })}
+          {profile?.trainingStart
+            ? t31('start.since', { date: fmtDate(profile.trainingStart, 'medium'), n: fmtNum(Math.round(now * 10) / 10, 1) })
+            : t31('start.current', { n: Math.round(now * 10) / 10 })}
         </p>
       )}
-      <div className="setup-inputs">
+      <div className="segmented" role="radiogroup" aria-label={t31('start.q')}>
+        <button type="button" role="radio" aria-checked={mode === 'date'} onClick={() => pick('date')} data-testid="start-by-date">
+          {t31('start.byDate')}
+        </button>
+        <button type="button" role="radio" aria-checked={mode === 'years'} onClick={() => pick('years')} data-testid="start-by-years">
+          {t31('start.byYears')}
+        </button>
+      </div>
+      {mode === null && <p className="small muted">{t31('start.pick')}</p>}
+      {mode === 'years' && (
         <label className="field">
           <span className="field-label">{t31('start.yearsAgo')}</span>
-          <input className="input num" inputMode="decimal" value={years} onChange={(e) => { setYears(e.target.value); if (e.target.value) setDate(''); }} />
+          <input className="input num" inputMode="decimal" autoFocus value={years} onChange={(e) => setYears(e.target.value)} />
+          <span className="small muted">{t31('start.yearsHint')}</span>
         </label>
+      )}
+      {mode === 'date' && (
         <label className="field">
           <span className="field-label">{t31('start.orDate')}</span>
-          <input className="input num" type="date" max={today} value={date} onChange={(e) => { setDate(e.target.value); if (e.target.value) setYears(''); }} />
+          <input className="input num" type="date" max={today} value={date} onChange={(e) => setDate(e.target.value)} />
         </label>
-      </div>
+      )}
       {bad && <p className="small" role="alert">{t31('start.bad')}</p>}
-      <button type="button" className="btn btn-secondary btn-block" disabled={!years && !date} onClick={submit}>
+      <button type="button" className="btn btn-secondary btn-block" disabled={!ready} onClick={submit}>
         {t31('start.save')}
       </button>
+      {!ready && <p className="small muted">{t31('start.why')}</p>}
       {confirm && (
         <ConfirmDialog
           title={n < 0.1 ? t31('start.confirmNew') : t31('start.confirm', { n: Math.round(n * 10) / 10 })}

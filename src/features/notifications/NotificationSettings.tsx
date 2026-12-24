@@ -12,7 +12,7 @@ import { isStandalone } from '../../lib/pwa';
 import { runCheck, workerFetch, type Step } from './check';
 import { tn, type NotifSettingsKey } from './internal/i18nSettings';
 import './internal/notifications.css';
-import { IPHONE_TIMER_KEY, SHORTCUT_NAME, startIphoneTimer } from './iphoneTimer';
+import { IPHONE_TIMER_KEY, SHORTCUT_NAME, SHORTCUT_NAME_KEY, startIphoneTimer } from './iphoneTimer';
 import { PUSH_HEALTH_KEY, resyncReminders, stopReminders } from './reminders';
 import { pushConfig, pushSupported, subscribeRestAlerts, unsubscribeRestAlerts, type StoredSubscription } from './restPush';
 import { lazyRetry } from '../../lib/lazyRetry';
@@ -188,6 +188,12 @@ export default function NotificationSettings() {
 }
 
 function IphoneTimer({ on }: { on: boolean }) {
+  // Story 36 (OBS-909AD2): the name is his, so a shortcut named in his own language works.
+  const saved = useMeta<string>(SHORTCUT_NAME_KEY);
+  const name = saved ?? SHORTCUT_NAME;
+  const [draft, setDraft] = useState<string | null>(null);
+  const [tested, setTested] = useState(false);
+  const typed = draft ?? name;
   return (
     <div className="stack-sm" role="group" aria-labelledby="iphone-timer-h" data-testid="iphone-timer">
       <h3 id="iphone-timer-h">{tn('timer.title')}</h3>
@@ -205,11 +211,33 @@ function IphoneTimer({ on }: { on: boolean }) {
             <li>{tn('timer.step1')}</li>
             <li>{tn('timer.step2')}</li>
             <li>{tn('timer.step3')}</li>
-            <li>{tn('timer.step4', { name: SHORTCUT_NAME })}</li>
+            <li>{tn('timer.step4', { name })}</li>
           </ol>
-          <button type="button" className="btn btn-secondary" onClick={() => startIphoneTimer(10)}>
+          <label className="field">
+            <span className="field-label">{tn('timer.name')}</span>
+            <input className="input" value={typed} onChange={(e) => setDraft(e.target.value)} data-testid="timer-name" />
+          </label>
+          <p className="small muted">{tn('timer.nameHint')}</p>
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={typed.trim() === '' || typed.trim() === name}
+            onClick={() => {
+              void setMeta(SHORTCUT_NAME_KEY, typed.trim());
+              setDraft(null);
+              setTested(false);
+            }}
+          >
+            {tn('timer.nameSave')}
+          </button>
+          <button type="button" className="btn btn-secondary" onClick={() => { setTested(true); startIphoneTimer(10, name); }}>
             {tn('timer.test')}
           </button>
+          {tested && (
+            <p className="small" role="status">
+              {tn('timer.after', { name })}
+            </p>
+          )}
         </>
       )}
     </div>

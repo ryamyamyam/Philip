@@ -3,7 +3,7 @@ import { DialogBar } from '../../components/DialogBar';
 import { GymCharacter } from '../../components/GymCharacter';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
-import { applyGoalPlan, GoalApplyError, undoGoalPlan, updatePlanChange } from '../../db/goalRepo';
+import { applyGoalPlan, GoalApplyError, keepPlan, undoGoalPlan, updatePlanChange } from '../../db/goalRepo';
 import { updateProfile } from '../../db/repo';
 import type { Basis, GoalChoice, GoalPlanItems, PlanChange } from '../../db/types';
 import { useGoalState } from '../../hooks/useGoal';
@@ -203,6 +203,23 @@ export default function GoalSheet({ manual = false, autoAsk = false }: { manual?
       setOutcome(await sendRequest(id));
       setRevising(false);
       setTouched(false);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /**
+   * Story 36 (OBS-10BEA6): he picked "Keep this goal" and there was nothing to press, so the choice
+   * was never recorded and Home kept the line. This records it; the plan is untouched.
+   */
+  const keepIt = async () => {
+    if (!choice) return;
+    setBusy(true);
+    try {
+      if (open?.id !== undefined) await updatePlanChange(open.id, { status: 'dismissed' });
+      await keepPlan(cycle.index, stripIssues(choice), kind, reason);
+      toast(tg('goal.keptToast'));
+      closeSheet();
     } finally {
       setBusy(false);
     }
@@ -464,8 +481,21 @@ export default function GoalSheet({ manual = false, autoAsk = false }: { manual?
                   <OpenBrainButton before={closeSheet} />
                 </>
               )}
+              {!waiting && mode === 'keep' && kind === 'offtrack' && (
+                <>
+                  <button type="button" className="btn btn-primary btn-block" disabled={busy || !choice} onClick={() => void keepIt()} data-testid="goal-keep-it">
+                    {tg('goal.keepIt')}
+                  </button>
+                  <p className="small muted">{tg('goal.keepItHelp')}</p>
+                </>
+              )}
               {!waiting && (
-                <button type="button" className="btn btn-primary btn-block" disabled={block !== null || busy} onClick={() => void ask()}>
+                <button
+                  type="button"
+                  className={`btn btn-block ${mode === 'keep' && kind === 'offtrack' ? 'btn-secondary' : 'btn-primary'}`}
+                  disabled={block !== null || busy}
+                  onClick={() => void ask()}
+                >
                   {tg(failed ? 'goal.retry' : 'goal.ask')}
                 </button>
               )}

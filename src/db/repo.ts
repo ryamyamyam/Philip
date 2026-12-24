@@ -383,6 +383,11 @@ export const META = {
   calibrationOffer: 'calibrationOffer',
   /** Story 26: answered weeks and the last "Not now". Device-only, not in backups. */
   calibrationState: 'calibrationState',
+  /**
+   * Story 36 (OBS-C790AE): the rest countdown running right now, so leaving the workout screen and
+   * coming back does not lose it. `{ sessionId, endsAt, durSec, index }` or null. Device-only, not in backups.
+   */
+  restTimer: 'restTimer',
 } as const;
 
 /* ---------------- Training (Story 5, T-012) ---------------- */

@@ -73,8 +73,13 @@ export const s31Strings = {
   'photos.oneMeal': 'All photos are one meal. Swipe to see each one.',
   // "When did you start lifting?" (Story 31 part 8).
   'start.q': 'When did you start lifting?',
+  'start.byDate': 'Enter by date',
+  'start.byYears': 'Enter number of years',
+  'start.pick': 'Pick one.',
   'start.yearsAgo': 'Years ago',
-  'start.orDate': 'Or a date',
+  'start.yearsHint': 'Half a year is 0.5.',
+  'start.why': 'Pick date or years first.',
+  'start.orDate': 'Date you started',
   'start.save': 'Save',
   'start.bad': 'Enter 0 to 60 years, or a date that is not in the future and at most 60 years back.',
   'start.confirm': 'That would be {n} years ago. Is that correct?',
@@ -82,7 +87,7 @@ export const s31Strings = {
   'start.yes': 'Yes',
   'start.change': 'Change',
   'start.current': 'About {n} years ago',
-  'start.since': 'Since {date}',
+  'start.since': 'Since {date}, about {n} years',
   'start.saved': 'Saved.',
 } as const;
 

@@ -37,6 +37,8 @@ import { takeSettingsFocus } from '../lib/settingsGroups';
 const ExtrasSettings = lazyRetry(() => import('../features/extras/ExtrasSettings'));
 /** Story 32 (D-055): Import past training (CSV), lazy. */
 const ImportHistory = lazyRetry(() => import('../features/history-import/ImportHistory'));
+// Story 36 (OBS-1F810A): past body readings, pasted as text.
+const ImportBody = lazyRetry(() => import('../features/body-import/ImportBody'));
 
 /**
  * OBS-46BCAD: Settings in a handful of blocks instead of ten, every one a collapsible group closed
@@ -247,6 +249,7 @@ function DataSection() {
       {pending && <RestoreDialog parsed={pending} onClose={() => setPending(null)} onError={setError} />}
       <Suspense fallback={null}>
         <ImportHistory unit={profileUnit} />
+        <ImportBody />
       </Suspense>
     </section>
   );

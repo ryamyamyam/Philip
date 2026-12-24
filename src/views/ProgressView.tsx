@@ -33,7 +33,7 @@ import { tg } from '../i18n/goal';
 import { t18 } from '../i18n/s18';
 import { t24 } from '../i18n/s24';
 import { t35 } from '../i18n/s35';
-import { BODY_FAT_SOURCES, TAPE_FIELDS, type BodyFatSource, type TapeKey } from '../db/types';
+import { BODY_FAT_SOURCES, SCALE_FIELDS, TAPE_FIELDS, type BodyFatSource, type ScaleKey, type TapeKey } from '../db/types';
 import { bodyFatReadings, currentBodyFat, lastBodyFatSource } from '../lib/bodyFat';
 import { BODY_FAT_RANGE } from '../lib/targets';
 import { CollapsibleGroup } from '../components/CollapsibleGroup';
@@ -43,6 +43,8 @@ import { lazyRetry } from '../lib/lazyRetry';
 /** Story 18: the table and its projection load only when the group is opened. */
 const ProgressEstimation = lazyRetry(() => import('./progress/ProgressEstimation'));
 const RateCheck = lazyRetry(() => import('./goal/RateCheck'));
+// Story 36 (OBS-1F810A): what each imported bulk or cut block did.
+const PastBlocks = lazyRetry(() => import('../features/body-import/PastBlocks'));
 
 
 const STATUS_KEY: Record<WeightStatus, StringKey> = {
@@ -162,6 +164,7 @@ export default function ProgressView() {
           )}
           <BodyFatPanel entries={entries} />
           {extras.measurements && <Measurements entries={entries} />}
+          <PastBlocks />
           {entries.length > 0 && <WeightHistory entries={entries} fmtW={fmtW} unit={unit} />}
         </CollapsibleGroup>
         <CollapsibleGroup id="progress-strength" title={t('progress.strength')} lazy>
@@ -213,6 +216,22 @@ const BF_SOURCE_LABEL: Record<BodyFatSource, () => string> = {
   guess: () => t35('bf.source.guess'),
 };
 const EMPTY_TAPE: Record<TapeKey, string> = { shoulderCm: '', chestCm: '', waistCm: '', upperArmCm: '', thighCm: '' };
+/** Story 36: what the scale reads beside weight and body fat. All optional; only weight is required. */
+const SCALE_LABEL: Record<ScaleKey, () => string> = {
+  musclePct: () => t35('scale.musclePct'),
+  bmrKcal: () => t35('scale.bmrKcal'),
+  bodyAge: () => t35('scale.bodyAge'),
+  visceralLevel: () => t35('scale.visceralLevel'),
+};
+const SCALE_ROW_LABEL: Record<ScaleKey, () => string> = {
+  musclePct: () => t35('scale.musclePctRow'),
+  bmrKcal: () => t35('scale.bmrKcalRow'),
+  bodyAge: () => t35('scale.bodyAgeRow'),
+  visceralLevel: () => t35('scale.visceralLevelRow'),
+};
+const EMPTY_SCALE: Record<ScaleKey, string> = { musclePct: '', bmrKcal: '', bodyAge: '', visceralLevel: '' };
+/** Story 36: a body age or a visceral level is a bare number; the other two carry a unit. */
+const SCALE_UNIT: Record<ScaleKey, string> = { musclePct: ' %', bmrKcal: ' kcal', bodyAge: '', visceralLevel: '' };
 
 function WeighIn({
   lb,
@@ -236,6 +255,7 @@ function WeighIn({
   const [bodyFat, setBodyFat] = useState('');
   const [pickedSource, setPickedSource] = useState<BodyFatSource | null>(null);
   const [tape, setTape] = useState<Record<TapeKey, string>>(EMPTY_TAPE);
+  const [scale, setScale] = useState<Record<ScaleKey, string>>(EMPTY_SCALE);
   const [extraError, setExtraError] = useState<FieldError | null>(null);
   const dateId = useId();
   const sourceId = useId();
@@ -265,14 +285,26 @@ function WeighIn({
       }
       sites[f.key] = r.value ?? null;
     }
+    // Story 36: the scale's own readings, each optional on its own.
+    const reads: Partial<Record<ScaleKey, number | null>> = {};
+    for (const f of SCALE_FIELDS) {
+      const r = validateNumber(scale[f.key], { ...f.range, required: false });
+      if (r.error) {
+        setExtraError(r.error);
+        return;
+      }
+      reads[f.key] = r.value ?? null;
+    }
     const saved = await logWeight(date, lb ? v.value * KG_PER_LB : v.value, undefined, {
       ...sites,
+      ...reads,
       bodyFatPct: bf.value ?? null,
       bodyFatSource: bf.value != null ? source : null,
     });
     setValue('');
     setBodyFat('');
     setTape(EMPTY_TAPE);
+    setScale(EMPTY_SCALE);
     toast(t('progress.logged', { value: fmtNum(v.value, 1), unit }));
     onLogged(saved.date, saved.weightKg);
   };
@@ -342,6 +374,22 @@ function WeighIn({
             />
           ))}
         {tapeOn && <p className="small muted">{t35('body.tapeHint')}</p>}
+        {tapeOn &&
+          SCALE_FIELDS.map((f) => (
+            <NumberField
+              key={f.key}
+              label={SCALE_LABEL[f.key]()}
+              value={scale[f.key]}
+              onChange={(x) => {
+                setScale((cur) => ({ ...cur, [f.key]: x }));
+                setExtraError(null);
+              }}
+              error={null}
+              min={f.range.min}
+              max={f.range.max}
+            />
+          ))}
+        {tapeOn && <p className="small muted">{t35('scale.hint')}</p>}
         <div className="field">
           <label className="field-label" htmlFor={dateId}>
             {t('entry.date')}
@@ -414,8 +462,23 @@ function BodyFatPanel({ entries }: { entries: WeightEntry[] }) {
  */
 function Measurements({ entries }: { entries: WeightEntry[] }) {
   const tape = entries.filter((e) => TAPE_FIELDS.some((f) => e[f.key] != null));
+  const reads = entries.filter((e) => SCALE_FIELDS.some((f) => e[f.key] != null));
   const last = (k: TapeKey) => [...tape].reverse().find((e) => e[k] != null) ?? null;
   const first = (k: TapeKey) => tape.find((e) => e[k] != null) ?? null;
+  /** Story 36: the scale's own readings, in their own units and with the same change-since line. */
+  const scaleRow = (k: ScaleKey) => {
+    const a = reads.find((e) => e[k] != null) ?? null;
+    const b = [...reads].reverse().find((e) => e[k] != null) ?? null;
+    if (!b) return null;
+    const d = a && a !== b ? (b[k] ?? 0) - (a[k] ?? 0) : null;
+    return (
+      <StatRow
+        key={k}
+        label={SCALE_ROW_LABEL[k]()}
+        value={`${fmtNum(b[k] ?? 0, 1)}${SCALE_UNIT[k]}${d !== null ? ` (${t24('body.change', { d: signed(d), date: fmtDate(a!.date) })})` : ''} · ${fmtDate(b.date)}`}
+      />
+    );
+  };
   const row = (k: TapeKey) => {
     const a = first(k);
     const b = last(k);
@@ -433,11 +496,12 @@ function Measurements({ entries }: { entries: WeightEntry[] }) {
   const sh = last('shoulderCm')?.shoulderCm;
   return (
     <StatPanel title={t24('body.measureTitle')}>
-      {tape.length === 0 ? (
+      {tape.length === 0 && reads.length === 0 ? (
         <p className="small muted">{t24('body.none')}</p>
       ) : (
         <dl className="pm-rows" data-testid="measurements">
           {TAPE_FIELDS.map((f) => row(f.key))}
+          {SCALE_FIELDS.map((f) => scaleRow(f.key))}
           {w && sh ? <StatRow label={t24('body.ratio')} value={fmtNum(sh / w, 2)} /> : null}
         </dl>
       )}

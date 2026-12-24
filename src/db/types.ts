@@ -135,6 +135,15 @@ export interface WeightEntry {
   chestCm?: number;
   upperArmCm?: number;
   thighCm?: number;
+  /**
+   * Story 36 (optional): what a body-composition scale reads beside weight and body fat. Stored and
+   * shown, never fed to a plan: `targets.ts` keeps Katch-McArdle, so the scale's own BMR and body age
+   * are reference, not inputs.
+   */
+  musclePct?: number;
+  bmrKcal?: number;
+  bodyAge?: number;
+  visceralLevel?: number;
 }
 
 /**
@@ -159,6 +168,24 @@ export const TAPE_FIELDS = [
   { key: 'thighCm', range: THIGH_CM },
 ] as const;
 export type TapeKey = (typeof TAPE_FIELDS)[number]['key'];
+
+/** Story 36: the ranges the scale's own readings accept. */
+export const MUSCLE_PCT = { min: 10, max: 60 } as const;
+export const BMR_KCAL = { min: 800, max: 4000 } as const;
+export const BODY_AGE = { min: 10, max: 99 } as const;
+export const VISCERAL_LEVEL = { min: 1, max: 30 } as const;
+
+/**
+ * Story 36: every scale reading on a weigh-in, with the range each one accepts. The one list the
+ * form, the Body panel, the backup validator and the import iterate - as TAPE_FIELDS is for the tape.
+ */
+export const SCALE_FIELDS = [
+  { key: 'musclePct', range: MUSCLE_PCT },
+  { key: 'bmrKcal', range: BMR_KCAL },
+  { key: 'bodyAge', range: BODY_AGE },
+  { key: 'visceralLevel', range: VISCERAL_LEVEL },
+] as const;
+export type ScaleKey = (typeof SCALE_FIELDS)[number]['key'];
 
 /** One food inside a saved meal. Values are for `grams` (when known). */
 export interface SavedMealItem extends Macros {

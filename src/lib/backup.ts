@@ -20,6 +20,7 @@ import { defaultProfile } from '../db/db';
 import {
   MEALS,
   BODY_FAT_SOURCES,
+  SCALE_FIELDS,
   TAPE_FIELDS,
   type ActivityLevel,
   type FoodEntry,
@@ -238,6 +239,11 @@ function validateWeight(raw: unknown, i: number): WeightEntry {
     updatedAt: v.num(raw, 'updatedAt', 0, 1e14),
     // Story 24/35 (optional): tape measurements (cm). Absent fields stay absent.
     ...TAPE_FIELDS.reduce(
+      (acc, f) => (raw[f.key] != null ? { ...acc, [f.key]: v.num(raw, f.key, f.range.min, f.range.max) } : acc),
+      {},
+    ),
+    // Story 36 (optional): the scale's own readings. Absent fields stay absent; schemaVersion stays 1.
+    ...SCALE_FIELDS.reduce(
       (acc, f) => (raw[f.key] != null ? { ...acc, [f.key]: v.num(raw, f.key, f.range.min, f.range.max) } : acc),
       {},
     ),

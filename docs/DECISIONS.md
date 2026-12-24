@@ -764,3 +764,19 @@ Five observations from the 2026-12-23/24 batch, all five root causes confirmed i
 **Validation (on a Linux copy of the repo, his `node_modules` untouched):** unit **978/978**, typecheck, build, size. Playwright is still the Mac's: Chromium and WebKit pending.
 
 **Budget, no raise:** initial JS **175.5 / 177** (unchanged), initial CSS **15.9 / 16** (the two CSS rules fit inside the 166 bytes of headroom D-058 left), largest lazy chunk 26.3 → **26.5 / 30**, precache 1102.3 → **1103.3 / 1435**.
+
+### D-059 addendum — Story 36.2: import past body data (0.36.2)
+
+OBS-1F810A. His three years of scale readings go in as **real weigh-ins**, his choice, so the charts, the weight trend and the per-source body-fat average treat them like any other reading.
+
+**The paste is read as he wrote it.** `features/body-import/parseBody.ts` is pure and tested against a made-up log in the same format: a year on its own line sets the year beneath it; `增肌期` / `減脂期` mark the block; a labelled row is read **by label**, because the order changes along the way (one row puts muscle before body fat, the next the other way round); a bare row is read by position (weight, body fat, muscle, BMR, body age, visceral); a line like `熱量攝取降到2500` is a note, not a reading. `肌肉量` and `骨骼肌` are the same reading under two names, as he confirmed, and `內臟轉換` is the visceral level. Nothing is guessed: a row that cannot be read is counted and skipped, and a value outside its range is dropped on its own without taking the row with it.
+
+**The one judgement call** is a row that has five numbers instead of six. The last one is read as a body age at 20 or more and as a visceral level below it — so a `9` lands as a visceral level and the body age stays empty. The row is marked `assumed`, and the preview names the date so he can check it. This is a rule about magnitudes, not knowledge of what he meant.
+
+**New fields.** `musclePct`, `bmrKcal`, `bodyAge`, `visceralLevel` on `WeightEntry`, all optional, with `SCALE_FIELDS` as the one list the form, the Body panel, the backup validator and the import iterate — the shape Story 35 set with `TAPE_FIELDS`. Dexie stays v6, backup `schemaVersion` stays 1. They are offered on any weigh-in behind the Extra features switch: **weight is still the only required field, body fat included.** They are stored and shown, never fed to a plan — `targets.ts` keeps Katch–McArdle, so the scale's own BMR and body age are reference, not inputs.
+
+**Days he has already weighed in on are his.** The preview counts the clashes (his 12/15, 12/21 and 12/23 rows) and leaves those days alone unless he ticks replace. The import keeps a receipt of the days it wrote, so Remove takes out exactly those and nothing he logged himself.
+
+**Past blocks** (Progress › Body, lazy) reads the blocks saved at import — a stored weigh-in carries no phase, so the blocks are what the paste said, not something read back out. Each line is weeks, kg, kg a week, and what body fat and muscle did. Numbers only.
+
+Unit **987/987**, typecheck, build, size. Budget unchanged bar the new lazy code: JS 175.6/177, CSS 15.9/16, largest lazy 26.5/30, precache 1103.6/1435. **No raise.**

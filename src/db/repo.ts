@@ -1,6 +1,6 @@
 /** Data access functions. UI components call these instead of touching tables directly. */
 import { db, newId, defaultProfile, type PhilipDB } from './db';
-import { TAPE_FIELDS, type BodyFatSource, type TapeKey } from './types';
+import { SCALE_FIELDS, TAPE_FIELDS, type BodyFatSource, type ScaleKey, type TapeKey } from './types';
 import { currentBodyFat } from '../lib/bodyFat';
 import type {
   CoachChatMessage,
@@ -140,7 +140,7 @@ export async function updateProfile(changes: Partial<Omit<Profile, 'id'>>, datab
 /* ---------- Weight log ---------- */
 
 /** Story 35: everything a weigh-in can carry besides the weight. Null clears nothing; it just skips. */
-export interface WeighInExtras extends Partial<Record<TapeKey | 'bodyFatPct', number | null>> {
+export interface WeighInExtras extends Partial<Record<TapeKey | ScaleKey | 'bodyFatPct', number | null>> {
   bodyFatSource?: BodyFatSource | null;
 }
 
@@ -154,7 +154,7 @@ export async function logWeight(date: YMD, weightKg: number, database: PhilipDB 
     const now = Date.now();
     const existing = await database.weightEntries.get(date);
     // Story 24/35: optional readings; a weigh-in without one keeps the day's earlier value.
-    const num = (k: TapeKey | 'bodyFatPct') => {
+    const num = (k: TapeKey | ScaleKey | 'bodyFatPct') => {
       const v = extras[k] ?? existing?.[k];
       return v != null ? { [k]: Math.round(v * 10) / 10 } : {};
     };
@@ -167,6 +167,8 @@ export async function logWeight(date: YMD, weightKg: number, database: PhilipDB 
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
       ...TAPE_FIELDS.reduce((acc, f) => ({ ...acc, ...num(f.key) }), {}),
+      // Story 36: the scale's own readings, each kept only when it is there.
+      ...SCALE_FIELDS.reduce((acc, f) => ({ ...acc, ...num(f.key) }), {}),
       ...bf,
       ...src,
     };

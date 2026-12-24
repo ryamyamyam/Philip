@@ -1,11 +1,14 @@
 import { StatPanel } from '../components/StatPanel';
 import { StatRow } from '../components/StatRow';
+import { goalBodyRow } from '../lib/strength/goalBody';
+import { t36 } from '../i18n/s36';
 import { useCycles, useProfile, useTmHistory, useTrainingProgram, useWorkoutSessions } from '../hooks/useData';
 import { t19 } from '../i18n/s19';
 import { t21 } from '../i18n/s21';
 import type { BreakRange } from '../lib/training/breaks';
 import { useWidth } from '../hooks/useWidth';
 import { t, type StringKey } from '../i18n';
+import { todayYmd } from '../lib/date';
 import { fmtDate } from '../lib/format';
 import { LIFTS, type LiftId } from '../lib/training/program';
 import { datePosition } from '../lib/training/progress';
@@ -53,6 +56,19 @@ export function StrengthPanel() {
   // Story 31.2: the strength date comes from the same record lines (the separate Strength goal card is gone).
   const dates = Object.fromEntries(LIFTS.map((l) => [l, recordDate(records[l].at(-1) ?? null, anchorFor(lines?.[l] ?? null, records[l]))])) as Record<LiftId, RecordDate>;
   const all = lines ? combinedRecordDate(LIFTS.filter((l) => lines[l]).map((l) => dates[l])) : null;
+  // Story 36 (OBS-8C73DF): how long until each lift reaches what the goal body lifts.
+  const goalBody = LIFTS.map((lift) => ({
+    lift,
+    row: goalBodyRow({
+      nowKg: records[lift].at(-1)?.kg ?? null,
+      nowWeightKg: profile?.weightKg ?? null,
+      nowBodyFatPct: profile?.bodyFatPct ?? null,
+      goalWeightKg: cycle?.goal.endWeightKg ?? null,
+      goalBodyFatPct: cycle?.goal.bfLinePct ?? null,
+      line: lines?.[lift] ?? null,
+      today: todayYmd(),
+    }),
+  }));
   return (
     <div className="stack">
       {all && all.kind !== 'none' && (
@@ -74,6 +90,27 @@ export function StrengthPanel() {
         <summary className="details-summary">{t31('rec.howTitle')}</summary>
         <p className="small">{t31('rec.how')}</p>
       </details>
+      {goalBody.some((g) => g.row) && (
+        <details className="strength-how" data-testid="goal-body">
+          <summary className="details-summary">{t36('gb.title')}</summary>
+          <p className="small">{t36('gb.how')}</p>
+          <dl className="pm-rows">
+            {goalBody.map(({ lift, row }) =>
+              row === null ? null : (
+                <StatRow
+                  key={lift}
+                  label={t(LIFT_KEY[lift])}
+                  value={
+                    row.eta.kind === 'date'
+                      ? t36('gb.row', { w: fmtIn(row.target, unit), days: row.eta.days, date: fmtDate(row.eta.date, 'medium') })
+                      : t36(row.eta.kind === 'reached' ? 'gb.reached' : 'gb.flat', { w: fmtIn(row.target, unit) })
+                  }
+                />
+              ),
+            )}
+          </dl>
+        </details>
+      )}
       {LIFTS.map((lift) => (
         <LiftChart
           key={lift}

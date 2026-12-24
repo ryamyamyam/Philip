@@ -780,3 +780,17 @@ OBS-1F810A. His three years of scale readings go in as **real weigh-ins**, his c
 **Past blocks** (Progress › Body, lazy) reads the blocks saved at import — a stored weigh-in carries no phase, so the blocks are what the paste said, not something read back out. Each line is weeks, kg, kg a week, and what body fat and muscle did. Numbers only.
 
 Unit **987/987**, typecheck, build, size. Budget unchanged bar the new lazy code: JS 175.6/177, CSS 15.9/16, largest lazy 26.5/30, precache 1103.6/1435. **No raise.**
+
+### D-059 addendum 2 — Story 36.3: the goal-body countdown (0.36.3)
+
+First of the three OBS-8C73DF features; the photo goal body and the silhouette are still to come.
+
+**The mapping is the whole decision.** He asked how many days until he reaches his goal body, "by assuming the weight I would need to be able to lift at that body level". No research turns a body composition into an absolute lift, so nothing here is read off a population table. Strength tracks lean mass, and across people it scales with lean mass to a power well under 1 — a heavier lifter lifts more in total and less for each kilogram he carries. `PB_GOAL_BODY.leanExponent` is 2/3, the value geometric scaling gives and the one used for allometric strength comparisons. The lift expected at the goal body is therefore **the lift he has now, scaled by the lean-mass ratio raised to 2/3** — his own trend, not someone else's table. Equal lean mass gives back the same number, and +5 % lean mass asks for about +3.3 %, not +5 %.
+
+**The date comes off the line the charts already draw** (`plannedAt`, PB-8.2), so the countdown agrees with what he sees above it. A cut holds the line flat, which gives no date rather than a made-up one, and anything past two years reads the same way.
+
+**Nothing is guessed.** `goalBodyRow` returns null when any of the five numbers it needs is missing — current record, current weight, current body fat, goal weight, goal body-fat line — so the panel is simply absent rather than filled with assumptions. Lean mass needs a body-fat reading, which is exactly what Story 35 and the import now make easy to have.
+
+Shown in Progress › Strength as a collapsible panel under the combined strength date, reusing the existing `strength-how` and `pm-rows` styles: **no new CSS**. The panel says in its own words that it is a model of his trend, not a promise.
+
+Unit **993/993**, typecheck, build, size. JS 175.6 → **175.7 / 177**, CSS **15.9 / 16** unchanged, largest lazy 26.5/30, precache 1103.6/1435. **No raise.**

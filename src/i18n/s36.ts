@@ -1,0 +1,21 @@
+/**
+ * Story 36 (OBS-8C73DF): the goal-body countdown on the Big 4. Numbers only; never about how a body
+ * looks. No emoji.
+ */
+import type { Vars } from './index';
+
+export const s36Strings = {
+  'gb.title': 'What your goal body lifts',
+  'gb.how': 'The lift expected of you at your goal weight and body fat, from what you lift now and how much more lean mass the goal body carries. It follows the same planned line as the charts above. A model of your own trend, not a promise.',
+  'gb.row': '{w} · {days} days ({date})',
+  'gb.reached': '{w} · already there',
+  'gb.flat': '{w} · this plan does not climb to it',
+  'gb.need': 'Set a goal with a body-fat line and log a body-fat reading, and this fills in.',
+} as const;
+
+export type S36Key = keyof typeof s36Strings;
+
+export function t36(key: S36Key, vars?: Vars): string {
+  const s: string = s36Strings[key];
+  return vars ? s.replace(/\{(\w+)\}/g, (m, n: string) => (n in vars ? String(vars[n]) : m)) : s;
+}

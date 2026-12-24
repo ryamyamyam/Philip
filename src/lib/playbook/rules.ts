@@ -239,6 +239,15 @@ export const PB_TODAY_LINE = { weightKg: 0.5, bfPts: 1.5, bfStaleDays: 28, minWe
 export const PB_WAVE = { weeks: 4, deloadWeek: 4, tmShare: 0.9 } as const;
 
 /**
+ * Story 36 (OBS-8C73DF): the goal-body countdown. Strength tracks lean mass, and across people it
+ * scales with lean mass to a power well under 1 (allometric scaling: a heavier lifter lifts more in
+ * total and less per kilogram he carries). 2/3 is the value that falls out of geometric scaling and
+ * the one used for allometric strength comparisons. It is a model of his own trend, never a promise,
+ * and the panel says so.
+ */
+export const PB_GOAL_BODY = { leanExponent: 2 / 3, maxDays: 730 } as const;
+
+/**
  * PB-4.11 (Story 25, D-048): effort consistency. Every main-lift order's reps, load and RIR must agree.
  * The check is Epley's reps to failure at the set's share of 1RM (TM × 0.9), less the reps ordered, less
  * `fatiguePerSet` reps for each earlier straight set at that load. It is a programming consistency check,

@@ -794,3 +794,17 @@ First of the three OBS-8C73DF features; the photo goal body and the silhouette a
 Shown in Progress › Strength as a collapsible panel under the combined strength date, reusing the existing `strength-how` and `pm-rows` styles: **no new CSS**. The panel says in its own words that it is a model of his trend, not a promise.
 
 Unit **993/993**, typecheck, build, size. JS 175.6 → **175.7 / 177**, CSS **15.9 / 16** unchanged, largest lazy 26.5/30, precache 1103.6/1435. **No raise.**
+
+### D-059 addendum 3 — Story 36.4: the faceless figure (0.36.4)
+
+Second of the three OBS-8C73DF features. He asked for "the expected 3D look of my body (no face, like a mannequin)" from the numbers he enters.
+
+**A real 3D render would need a 3D library, which the zero-runtime-dependency invariant rules out.** What fits is front and side drawn as SVG, which is also what the numbers can honestly support: a schematic, not a prediction. Where a body carries its mass is individual and no formula knows that, so the figure says what the three numbers say and the panel states that in its own words.
+
+**The two numbers behind every width** are the indexes body composition is actually compared with across heights: FFMI (lean kg ÷ height m²) and FMI (fat kg ÷ height m²). Lean drives the shoulders, chest and limbs; fat drives the waist and the side-on depth. Both are read as a distance from the middle of the usual range, so the same build at 170 cm and 190 cm draws the same figure — which is the point of an index, and is one of the tests.
+
+**Drawing decisions.** Every part is a filled path with an ink outline. The first attempt stroked the arms and legs in ink, which drew them as black slabs over the torso, and its side view was a rectangle rather than a profile; both were rebuilt before anything was committed. The square shoulders were kept — they sit with the handheld look (D-022) better than soft curves. Everything is clamped, so an impossible reading still draws a body. The goal body is drawn beside the current one at the same height, so only the widths differ.
+
+**No new CSS:** the figure is SVG attributes and two inline flex rules, so the 16 KB stylesheet budget is untouched.
+
+Unit **998/998**, typecheck, build, size. JS **175.7 / 177**, CSS **15.9 / 16**, largest lazy 26.5/30, precache 1103.6/1435. **No raise.**

@@ -45,6 +45,8 @@ const ProgressEstimation = lazyRetry(() => import('./progress/ProgressEstimation
 const RateCheck = lazyRetry(() => import('./goal/RateCheck'));
 // Story 36 (OBS-1F810A): what each imported bulk or cut block did.
 const PastBlocks = lazyRetry(() => import('../features/body-import/PastBlocks'));
+// Story 36 (OBS-8C73DF): the faceless figure drawn from his numbers.
+const BodyFigure = lazyRetry(() => import('./progress/BodyFigure'));
 
 
 const STATUS_KEY: Record<WeightStatus, StringKey> = {
@@ -164,6 +166,7 @@ export default function ProgressView() {
           )}
           <BodyFatPanel entries={entries} />
           {extras.measurements && <Measurements entries={entries} />}
+          <BodyFigure />
           <PastBlocks />
           {entries.length > 0 && <WeightHistory entries={entries} fmtW={fmtW} unit={unit} />}
         </CollapsibleGroup>

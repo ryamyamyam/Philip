@@ -10,6 +10,11 @@ export const s36Strings = {
   'gb.row': '{w} · {days} days ({date})',
   'gb.reached': '{w} · already there',
   'gb.flat': '{w} · this plan does not climb to it',
+  'fig.title': 'Your shape by the numbers',
+  'fig.how': 'Drawn from your height, weight and body fat only. Where a body carries its mass is individual and no formula knows that, so this is a schematic of the three numbers, not a picture of you and not how you will look.',
+  'fig.now': 'Now · {kg} kg · {bf} %',
+  'fig.goal': 'Goal · {kg} kg · {bf} %',
+  'fig.need': 'Log a body-fat reading and this fills in.',
   'gb.need': 'Set a goal with a body-fat line and log a body-fat reading, and this fills in.',
 } as const;
 

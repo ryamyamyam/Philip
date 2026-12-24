@@ -681,7 +681,7 @@ The first run of Story 34 showed 177 passed, 12 failed. A stashed tree at 0.33.1
 **Rule from this (applies to every later story):** a story that leaves a failing spec records the failure *and its named cause* in its decision entry, or fixes it. "Known failing" with no cause is how these drifted for eight stories.
 
 
-## D-058 — Story 35: body fat and the tape on a weigh-in; Philip stands in a paged dialog box
+## D-058 — Story 35: Body fat by method, the full tape, Philip breaks the frame
 
 **Owner, 2026-12-23.** Two asks in one story: he could log only body weight, and Philip's portrait sat below his own line.
 

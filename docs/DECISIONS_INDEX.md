@@ -64,4 +64,4 @@ When you add a decision, add its full entry to DECISIONS.md **and** one line her
 - D-055 — Story 32: past training import, time fit, Low battery, "Didn't feel it here", pain line (0.32.1)
 - D-056 — Story 33: reps-left ladder + calibration set (PB-4.14), treadmill measured, carry-the-weight ask, honest last-week line, Settings regrouped (0.33.1)
 - D-057 — Story 34: Sharper Philip, portraits drawn to size, no crop, tour uses the portrait; + Story 34.1 fixes the 12 pre-existing Chromium failures (service-worker Vary, offline crash, two lost writes, two forms ahead of their data, four flaky specs) (0.34.1)
-- D-058 — Story 35: body fat and the rest of the tape on a weigh-in (averaged per source), Philip standing at 2x in a two-row paged dialog box (0.35.1)
+- D-058 — Story 35: Body fat by method, the full tape, Philip breaks the frame — body fat and four more tape sites on a weigh-in, averaged per reading method to drive the profile and the targets; the portrait at 2x standing on the bottom frame with its head above the top, and a two-row paged dialog box (0.35.1)

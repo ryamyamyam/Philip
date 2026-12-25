@@ -20,3 +20,13 @@ export const readExtras = (stored: Partial<Extras> | null | undefined): Extras =
 export function useExtras(): Extras {
   return readExtras(useMeta<Partial<Extras>>(EXTRAS_KEY));
 }
+
+/**
+ * Whether the row has actually been read yet. `useExtras` cannot say: it answers "all off" both for a
+ * user who has switched nothing on and for the moment before the row arrives, and a caller that acts on
+ * the difference gets the wrong branch. Story 37 found this on the machine button, which silently flagged
+ * "different machine today" instead of opening the picker when tapped in that window.
+ */
+export function useExtrasReady(): boolean {
+  return useMeta<Partial<Extras>>(EXTRAS_KEY) !== undefined;
+}

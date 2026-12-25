@@ -107,6 +107,8 @@ export interface ExerciseCardProps {
   onAddLoad?: (kg: number, reps: number) => Promise<void>;
   /** Story 23: "Different machine" opens the machine picker (the session renders it in `machinePanel`). */
   onMachine?: () => void;
+  /** True while we do not yet know whether gyms are on, so the control waits rather than guessing. */
+  machineHeld?: boolean;
   machinePanel?: ReactNode;
   /** Story 24: superset and drop-off lines, under the title. */
   extra?: ReactNode;
@@ -116,7 +118,7 @@ export interface ExerciseCardProps {
  * One exercise: PHILIP'S ORDERS (read-only, frozen on the session) above YOUR LIFT (the owner's own
  * numbers, empty until he types or taps "As ordered"). The two never overwrite each other.
  */
-export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, onRest, onSwap, swapPreviewKg, swapNudge, notice, onCheckin, onMissed, proposal, proposalOrder, thinking, onAccept, onDecline, onReorder, strength, onAddLoad, onMachine, machinePanel, extra }: ExerciseCardProps) {
+export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, onRest, onSwap, swapPreviewKg, swapNudge, notice, onCheckin, onMissed, proposal, proposalOrder, thinking, onAccept, onDecline, onReorder, strength, onAddLoad, onMachine, machineHeld, machinePanel, extra }: ExerciseCardProps) {
   const s27 = useCheckinChunk();
   const longPress = useLongPress(onReorder);
   const info = infoFor(stored.exerciseId);
@@ -414,7 +416,13 @@ export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, 
           </button>
         )}
         {slot && !ex.skipped && (
-          <button type="button" className="btn btn-sm btn-ghost" aria-pressed={!!ex.otherMachine} onClick={() => (onMachine ? onMachine() : change((e) => ({ ...e, otherMachine: e.otherMachine ? undefined : true, heavyOk: undefined })))}>
+          <button
+            type="button"
+            className="btn btn-sm btn-ghost"
+            aria-pressed={!!ex.otherMachine}
+            disabled={machineHeld}
+            onClick={() => (onMachine ? onMachine() : change((e) => ({ ...e, otherMachine: e.otherMachine ? undefined : true, heavyOk: undefined })))}
+          >
             {t19('machine.btn')}
           </button>
         )}

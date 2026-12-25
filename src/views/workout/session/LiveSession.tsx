@@ -1,7 +1,7 @@
 /** Story 30 (D-053): the live workout log (rest bar, clocks, the session itself), moved out of SessionView.tsx. */
 import { Suspense, useEffect, useRef, useState } from 'react';
 import type { PlateUnit } from '../../../lib/training/plates';
-import { useExtras } from '../../../features/extras/flags';
+import { useExtras, useExtrasReady } from '../../../features/extras/flags';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { DialogBar } from '../../../components/DialogBar';
 import { GymCharacter } from '../../../components/GymCharacter';
@@ -259,6 +259,8 @@ export function LiveSession({
   const timerName = useMeta<string>(SHORTCUT_NAME_KEY) ?? SHORTCUT_NAME;
   // Story 28: gyms, machine photos and treadmill conversion are an extra (off by default).
   const extras = useExtras();
+  // Until the row is read, "gyms off" and "not loaded" look alike, and the two want opposite behaviour.
+  const extrasReady = useExtrasReady();
   const push = pushConfig();
   const [timesUp, setTimesUp] = useState<{ endedAt: number; shownAt: number } | null>(null);
   const alertPending = useRef(false);
@@ -729,7 +731,8 @@ export function LiveSession({
           unit={unit}
           bar={bar}
           onChange={(next, apply) => editExercise(i, next, apply)}
-          onMachine={ex.slot === 'main' || !extras.gyms ? undefined : () => setMachineOpen(machineOpen === i ? null : i)}
+          onMachine={ex.slot === 'main' || !extrasReady || !extras.gyms ? undefined : () => setMachineOpen(machineOpen === i ? null : i)}
+          machineHeld={ex.slot !== 'main' && !extrasReady}
           machinePanel={
             extras.gyms && (machineOpen === i || ex.machineId || lastMachine(ex)) ? (
               <Suspense fallback={<SlowPart />}>

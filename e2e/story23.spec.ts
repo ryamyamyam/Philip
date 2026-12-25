@@ -134,7 +134,7 @@ test('Story 37: a held chunk says the part is still loading, rather than leaving
     await new Promise((r) => setTimeout(r, 3000));
     await route.continue();
   });
-  await setUp(page, false);
+  await setUp(page, true);
   const curl = main(page).getByRole('region', { name: 'Lying leg curl', exact: true });
   await curl.getByRole('button', { name: 'Different machine' }).click();
   await expect(curl.getByTestId('slow-part')).toBeVisible();

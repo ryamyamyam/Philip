@@ -36,24 +36,6 @@
   -webkit-appearance: none;
   appearance: none;
 }
-.today-link {
-  font-size: var(--text-sm);
-  min-height: 36px;
-  padding: var(--space-1) var(--space-3);
-}
-
-.summary-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
-}
-
-.ring-wrap {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-3);
-}
 .ring {
   position: relative;
   width: clamp(190px, 11.5rem, 80vw);
@@ -64,39 +46,8 @@
   height: 100%;
   display: block;
 }
-.ring-arc {
-  transition: stroke-dasharray 400ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-.ring-center {
-  position: absolute;
-  inset: 14%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-}
-.ring-value {
-  font-size: clamp(var(--text-xl), var(--text-2xl), 14vw);
-  font-weight: var(--weight-bold);
-  line-height: 1;
-  letter-spacing: -0.02em;
-}
 .ring-value.is-over {
   color: var(--color-action-pressed);
-}
-.ring-caption {
-  margin-top: var(--space-1);
-  font-size: var(--text-sm);
-  color: var(--color-text-2);
-}
-.ring-stats {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4);
-  width: 100%;
-  margin: 0;
-  text-align: center;
 }
 .ring-stats div {
   min-width: 0;
@@ -112,44 +63,9 @@
   font-size: var(--text-lg);
   font-weight: var(--weight-semibold);
 }
-
-.macro-bars {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-.macro-bar-top {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 0 var(--space-3);
-  margin-bottom: var(--space-1);
-}
-.macro-bar-label {
-  font-weight: var(--weight-medium);
-}
-.macro-bar-value {
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
-}
 .macro-bar-value strong {
   color: var(--color-text);
   font-size: var(--text-md);
-}
-.macro-track {
-  height: 10px;
-  border-radius: var(--radius-full);
-  background: var(--color-track);
-  overflow: hidden;
-}
-.macro-fill {
-  height: 100%;
-  border-radius: var(--radius-full);
-  transition: width 400ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .meal-card .meal-head {
@@ -379,14 +295,8 @@
   border-radius: var(--radius-full);
   vertical-align: middle;
 }
-.macro-dot-p::before {
-  background: var(--color-protein);
-}
 .macro-dot-f::before {
   background: var(--color-fat);
-}
-.macro-dot-c::before {
-  background: var(--color-carbs);
 }
 .today-card-empty {
   align-items: stretch;
@@ -463,19 +373,8 @@
   overflow: hidden;
   margin: var(--space-1) 0;
 }
-.today-fill {
-  height: 100%;
-  border-radius: var(--radius-full);
-  transition: width 400ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-.today-fill-p {
-  background: var(--color-protein);
-}
 .today-fill-f {
   background: var(--color-fat);
-}
-.today-fill-c {
-  background: var(--color-carbs);
 }
 .tone-bg-success {
   background: var(--color-success);
@@ -496,10 +395,6 @@
 .today-macro-eaten {
   font-size: var(--text-xs);
 }
-.today-hit {
-  align-self: center;
-  margin-top: var(--space-2);
-}
 .today-hit svg {
   width: 1em;
   height: 1em;
@@ -518,9 +413,6 @@
 .today-empty {
   text-align: center;
   margin: var(--space-2) 0;
-}
-.today-suggest {
-  align-self: center;
 }
 .today-card .today-macro-value {
   font-size: var(--text-sm);
@@ -964,10 +856,6 @@
   font-family: var(--font-body, inherit);
   text-transform: none;
   font-size: var(--text-xs, 12px);
-}
-.tl-k {
-  color: var(--color-text);
-  text-transform: uppercase;
 }
 .tl-foot {
   display: flex;

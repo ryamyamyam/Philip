@@ -180,9 +180,6 @@ button {
   flex-wrap: wrap;
   gap: var(--space-2);
 }
-.spacer {
-  flex: 1;
-}
 .muted {
   color: var(--color-text-2);
 }
@@ -202,9 +199,6 @@ button {
 }
 .small {
   font-size: var(--text-sm);
-}
-.xs {
-  font-size: var(--text-xs);
 }
 
 /* ---------- Cards ---------- */
@@ -721,14 +715,6 @@ button {
   font-size: var(--text-xs);
   font-weight: var(--weight-medium);
   color: var(--color-text-2);
-}
-.chip-brand {
-  background: var(--color-brand-soft);
-  color: #7c2d12;
-}
-.chip-success {
-  background: var(--color-success-soft);
-  color: #1f4d33;
 }
 .chip-warning {
   background: var(--color-warning-soft);

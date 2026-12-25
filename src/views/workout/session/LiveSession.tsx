@@ -1,7 +1,7 @@
 /** Story 30 (D-053): the live workout log (rest bar, clocks, the session itself), moved out of SessionView.tsx. */
 import { Suspense, useEffect, useRef, useState } from 'react';
 import type { PlateUnit } from '../../../lib/training/plates';
-import { useExtras, useExtrasReady } from '../../../features/extras/flags';
+import { useExtrasState } from '../../../features/extras/flags';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { DialogBar } from '../../../components/DialogBar';
 import { GymCharacter } from '../../../components/GymCharacter';
@@ -258,9 +258,9 @@ export function LiveSession({
   // Story 36 (OBS-909AD2): his own name for the shortcut.
   const timerName = useMeta<string>(SHORTCUT_NAME_KEY) ?? SHORTCUT_NAME;
   // Story 28: gyms, machine photos and treadmill conversion are an extra (off by default).
-  const extras = useExtras();
   // Until the row is read, "gyms off" and "not loaded" look alike, and the two want opposite behaviour.
-  const extrasReady = useExtrasReady();
+  // One read gives both, so they cannot disagree for a render.
+  const { extras, ready: extrasReady } = useExtrasState();
   const push = pushConfig();
   const [timesUp, setTimesUp] = useState<{ endedAt: number; shownAt: number } | null>(null);
   const alertPending = useRef(false);

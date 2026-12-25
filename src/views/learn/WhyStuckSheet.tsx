@@ -74,7 +74,7 @@ export default function WhyStuckSheet({ lift: asked }: { lift?: LiftId }) {
     [sessions, cycles, tmHistory, lift],
   );
   const rec = useMemo(
-    () => (sessions && tmHistory && program ? traceRecord({ lift, sessions, tmHistory, program, profile: profile ?? null, today }) : null),
+    () => (sessions && tmHistory ? traceRecord({ lift, sessions, tmHistory, program: program ?? null, profile: profile ?? null, today }) : null),
     [sessions, tmHistory, program, profile, lift, today],
   );
   const date = useMemo(

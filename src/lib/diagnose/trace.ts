@@ -255,12 +255,16 @@ export function traceRecord(input: {
   lift: LiftId;
   sessions: readonly WorkoutSession[];
   tmHistory: readonly TmRecord[];
-  program: Parameters<typeof recordLines>[0]['program'];
+  /**
+   * Null before the first cycle exists. The chart has no points then, but the section still answers
+   * ("nothing logged yet") rather than vanishing, so the panel reads the same before and after setup.
+   */
+  program: Parameters<typeof recordLines>[0]['program'] | null;
   profile: Parameters<typeof recordLines>[0]['profile'];
   today: YMD;
 }): RecordTrace {
   const { lift, sessions, tmHistory, program, profile, today } = input;
-  const points = recordLines({ sessions, tmHistory, program, profile, liftOf })[lift];
+  const points = program === null ? [] : recordLines({ sessions, tmHistory, program, profile, liftOf })[lift];
   const mine = sessions.filter((s) => s.status === 'done' && s.exercises.some((e) => e.slot === 'main' && liftOf(e.exerciseId) === lift));
   const years = profileYears(profile, today);
   return {

@@ -13,7 +13,9 @@ test.setTimeout(420_000);
 
 const ALLOW: Record<string, string> = {
   // Story 37: writes a file through the share sheet or a download; nothing on the page changes by design.
-  'Export the whole history as CSV': 'downloads a file',
+  // The key is `${screen.name} › ${label}`. WebKit fires no download event for a share-sheet save, so
+  // the crawl sees nothing change: on Chromium the listener catches it, on WebKit only this does.
+  'Settings › Export the whole history as CSV': 'writes a file; the page is unchanged by design',
 };
 
 let SEED: { s: ReturnType<typeof strengthSeed>; today: string; plan: Record<string, unknown> } | null = null;

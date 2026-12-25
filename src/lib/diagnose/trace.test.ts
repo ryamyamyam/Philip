@@ -12,7 +12,7 @@ import { progressionFor } from '../training/nextCycle';
 import { combinedStrengthDate } from '../strength/e1rm';
 import { PB_LOADS } from '../playbook/rules';
 import { tmIncrement, type Block, type EffortMode, type Week } from '../training/program';
-import { traceStrengthDate, traceTm } from './trace';
+import { traceRecord, traceStrengthDate, traceTm } from './trace';
 
 const TMS = { squat: 130, bench: 85, rdl: 100, ohp: 57.5 };
 
@@ -138,5 +138,16 @@ describe('why the strength date reads as it does', () => {
     const t = traceStrengthDate([], cycles, cycles[0]!, '2026-12-20');
     expect(t.lifts.every((l) => l.points === 0)).toBe(true);
     expect(t.lifts.every((l) => l.drop === 'tooFewSessions' || l.drop === 'noLine')).toBe(true);
+  });
+});
+
+describe('the panel before the first cycle', () => {
+  it('answers with no points rather than hiding the chart section', () => {
+    const t = traceRecord({ lift: 'bench', sessions: [], tmHistory: [], program: null, profile: null, today: '2026-12-25' });
+    expect(t.points).toEqual([]);
+    expect(t.sessions).toBe(0);
+    expect(t.evidence).toBe(0);
+    // The growth rate comes from his training age, not from a program, so it still reads.
+    expect(t.weeklyPct).toBeGreaterThan(0);
   });
 });

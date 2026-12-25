@@ -7,7 +7,7 @@
 > - The large flower's よくできました is set in the system font (owner to confirm or ask for pixel lettering).
 > - Starting-weight ratios shipped as listed in `claude/story-6-starting-weights.md` (owner said go, 2026-11-08); they live in one table in `startLoad.ts`.
 
-> Owner: Ryan. Written 2026-11-06 from the code on `main` @ `3a5cd6f` (T-017).
+> Owner: Ryan. Written 2026-11-06 from the code on `main` @ `c7d6996` (T-017).
 > **Base: latest `main`.** It doesn't depend on T-018 (Philip art), which is on hold until the new creatives arrive. Proposed tasks: T-019 to T-023.
 > Read first: CLAUDE.md, `docs/ARCHITECTURE.md`, `docs/DESIGN_SYSTEM.md`, `docs/DECISIONS.md` (D-022 to D-027), `docs/DEVELOPMENT_RULES.md`, `docs/stories/STORY_5_WORKOUTS.md`.
 

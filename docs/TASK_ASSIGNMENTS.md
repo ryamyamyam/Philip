@@ -12,7 +12,7 @@ Statuses: **Proposed** → **In progress** → **Ready for owner review** → **
 | T-039 | Story 32: past training import, time fit, Low battery, feel and pain help (D-055) | Ready for owner review (WebKit pending) | `story-32` |
 | T-038 | Story 31: record chart, several photos, QA order, unit switch, Talk to Philip fixes (D-054) | Done (WebKit 176 passed, 7 skipped, 0 failed; merged) | `story-31` |
 | T-037 | Story 30: lighter docs, smaller files, honest strength estimates (D-053) | Merged into `main` 2026-12-19: unit 888/888, typecheck, build, size; WebKit 175 passed, 0 failed (Chromium not run) | `main` |
-| T-036 | Story 29: optimizations from the 0.28.1 code review (D-052) | Completed: 0.29.2 on `origin/main` (`c6ce22d`, 2026-12-19); WebKit 175 passed, 0 failed | `main` |
+| T-036 | Story 29: optimizations from the 0.28.1 code review (D-052) | Completed: 0.29.2 on `origin/main` (`2c55875`, 2026-12-19); WebKit 175 passed, 0 failed | `main` |
 | T-003 | Real-iPhone verification checklist | Proposed (owner) | — |
 | T-004 | Live Gemini key verification | In progress: "What should I eat?" works; photo, text and errors unchecked | — |
 | T-005 | Remove unused files | Proposed, needs owner approval (file deletion) | — |
@@ -26,9 +26,9 @@ Statuses: **Proposed** → **In progress** → **Ready for owner review** → **
 - **Excluded files:** `push-worker/**`, wrangler config, secrets.
 - **Owner approval needed:** dependencies, deleting files, backup `schemaVersion`, Dexie versions, any budget raise, `lib/targets.ts` safety rules, the precache list change (item 16 step 2).
 - **Interfaces:** additive only (`updateWorkoutSession`, `coachReady`, `splitOutside`, optional `outside`, optional `keepScreenOn`, `TmReason` gains `'unrated'`).
-- **Status:** Ready for owner review (WebKit and real iPhone pending) · **Branch:** `story-29-optimizations` from `main` @ `1c516a0`.
+- **Status:** Ready for owner review (WebKit and real iPhone pending) · **Branch:** `story-29-optimizations` from `main` @ `10cf9fd`.
 - **Log:** 2026-12-15 Core (cloud clone): baseline 846/846 unit, typecheck, build; size with the push settings JS 176.7/177, CSS 15.6/16, lazy 29.1/30, precache 1427.4/1435.
-  2026-12-16 Core: all 17 items built (7 phase commits), owner approved the precache option "shell + workout only". Unit 879/879, typecheck, build, size (JS 173.8, CSS 15.7, lazy 26.1, precache 1041.0 with the push settings). Chromium e2e 180 passed, 2 failed as on unmodified `1c516a0` (offline after first load; story17 AC 1–2). WebKit pending on the Mac. Version 0.29.1.
+  2026-12-16 Core: all 17 items built (7 phase commits), owner approved the precache option "shell + workout only". Unit 879/879, typecheck, build, size (JS 173.8, CSS 15.7, lazy 26.1, precache 1041.0 with the push settings). Chromium e2e 180 passed, 2 failed as on unmodified `10cf9fd` (offline after first load; story17 AC 1–2). WebKit pending on the Mac. Version 0.29.1.
 
 ### T-003 — Real-iPhone verification
 - **Role:** Ryan (device) + QA (checklist, reporting)

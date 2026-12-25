@@ -2,7 +2,7 @@
 
 > **Reading this file:** don't read it whole. Run `grep -n '^##' docs/ARCHITECTURE.md`, then read only the sections your task touches. Keep new sections short and update the existing section instead of appending a per-story one where you can.
 
-> Verified against `story-3-simplify` (`5f78cb4`) on 2026-11-02. Parallel-development boundaries (shared files, ownership zones) are in [DEVELOPMENT_RULES.md](DEVELOPMENT_RULES.md). Architectural changes must be recorded in [DECISIONS.md](DECISIONS.md).
+> Verified against `story-3-simplify` (`82a2bd9`) on 2026-11-02. Parallel-development boundaries (shared files, ownership zones) are in [DEVELOPMENT_RULES.md](DEVELOPMENT_RULES.md). Architectural changes must be recorded in [DECISIONS.md](DECISIONS.md).
 
 Local-first single-page PWA. No server: everything runs in the browser and is stored in IndexedDB.
 

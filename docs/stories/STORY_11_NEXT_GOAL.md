@@ -1,6 +1,6 @@
 # Story 11: Goal reached → next goal → Philip's plan
 
-> Owner: Ryan. Task **T-028**, decision **D-034**. Branch `feat/T-028-next-goal` on `main` @ `1130a6f`.
+> Owner: Ryan. Task **T-028**, decision **D-034**. Branch `feat/T-028-next-goal` on `main` @ `f73d21a`.
 > As built 2026-11-13. Differences from the draft in the claude.ai project are marked **(as built)**.
 
 ## 1. Owner ask (2026-11-13)

@@ -1,6 +1,6 @@
 # Story 15: Update goals
 
-> Owner: Ryan. Task **T-033**, decision **D-038**. Branch `feat/T-033-update-goals` on `main` @ `fe65b8c`.
+> Owner: Ryan. Task **T-033**, decision **D-038**. Branch `feat/T-033-update-goals` on `main` @ `0a57aec`.
 > As built 2026-11-14. App version **0.15.1**.
 
 ## 1. Owner ask (2026-11-14)

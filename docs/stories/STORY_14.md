@@ -1,6 +1,6 @@
 # Story 14: goal choices that work, and Philip the educator
 
-> Owner: Ryan. Task **T-032**, decision **D-037**. Branch `feat/T-032-story14` on `main` @ `8aa98a8`.
+> Owner: Ryan. Task **T-032**, decision **D-037**. Branch `feat/T-032-story14` on `main` @ `52e0e83`.
 > As built 2026-11-14. App version **0.14.1**. Two QA observations, both captured on 0.12.4.
 
 ## OBS-0327E3: "Keep this goal", "Philip's pick", "Set my own" don't work
@@ -19,7 +19,7 @@ Progress › weigh-in › **Let Philip re-plan** opens the goal sheet and asks P
 
 The same lock hit a request queued in the cloud or saved offline, and reopening it from "See Philip's plan". A ready plan also had no way back to step 2.
 
-Shown by `e2e/story14.spec.ts` run against `8aa98a8`: the "no AI" test fails on "You're offline" and, past that, on `Set my own` being **disabled**. Unit: `story14.test.ts` checks the request is no longer left waiting.
+Shown by `e2e/story14.spec.ts` run against `52e0e83`: the "no AI" test fails on "You're offline" and, past that, on `Set my own` being **disabled**. Unit: `story14.test.ts` checks the request is no longer left waiting.
 
 ### Fix
 

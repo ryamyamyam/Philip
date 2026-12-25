@@ -1,6 +1,6 @@
 # Story 8: Efficiency (measure, budget, fix)
 
-> Owner: Ryan. Written 2026-11-10 from `main` @ `c19a57d` (Story 7). Task **T-025**, decision **D-030**.
+> Owner: Ryan. Written 2026-11-10 from `main` @ `069be07` (Story 7). Task **T-025**, decision **D-030**.
 > Next: Story 9 (Philip's memory: a coach brief from the whole history). Story 9 must keep these budgets.
 
 Owner ask (2026-11-09): check that Philip is built the most efficient way: small on the phone, fast, and light on battery, plus whatever else the industry measures. Agreed scope: **measure first, set budgets that fail CI, fix what the numbers show.**
@@ -26,7 +26,7 @@ Also tracked (industry standard, not budgeted yet): INP (tap-to-update), CLS, JS
 
 Chromium, Pixel-7 profile at 375 px, `vite preview`, numbers from `npm run size` and the `PERF` lines.
 
-| Metric | Before (`c19a57d`) | After (T-025) | Budget |
+| Metric | Before (`069be07`) | After (T-025) | Budget |
 |---|---|---|---|
 | Initial JS (gzip, level 9) | 178.2 KB | **167.5 KB** (−6%) | ≤ 172 KB |
 | Initial CSS (gzip) | 13.3 KB | 13.3 KB | ≤ 16 KB |

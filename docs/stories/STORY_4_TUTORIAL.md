@@ -1,6 +1,6 @@
 # Story 4: Philip's guided tutorial (NDS-style)
 
-> Handoff spec written 2026-11-04 by the T-009 design session. Base: `main` = `bf52988` (T-009 / D-022 deployed).
+> Handoff spec written 2026-11-04 by the T-009 design session. Base: `main` = `10810e8` (T-009 / D-022 deployed).
 > Proposed task ID **T-010**, branch `feat/T-010-tutorial`, worktree `../philip-T010`.
 > Owner: Ryan. Read CLAUDE.md, `docs/DESIGN_SYSTEM.md` (D-022), `docs/DECISIONS.md` (D-022, D-023) and `docs/DEVELOPMENT_RULES.md` first.
 

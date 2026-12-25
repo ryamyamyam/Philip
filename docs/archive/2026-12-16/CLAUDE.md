@@ -76,7 +76,7 @@ Implemented in `src/modules/qa-feedback` (unit tests in `qa-feedback.test.ts`, b
 
 ## Known issues
 - QA voice capture is off in Philip (OBS-7E209B, D-036: `transcription: null`); the keyboard's dictation is the voice path. The module's Web Speech adapter remains for other apps.
-- WebKit e2e on the Mac (`9d8c052`, 2026-11-03): **51 passed, 3 skipped, 0 failed**. The webkit-iphone project runs with `serviceWorkers: 'block'` (WebKit's `page.route()` misses fetches from SW-controlled pages). Skipped on WebKit with reasons, to verify on a real iPhone: synthetic swipe (no `Touch` constructor), offline reload, clipboard assertions. Real-iPhone pass pending.
+- WebKit e2e on the Mac (`5c5d5c1`, 2026-11-03): **51 passed, 3 skipped, 0 failed**. The webkit-iphone project runs with `serviceWorkers: 'block'` (WebKit's `page.route()` misses fetches from SW-controlled pages). Skipped on WebKit with reasons, to verify on a real iPhone: synthetic swipe (no `Touch` constructor), offline reload, clipboard assertions. Real-iPhone pass pending.
 - Swipe-left row actions and the bottom-sheet QA panel are tested with synthetic touch events in Chromium only; check on a real iPhone.
 - Gemini (`gemini-3.1-flash-lite`): owner confirmed "What should I eat?" works on the live app after the temperature fix (2026-11-03). Photo/text analysis, invalid key and rate limit with a live key still unchecked.
 - Today scrolls once several meals are logged; the card and the deck's Choose photo / Enter yourself buttons stay in view at 393×793 (e2e). Since D-022 there is no separate Take photo button (iOS offers the camera from Choose photo) — check on a real iPhone.

@@ -18,8 +18,8 @@ Owner: PM. Update when a milestone or task changes status.
 | 7 | Adherence score (optional), weekday target planning, weekly planned vs actual | ✅ Done |
 | 9 | QA & Feedback Capture module (capture, screenshots, inbox, prompt builder, optional AI) | ✅ Done (needs real-iPhone voice test) |
 | — | Development operating system (CLAUDE.md + docs/*) | ✅ Shipped in `main` (owner review of D-016 ❓) |
-| M1 | QA round 2 + Story 3 merged and deployed | ✅ `main` `0cdd351` (2026-11-03); WebKit verified later (`9d8c052`) |
-| — | Owner feedback round (units switch, 1-month target, Today log buttons, Gemini temperature) | ✅ `0cdd351`; Chromium e2e 54/54 |
+| M1 | QA round 2 + Story 3 merged and deployed | ✅ `main` `c64490c` (2026-11-03); WebKit verified later (`5c5d5c1`) |
+| — | Owner feedback round (units switch, 1-month target, Today log buttons, Gemini temperature) | ✅ `c64490c`; Chromium e2e 54/54 |
 
 Several later stages changed earlier UI (calorie ring, macro bars, History tab, My Foods in the add sheet). Their code is kept; see PROJECT_CONTEXT.md.
 
@@ -33,9 +33,9 @@ Several later stages changed earlier UI (calorie ring, macro bars, History tab, 
 | Real-iPhone checklist | ⬜ Planned | T-003 |
 | Live Gemini key (photo, text, suggestions) | ⬜ Planned | T-004 |
 | Story 20 (0.20.1, D-043): Strength green, gap confession, PB-9.2, Focus (PB-4.9) | 🟡 Built, Chromium e2e green | Owner merge; WebKit on the Mac; precache 1355 KB approved 2026-12-01 |
-| Story 21 (0.21.1, D-044): Home fit, Strength chart (RIR e1RM, anchored line, PR label), Goals by goal, Est. 1RM view + n/a, custom export, time-driven Focus | 🟡 Merged (`36625e0`), push pending | WebKit on the Mac; precache 1380 KB approved 2026-12-01 (CI build 1376 KB). Arch: ARCHITECTURE.md §Story 21 |
+| Story 21 (0.21.1, D-044): Home fit, Strength chart (RIR e1RM, anchored line, PR label), Goals by goal, Est. 1RM view + n/a, custom export, time-driven Focus | 🟡 Merged (`c26f8a7`), push pending | WebKit on the Mac; precache 1380 KB approved 2026-12-01 (CI build 1376 KB). Arch: ARCHITECTURE.md §Story 21 |
 | Story 22 (0.22.1, D-045): Done for this one + stop notes, no-load core moves, swap mid-exercise, main lift can move (PB-5.4) | ✅ Shipped (owner, 2026-12-06) | OBS-C76DE3, OBS-70CF9A, OBS-E46BD9; WebKit on the Mac; precache 1390 KB approved 2026-12-04 (1384.9 with push settings). Arch: ARCHITECTURE.md §Story 22 |
-| Story 23 (0.23.1 + 0.23.2, D-046 + addendum): workout end time (ask after 2.5 h or 30 min idle, fix later), gyms, machines with photos and calibration (PB-8.6); reminders: rest 10 s early, workout still open, meals not logged by 11/14/20 + teasing follow-up, sound toggle | ✅ Pushed 2026-12-06 (`14439c3`); renamed from "Story 23 + 24" on 2026-12-07 | Precache 1420 KB (owner approved). Worker redeploy for reminders (migration v3). Arch: ARCHITECTURE.md §Story 23 |
+| Story 23 (0.23.1 + 0.23.2, D-046 + addendum): workout end time (ask after 2.5 h or 30 min idle, fix later), gyms, machines with photos and calibration (PB-8.6); reminders: rest 10 s early, workout still open, meals not logged by 11/14/20 + teasing follow-up, sound toggle | ✅ Pushed 2026-12-06 (`771d4a7`); renamed from "Story 23 + 24" on 2026-12-07 | Precache 1420 KB (owner approved). Worker redeploy for reminders (migration v3). Arch: ARCHITECTURE.md §Story 23 |
 
 ## Stage 8 — QA & polish (🟡 In progress)
 

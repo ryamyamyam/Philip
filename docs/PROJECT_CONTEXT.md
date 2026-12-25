@@ -1,6 +1,6 @@
 # Project context
 
-> Snapshot verified 2026-11-03 against `main` (`0cdd351`) plus the `release/voice-emoji-docs` branch. Update this file whenever the state below changes (PM responsibility). Items marked **❓** could not be verified from the repository.
+> Snapshot verified 2026-11-03 against `main` (`c64490c`) plus the `release/voice-emoji-docs` branch. Update this file whenever the state below changes (PM responsibility). Items marked **❓** could not be verified from the repository.
 
 ## What Philip is
 
@@ -12,12 +12,12 @@ v1 is nutrition-only. Workouts, AI coaching and training plans are planned for l
 
 | Ref | Commit | Meaning |
 |---|---|---|
-| `main` = `origin/main` | `0cdd351` (2026-11-03) | **Deployed.** Story 3 + dev-os docs + owner feedback round (units switch, 1-month target, Today log buttons, Gemini temperature). |
-| `fix/owner-feedback-nov2` (pushed) | `0cdd351` | Same commit as `main`; can be deleted. |
-| `release/voice-emoji-docs` | on top of `0cdd351` | Voice/emoji copy (D-020) + this docs refresh. Merge into `main` to deploy. |
+| `main` = `origin/main` | `c64490c` (2026-11-03) | **Deployed.** Story 3 + dev-os docs + owner feedback round (units switch, 1-month target, Today log buttons, Gemini temperature). |
+| `fix/owner-feedback-nov2` (pushed) | `c64490c` | Same commit as `main`; can be deleted. |
+| `release/voice-emoji-docs` | on top of `c64490c` | Voice/emoji copy (D-020) + this docs refresh. Merge into `main` to deploy. |
 | `story-3-simplify`, `qa-round-2`, `docs/dev-os`, `qa-fixes-round-1` | ancestors of `main` | Merged; kept for history. |
 
-Remote: `https://github.com/ryamyamyam/Philip.git`. GitHub Pages deploys `main` via `.github/workflows/deploy.yml` (tests → build → Pages). The owner pushed `0cdd351` on 2026-11-03; whether that run went green is **❓ unverified from here** (check the Actions tab).
+Remote: `https://github.com/ryamyamyam/Philip.git`. GitHub Pages deploys `main` via `.github/workflows/deploy.yml` (tests → build → Pages). The owner pushed `c64490c` on 2026-11-03; whether that run went green is **❓ unverified from here** (check the Actions tab).
 
 ## Current development stage
 
@@ -70,7 +70,7 @@ Runtime dependencies: `dexie`, `dexie-react-hooks`, `react`, `react-dom` — not
 | Offline/PWA | Implemented; Vary caveat (below) |
 | QA & Feedback module (from Settings; archive after prompt) | Implemented, tested (Chromium); iPhone voice ❓ |
 
-Test evidence: on `0cdd351`, `tsc -b` clean, 177/177 unit tests and 54/54 Chromium-mobile e2e passed in a clean Linux clone (2026-11-03); see TASK_ASSIGNMENTS.md for the voice/emoji branch. WebKit (`9d8c052`, Mac): 51 passed, 3 skipped, 0 failed. A real iPhone and full live-Gemini checks: **not yet run**.
+Test evidence: on `c64490c`, `tsc -b` clean, 177/177 unit tests and 54/54 Chromium-mobile e2e passed in a clean Linux clone (2026-11-03); see TASK_ASSIGNMENTS.md for the voice/emoji branch. WebKit (`5c5d5c1`, Mac): 51 passed, 3 skipped, 0 failed. A real iPhone and full live-Gemini checks: **not yet run**.
 
 ## Known limitations
 

@@ -1,6 +1,6 @@
 # Story 12: Re-plan with Philip, goal dates, your time
 
-> Owner: Ryan. Task **T-029**, decision **D-035**. Branch `feat/T-029-replan` on `main` @ `4a0a042`.
+> Owner: Ryan. Task **T-029**, decision **D-035**. Branch `feat/T-029-replan` on `main` @ `a3e6bc1`.
 > As built 2026-11-13. App version **0.12.1**; **0.12.2** adds §6b (macros by phase, carb days) and the one-line Your time inputs. Items 6–10 were added by the owner during the build.
 
 ## 1. Owner ask (2026-11-13)

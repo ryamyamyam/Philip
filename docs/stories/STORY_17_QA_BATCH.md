@@ -1,6 +1,6 @@
 # Story 17: Calories follow the real gym days, playbook TDEE, treadmill incline, bodyweight progression, lift-day swaps, today's line
 
-> Owner: Ryan. Task **T-035**, decision **D-040**. Branch `feat/T-035-qa-batch` on `main` @ `04d250b`. App version **0.17.1**.
+> Owner: Ryan. Task **T-035**, decision **D-040**. Branch `feat/T-035-qa-batch` on `main` @ `cec8a4b`. App version **0.17.1**.
 > As built 2026-11-17. Spec (owner-confirmed): `claude/story-17-qa-spec.md` in the Philip project.
 
 ## 1. Owner asks
@@ -13,7 +13,7 @@
 - **OBS-4DC2DF** switch which main lift is on which day (shoulder day ↔ leg day).
 - **N-2 / N-3** a "today's line" above the Meal log: where weight, body fat and the Big 4 1RMs should be TODAY on a straight line to the goal; a two-card carousel with charts, built the most scientifically sound way.
 
-## 2. Step 0 findings (code on `04d250b`)
+## 2. Step 0 findings (code on `cec8a4b`)
 
 | Finding | Where |
 |---|---|

@@ -1,6 +1,6 @@
 # Story 16: Philip's Playbook, sane numbers, notes that matter, strength on track
 
-> Owner: Ryan. Task **T-034**, decision **D-039**. Branch `feat/T-034-playbook` from `main` @ `c5eba7d` (Story 15 merged). App version **0.16.1**.
+> Owner: Ryan. Task **T-034**, decision **D-039**. Branch `feat/T-034-playbook` from `main` @ `62661ff` (Story 15 merged). App version **0.16.1**.
 > Status: **As built (2026-11-15), awaiting WebKit on the Mac and owner review.** Confirmed by the owner on 2026-11-14.
 > The playbook is already in the repo: **`docs/philip/PLAYBOOK.md`**. One session does the whole story: Core + Feature + QA.
 
@@ -128,5 +128,5 @@ Every stored next order and every computed next order goes through PB-8.4 once o
 ### Test log
 - Unit: 538 / 538 (`npm test`), `typecheck` clean, `build` ok.
 - Size: initial JS 175.1 / 177 KB, CSS 14.4 / 16, largest lazy chunk 25.1 / 30, precache 1240.5 / 1260 KB.
-- Chromium e2e (cloud clone, 393×793 and the suite's own sizes): **129 passed, 1 failed** out of 130 (+7 new: 3 in `story16.spec.ts`, 4 in `buttons.spec.ts`; `story14.spec.ts` updated for the new cut band). The one failure is `food-logging` › "works offline after first load". It is flaky on `main` too: on `c5eba7d` it failed 2 of 3 with `--repeat-each=3`, the same as on this branch. Left as it is (the known `food-logging` failure on `main`).
+- Chromium e2e (cloud clone, 393×793 and the suite's own sizes): **129 passed, 1 failed** out of 130 (+7 new: 3 in `story16.spec.ts`, 4 in `buttons.spec.ts`; `story14.spec.ts` updated for the new cut band). The one failure is `food-logging` › "works offline after first load". It is flaky on `main` too: on `62661ff` it failed 2 of 3 with `--repeat-each=3`, the same as on this branch. Left as it is (the known `food-logging` failure on `main`).
 - WebKit: not run (no WebKit in the cloud); run on the Mac.

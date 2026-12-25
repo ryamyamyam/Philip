@@ -901,3 +901,54 @@ Whole-view boundaries keep `fallback={null}`: you do not reach those by pressing
 **And a process note, recorded because it cost real time.** `npm run size` reads whatever is in
 `dist/`, so it prints green against a **stale** build when `vite build` has just failed. Read the
 build's exit code first; the size table after it proves nothing on its own.
+
+## D-062 — Story 38: clean history, and what an outside review found (0.37.6)
+
+**Part A, the history purge, is done and live.** An unscoped `git add -A` during Story 37 had
+committed about 21 MB of working files into a public repo, including a CSV of the owner's own
+training history. The repo was rewritten and force-pushed: 164 commits, the purged paths added by
+nothing, `.git` down to about 4.8 MB, and the 86 commit hashes the docs cite repointed in the same
+push. Only `main` survived the rewrite; the other branches were dropped. A force push unlinks the
+old objects rather than deleting them, so GitHub Support can purge them on request if that matters.
+The old working clone keeps the pre-purge history and must never push: its push URL is set to
+DISABLED on purpose.
+
+**Part B, device verification, is still owed.** Nothing below replaces it.
+
+### What the review found
+
+Two outside reviews of 0.37.5 (one adversarial code review, one as a first-time user). Every point
+was tested against the real code before it was believed; three reproduced with failing tests.
+
+- **The bank was wiped by a plan revision.** `bankFor` took the newest row for a lift by `createdAt`
+  alone, while the weight beside it came from `tmsForCycle`, which bounds on `effectiveCycle` and
+  tie-breaks on `id`. `adjust` and `undo` rows are written without a bank, so the newest row read as
+  empty. Fixed both ways: `bankFor` takes the cycle and reads it the way the weight is read, and both
+  write paths carry the bank forward. An undo keeps the bank rather than rewinding it; an exact
+  pre-close bank would have to be stored on the undo row.
+- **The bank could hold a step it had earned.** One `if` paid a single step and kept the remainder,
+  so a ground-out cycle followed by a clean one on a heavy lower lift deferred an earned increase by
+  a whole cycle -- the complaint the trace exists to answer. It now pays out every whole step the
+  bank covers, in exact tenths.
+- **`PB_BACKUP.afterImport` had never fired.** `backupUrgency` branched on `importedSince`; nothing
+  ever set it. Now wired at all three places history arrives from outside (body-data import,
+  past-training CSV, restore), each stamping `META.lastImportAt`. The restore writes it after its
+  transaction, so the stamp reads as now and not as whatever the restored `meta` carried.
+- **A backup could look healthy while missing whole tables.** `readBackup` counted the arrays a file
+  happened to hold. It now reports missing sections, pinned by a test against what `createBackup`
+  writes; and the check survives a reload, because the export records what the file turned out to
+  hold instead of keeping it in React state alone.
+
+Declined, deliberately: three choices on "keep this goal" (the settled behaviour is that the weight
+and date stay and the body-fat target moves), removing the body explorer, and moving the deload guard
+in `ratedOrders` (real ordering fragility, unreachable by construction). Still unwired: the second
+half of `PB_BACKUP.afterImport`, a cycle closing.
+
+Points that did not survive checking: the `reached` wildcard in `isResolved` runs the opposite way to
+the claim and is scoped to one cycle; `nextTm`'s hit branch ignores `missedLastCycle` too, so nothing
+regressed; and `restCutSec` is written, in `LiveSession.tsx`.
+
+> **The rule this leaves.** A test figure invented to look plausible will look plausible because it
+> is one of his real numbers. The first Story 38 test reached for training maxes and hit several, in
+> the very story whose purpose was getting his records out of a public repo. The branch was squashed
+> before anything was pushed. Sweep bare numbers, not only ones with a unit attached.

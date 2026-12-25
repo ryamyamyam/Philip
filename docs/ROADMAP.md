@@ -76,6 +76,19 @@ Still owed: **14** renders from Blender (the grid is 5 FFMI x 6 FMI = 30, `publi
 commit as the images), device verification below, the `manualChunks` vendor split for the 500 kB raw
 warning (the gzip budget is the real gate and it passes at 171.3/177).
 
+## Story 38 (0.37.6, D-062) - history purged; review fixes built, not shipped
+
+"Clean history, proven on the phone." Part A done and live: the repo was rewritten to drop about
+21 MB of working files, including his training-history CSV, and the commit hashes the docs cite were
+repointed. Part B, device verification, is still owed and nothing replaces it.
+
+0.37.6 carries four fixes from two outside reviews of 0.37.5: the training-max bank survives a plan
+revision and pays out every step it has earned, an import asks for a backup again, and the backup
+check reports a file that is missing whole sections instead of summarising it. See D-062 for what was
+declined and for the points that did not survive checking.
+
+Unpushed, on `story-38-fixes`. Chromium and WebKit are owed on the Mac, as always.
+
 ## Device verification — Story 37 (after deploy)
 
 - Version reads **0.37.5**.

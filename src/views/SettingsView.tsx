@@ -21,13 +21,14 @@ import { todayYmd } from '../lib/date';
 import { planForDate } from '../lib/nutrition';
 import { useUI } from '../ui';
 import { useExtras } from '../features/extras/flags';
-import { t37 } from '../i18n/s37';
+import { t37, type S37Key } from '../i18n/s37';
 import { CollapsibleGroup as SettingsGroup } from '../components/CollapsibleGroup';
 import { TrainingSettings } from './TrainingSettings';
 import { MemorySettings } from './MemorySettings';
 import { CloudSettings } from './goal/CloudSettings';
 import { formatMb, isStandalone, requestPersistentStorage, storageUsedBytes, type PersistState } from '../lib/pwa';
 import { readBackup, type BackupContents } from '../lib/backupRead';
+import { bootTotal, medianTotal, readBootRows, slowestStage } from '../lib/bootTime';
 import { historyCsv, historyCsvName } from '../lib/historyCsv';
 import { AnalysisError } from '../services/foodAnalysis';
 import { openQaFeedback } from '../modules/qa-feedback';
@@ -255,6 +256,7 @@ function DataSection() {
             : t('settings.storageUnknown')}
       </p>
       {usedBytes !== null && <p className="subtle num">{t('settings.storageUsed', { mb: formatMb(usedBytes) })}</p>}
+      <BootTimes />
       {!isStandalone() && <p className="subtle">{t('install.body')}</p>}
       <button type="button" className="btn btn-primary btn-block" onClick={() => void exportBackup()}>
         <Icon name="download" /> {t('settings.export')}
@@ -655,6 +657,28 @@ function WhyStuckLink() {
       <button type="button" className="btn btn-sm" onClick={() => openSheet({ kind: 'whyStuck' })} data-testid="open-why-stuck">
         {t37('stuck.open')}
       </button>
+    </section>
+  );
+}
+
+/* ---------------- Story 37: where a cold start's time goes ---------------- */
+
+/** Numbers only, recorded by main.tsx. Reading them is what tells a slow open from a slow guess. */
+function BootTimes() {
+  const rows = readBootRows(useMeta<unknown>(META.bootTimes));
+  if (rows.length === 0) return <p className="subtle">{t37('boot.none')}</p>;
+  const last = rows[rows.length - 1]!;
+  const ms = (v: number) => `${v} ms`;
+  const worst = slowestStage(last);
+  const mid = medianTotal(rows);
+  return (
+    <section className="stack-xs" data-testid="boot-times">
+      <h3 className="small">{t37('boot.title')}</h3>
+      {mid !== null && <p className="small num">{t37('boot.median', { total: ms(mid), n: rows.length })}</p>}
+      <p className="small num">
+        {t37('boot.split', { total: ms(bootTotal(last)), shell: ms(last.shellMs), db: ms(last.dbMs), profile: ms(last.profileMs), render: ms(last.renderMs) })}
+      </p>
+      <p className="small muted">{t37(`boot.worst.${worst.stage}` as S37Key)}</p>
     </section>
   );
 }

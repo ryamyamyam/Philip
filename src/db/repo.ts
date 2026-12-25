@@ -361,6 +361,8 @@ export const META = {
   lastBackupAt: 'lastBackupAt',
   backupReminderSnoozedAt: 'backupReminderSnoozedAt',
   storagePersisted: 'storagePersisted',
+  /** Story 37: the last few cold starts, split by stage, so a slow open can be measured instead of guessed. */
+  bootTimes: 'bootTimes',
   /** T-010: when Philip's tour was finished or skipped (ms). null = show it (Settings › Replay sets null). Not in backups. */
   tutorialSeenAt: 'tutorialSeenAt',
   /** Owner feedback (Nov 5): the tour's current step id, so it resumes after Set targets or a reload. */
@@ -972,4 +974,11 @@ export async function addCoachMessage(m: Omit<CoachChatMessage, 'id'>, database:
 
 export async function clearCoachMessages(database: PhilipDB = db): Promise<void> {
   await database.coachMessages.clear();
+}
+
+/** Story 37: one cold start's timings, newest last, capped so backups stay small. */
+export async function appendBootTime(row: { at: number }, database: PhilipDB = db): Promise<void> {
+  const prev = (await database.meta.get(META.bootTimes))?.value;
+  const rows = Array.isArray(prev) ? prev : [];
+  await database.meta.put({ key: META.bootTimes, value: [...rows, row].slice(-5) });
 }

@@ -118,6 +118,16 @@ export const s37Strings = {
   'stuck.rest.session': 'Your sessions run {min} minutes from first tick to last, over {n} sessions that carry the times.',
   'stuck.rest.how': 'Read from when you ticked each set, not from a stopwatch, so a set logged late reads as a long rest. Gaps under {short} s and over {long} min are left out. Philip keeps ordering the rest the research asks for; what this changes is how long he expects your session to take.',
 
+  /* Where a cold start's time goes */
+  'boot.title': 'How long Philip takes to open',
+  'boot.none': 'No cold start measured yet. Close Philip completely and open it again.',
+  'boot.median': 'Median {total} over the last {n} opens.',
+  'boot.split': 'Last open {total}: loading {shell}, database {db}, your profile {profile}, drawing {render}.',
+  'boot.worst.shell': 'Most of it is the browser loading Philip itself. That needs the code split up, not a setting.',
+  'boot.worst.db': 'Most of it is opening the database. Two years of history is a lot to open.',
+  'boot.worst.profile': 'Most of it is the first read from the database.',
+  'boot.worst.render': 'Most of it is drawing the first screen.',
+
   /* The gap between the ordered session and the real one (PB-5.9, read-only) */
   'pace.gap': 'Philip sizes a day for {budget} minutes. Your last {n} sessions with tick times ran a median {real}.',
   'pace.over': 'That is {pct} % longer than the budget. Philip still sizes the menu for {budget}: he does not know your pace yet.',

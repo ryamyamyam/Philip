@@ -218,15 +218,15 @@ export function HomeView() {
               ? { label: t(goal?.pending?.kind === 'offtrack' && goal.open?.status !== 'ready' ? 'home.goalActionOff' : 'home.goalAction'), onClick: () => openSheet({ kind: 'goal' }) }
               : calibAsk
                 ? { label: t('home.calibAction'), onClick: () => openSheet({ kind: 'calibrate' }) }
-                : backupAsk !== 'fine'
-                  ? { label: t('settings.export'), onClick: () => navigate('settings') }
-                  : awayDays !== null
+                : awayDays !== null
                   ? { label: t('home.awayAction'), onClick: () => navigate('workout') }
-                  : { label: t('home.ask'), onClick: () => navigate('ask') }
+                  : backupAsk !== 'fine'
+                    ? { label: t('settings.export'), onClick: () => navigate('settings') }
+                    : { label: t('home.ask'), onClick: () => navigate('ask') }
           }
         >
           {goalLineKey(goal) || calibAsk || awayDays === null
-            ? goalLineKey(goal) === null && !calibAsk && backupAsk !== 'fine'
+            ? goalLineKey(goal) === null && !calibAsk && awayDays === null && backupAsk !== 'fine'
               ? backupAsk === 'never'
                 ? t('home.line.backupNever')
                 : t(backupAsk === 'insist' ? 'home.line.backupInsist' : 'home.line.backupNudge', { days: backupDays ?? 0 })

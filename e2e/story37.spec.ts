@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fresh, markBackedUp, openProgressGroup, setExtras, tab } from './helpers';
+import { expandSettings, fresh, markBackedUp, openProgressGroup, setExtras, tab } from './helpers';
 
 /**
  * Story 37 (D-060). Covers the surfaces this story added, on seeds that stay simple enough to be read at a
@@ -31,6 +31,15 @@ async function seedBody(page: Page) {
 /** Last backup N days ago, with enough entries that the nudge has something to protect. */
 async function backupAge(page: Page, days: number) {
   await page.evaluate(async (days) => {
+    // Enough weigh-ins that there is something worth protecting (BACKUP_MIN_ENTRIES).
+    const seed: IDBDatabase = await new Promise((r) => {
+      const q = indexedDB.open('philip');
+      q.onsuccess = () => r(q.result);
+    });
+    const wtx = seed.transaction('weightEntries', 'readwrite');
+    for (let i = 0; i < 6; i++) wtx.objectStore('weightEntries').put({ date: `2026-11-${String(i + 1).padStart(2, '0')}`, weightKg: 70 + i * 0.1, createdAt: 1, updatedAt: 1 });
+    await new Promise((r) => (wtx.oncomplete = r));
+    seed.close();
     const db: IDBDatabase = await new Promise((r) => {
       const q = indexedDB.open('philip');
       q.onsuccess = () => r(q.result);
@@ -52,7 +61,7 @@ test.describe('Why isn’t this moving?', () => {
     await setExtras(page, true);
     await page.reload();
     await tab(page, 'Settings').click();
-    await main(page).getByRole('button', { name: 'Philip & AI' }).click();
+    await expandSettings(page);
     const open = main(page).getByTestId('open-why-stuck');
     await expect(open).toBeVisible();
     await open.click();
@@ -86,7 +95,7 @@ test.describe('keeping the record', () => {
   test('a file can be read back, and says so plainly before there is one', async ({ page }) => {
     await fresh(page, { at: 'home' });
     await tab(page, 'Settings').click();
-    await main(page).getByRole('button', { name: 'Your data' }).click();
+    await expandSettings(page);
     await main(page).getByTestId('verify-backup').click();
     await expect(main(page)).toContainText('Export a backup first');
     await expect(main(page).getByTestId('export-history-csv')).toBeVisible();

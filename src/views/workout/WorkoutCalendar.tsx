@@ -108,7 +108,7 @@ export function WorkoutCalendar({ sessions, state, program, cycle, tmHistory, pr
   // Story 31.2: the same date as Progress › Strength (each lift's record line at the planned pace).
   const strengthDate = useMemo(() => {
     if (!cycle || !tmHistory) return null;
-    const lines = linesFor(cycle);
+    const lines = linesFor(cycle, tmsForCycle(tmHistory, cycle.index));
     const recs = recordLines({ sessions, tmHistory, program, profile: (profile as { trainingStart?: string | null; trainingYears?: number | null } | null | undefined) ?? null, liftOf });
     const r = combinedRecordDate(LIFTS.filter((l) => lines[l]).map((l) => recordDate(recs[l].at(-1) ?? null, lines[l])));
     return r.kind === 'date' ? r.date : null;

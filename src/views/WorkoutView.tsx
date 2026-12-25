@@ -117,6 +117,7 @@ export default function WorkoutView({ plan = false }: { plan?: boolean }) {
         weekDays: program.weekDays ?? null,
         breaks: cycle.breaks,
         dismissedFrom: cycle.breakAskDismissed ?? null,
+        dismissedAll: cycle.breakAskDismissedAll ?? [],
       };
       const nowGap = state.kind === 'next' ? gapToAsk(gapInput) : null;
       // Story 20 (D-043): otherwise an earlier unexplained gap in this cycle, newest first, once per gap.

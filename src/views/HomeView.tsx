@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useExtras } from '../features/extras/flags';
+import { backupUrgency, daysSinceBackup, type BackupUrgency } from '../lib/backupHealth';
 import { DialogBar } from '../components/DialogBar';
 import { GymCharacter } from '../components/GymCharacter';
 import { Icon } from '../components/Icon';
@@ -17,6 +18,7 @@ import {
   useTrainingProgram,
   useWeightEntries,
   useWorkoutSessions,
+  useLastBackupAt,
 } from '../hooks/useData';
 import { t, type StringKey } from '../i18n';
 import { addDays, todayYmd } from '../lib/date';
@@ -71,6 +73,8 @@ export function HomeView() {
   const goal = useGoalState();
   // Story 26 (PB-2.4): this week's calorie check, stored by the watcher (the check itself is lazy).
   const calib = useMeta<object>(META.calibrationOffer);
+  // Story 37 (A2): how safe the record is. Nothing blocks on it; it only takes the line when nothing else needs it.
+  const lastBackup = useLastBackupAt();
   const today = todayYmd();
   const profile = useProfile();
   const plans = useTargetPlans();
@@ -120,6 +124,11 @@ export function HomeView() {
   // Story 28 (D-051): the calorie check-in and the strength board are extras (off by default).
   const extras = useExtras();
   const calibAsk = extras.calibration && !!calib && !goalAsk(goal) && card?.kind !== 'resume';
+  const backupAsk: BackupUrgency =
+    lastBackup === undefined || goalAsk(goal) || calibAsk || card?.kind === 'resume'
+      ? 'fine'
+      : backupUrgency({ lastAt: lastBackup, entries: (sessions?.length ?? 0) + (weights?.length ?? 0) }, Date.now());
+  const backupDays = daysSinceBackup(lastBackup ?? null, Date.now());
 
   const goToMeals = () => {
     setDate(today);
@@ -211,11 +220,17 @@ export function HomeView() {
                 ? { label: t('home.calibAction'), onClick: () => openSheet({ kind: 'calibrate' }) }
                 : awayDays !== null
                   ? { label: t('home.awayAction'), onClick: () => navigate('workout') }
-                  : { label: t('home.ask'), onClick: () => navigate('ask') }
+                  : backupAsk !== 'fine'
+                    ? { label: t('settings.export'), onClick: () => navigate('settings') }
+                    : { label: t('home.ask'), onClick: () => navigate('ask') }
           }
         >
           {goalLineKey(goal) || calibAsk || awayDays === null
-            ? t(goalLineKey(goal) ?? (calibAsk ? 'home.line.calib' : null) ?? weighInLine(weights ?? [], today, card) ?? homeLine(card, rem))
+            ? goalLineKey(goal) === null && !calibAsk && awayDays === null && backupAsk !== 'fine'
+              ? backupAsk === 'never'
+                ? t('home.line.backupNever')
+                : t(backupAsk === 'insist' ? 'home.line.backupInsist' : 'home.line.backupNudge', { days: backupDays ?? 0 })
+              : t(goalLineKey(goal) ?? (calibAsk ? 'home.line.calib' : null) ?? weighInLine(weights ?? [], today, card) ?? homeLine(card, rem))
             : t('home.line.away', { n: awayDays })}
         </DialogBar>
       </div>
@@ -383,7 +398,10 @@ function goalLineKey(g: GoalState | null): StringKey | null {
   if (!g || !goalAsk(g)) return null;
   if (g.open?.status === 'ready') return 'home.line.goalReady';
   if (g.open?.status === 'waiting' && !g.open.failed) return 'home.line.goalWaiting';
-  return g.pending?.kind === 'offtrack' ? 'home.line.goalOfftrack' : 'home.line.goalReached';
+  if (g.pending?.kind !== 'offtrack') return 'home.line.goalReached';
+  // Story 37 (C1): each reason says what it is; one shared line made an answered prompt and a new one look the same.
+  const byReason: Record<string, StringKey> = { stalled: 'home.line.goalStalled', tooFast: 'home.line.goalTooFast', bfCeiling: 'home.line.goalBfCeiling' };
+  return byReason[g.pending.reason] ?? 'home.line.goalOfftrack';
 }
 
 /** Story 11: a week without a weigh-in gets a nudge (never blocks anything). Not mid-workout. */

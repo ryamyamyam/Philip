@@ -137,8 +137,11 @@ export function defaultProfile(): Profile {
 /** Ensures the singleton profile exists. Safe to call repeatedly. */
 export async function initDatabase(database: PhilipDB = db): Promise<void> {
   await database.open();
-  await database.transaction('rw', database.profile, async () => {
-    const existing = await database.profile.get('me');
-    if (!existing) await database.profile.put(defaultProfile());
-  });
+  // Story 37: a read first, so only a genuinely empty database pays for a read-write transaction. Every
+  // other cold start used to open one before anything could be drawn.
+  if (!(await database.profile.get('me'))) {
+    await database.transaction('rw', database.profile, async () => {
+      if (!(await database.profile.get('me'))) await database.profile.put(defaultProfile());
+    });
+  }
 }

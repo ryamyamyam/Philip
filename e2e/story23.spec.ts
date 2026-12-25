@@ -126,3 +126,26 @@ test('"Still here" puts the question away', async ({ page }) => {
   await ask.getByRole('button', { name: 'Still here' }).click();
   await expect(ask).toHaveCount(0);
 });
+
+test('Story 37: a held chunk says the part is still loading, rather than leaving a pressed button with nothing under it', async ({ page }) => {
+  // The picker lives in a lazy chunk behind Suspense. Held back, the button reads pressed and, before
+  // Story 37, nothing rendered at all: no panel, no line, no way to tell it apart from a dead control.
+  //
+  // Two things this test keeps getting wrong, so they are written down. The chunk is SessionParts, which
+  // is what `import('../SessionParts')` builds to and the only chunk carrying the name field; s23 is the
+  // strings chunk, shared and already fetched with the workout screen, so delaying it proves nothing. And
+  // `false` matters: the gyms extra is on either way (fresh() switches every extra on), so the picker is
+  // there to open, while setting a gym up walks through Settings and fetches this chunk during the setup,
+  // after which the import resolves from memory and no request is ever delayed.
+  await page.route('**/assets/SessionParts-*.js', async (route) => {
+    await new Promise((r) => setTimeout(r, 3000));
+    await route.continue();
+  });
+  await setUp(page, false);
+  const curl = main(page).getByRole('region', { name: 'Lying leg curl', exact: true });
+  await curl.getByRole('button', { name: 'Different machine' }).click();
+  await expect(curl.getByTestId('slow-part')).toBeVisible();
+  // Once it lands the line goes and the picker is there, so the fallback never outstays the wait.
+  await expect(curl.getByTestId('machine-name')).toBeVisible({ timeout: 15_000 });
+  await expect(curl.getByTestId('slow-part')).toHaveCount(0);
+});

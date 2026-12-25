@@ -20,11 +20,16 @@ import { fmtDateTime, fmtG, fmtKcal } from '../lib/format';
 import { todayYmd } from '../lib/date';
 import { planForDate } from '../lib/nutrition';
 import { useUI } from '../ui';
+import { useExtras } from '../features/extras/flags';
+import { t37, type S37Key } from '../i18n/s37';
 import { CollapsibleGroup as SettingsGroup } from '../components/CollapsibleGroup';
 import { TrainingSettings } from './TrainingSettings';
 import { MemorySettings } from './MemorySettings';
 import { CloudSettings } from './goal/CloudSettings';
-import { formatMb, isStandalone, storageUsedBytes, type PersistState } from '../lib/pwa';
+import { formatMb, isStandalone, requestPersistentStorage, storageUsedBytes, type PersistState } from '../lib/pwa';
+import { readBackup, type BackupContents } from '../lib/backupRead';
+import { bootTotal, medianTotal, readBootRows, slowestStage } from '../lib/bootTime';
+import { historyCsv, historyCsvName } from '../lib/historyCsv';
 import { AnalysisError } from '../services/foodAnalysis';
 import { openQaFeedback } from '../modules/qa-feedback';
 import { DEFAULT_GEMINI_MODEL, listGeminiModels, normalizeModel, SUGGESTED_GEMINI_MODELS, testGeminiKey } from '../services/foodAnalysis/gemini';
@@ -67,6 +72,7 @@ export default function SettingsView() {
             <p className="small">{t('settings.photoNote')}</p>
           </section>
           <MemorySettings />
+          <WhyStuckLink />
         </SettingsGroup>
         <SettingsGroup id="settings-app" title={t('settings.group.app')}>
           <Suspense fallback={null}>
@@ -147,6 +153,10 @@ function DataSection() {
     };
   }, []);
   const [includeKey, setIncludeKey] = useState(false);
+  // Story 37 (Part A): the last file's own contents, read back, and a retry when the browser refused.
+  const [checked, setChecked] = useState<BackupContents | 'bad' | 'none' | null>(null);
+  const [lastJson, setLastJson] = useState<string | null>(null);
+  const [retry, setRetry] = useState<PersistState | null>(null);
   const [pending, setPending] = useState<ParsedBackup | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -155,6 +165,8 @@ function DataSection() {
     setError(null);
     const backup = await createBackup(db, { includeApiKey: includeKey });
     const json = JSON.stringify(backup, null, 2);
+    setLastJson(json);
+    setChecked(null);
     const name = backupFileName();
     const file = new File([json], name, { type: 'application/json' });
     let done = false;
@@ -179,6 +191,28 @@ function DataSection() {
     }
     await setMeta(META.lastBackupAt, Date.now());
     toast(t('backup.exported'));
+  };
+
+  /** Story 37 (A4): the whole record as CSV, shared the same way the backup is. */
+  const exportHistoryCsv = async () => {
+    const [weights, sessions] = await Promise.all([db.weightEntries.toArray(), db.workoutSessions.toArray()]);
+    const file = new File([historyCsv({ weights, sessions })], historyCsvName(), { type: 'text/csv' });
+    if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: t('backup.shareTitle') });
+        return;
+      } catch {
+        /* fall through to a download */
+      }
+    }
+    const url = URL.createObjectURL(file);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = file.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
   };
 
   const onFile = async (f: File | undefined) => {
@@ -222,10 +256,43 @@ function DataSection() {
             : t('settings.storageUnknown')}
       </p>
       {usedBytes !== null && <p className="subtle num">{t('settings.storageUsed', { mb: formatMb(usedBytes) })}</p>}
+      <BootTimes />
       {!isStandalone() && <p className="subtle">{t('install.body')}</p>}
       <button type="button" className="btn btn-primary btn-block" onClick={() => void exportBackup()}>
         <Icon name="download" /> {t('settings.export')}
       </button>
+      {/* Story 37 (Part A): read the file back, so he can see the history is really in it. */}
+      <button type="button" className="btn btn-sm" data-testid="verify-backup" onClick={() => setChecked(lastJson === null ? 'none' : (() => { const r = readBackup(lastJson); return 'error' in r ? 'bad' : r; })())}>
+        {t37('data.verify')}
+      </button>
+      {checked === 'none' && <p className="small muted">{t37('data.verifyNone')}</p>}
+      {checked === 'bad' && <p className="small field-error" role="alert">{t37('data.verifyBad')}</p>}
+      {checked !== null && checked !== 'bad' && checked !== 'none' && (
+        <>
+          <p className="small num" data-testid="verify-result">
+            {t37('data.verified', {
+              rows: checked.tables.reduce((n, x) => n + x.rows, 0),
+              tables: checked.tables.length,
+              from: checked.from ?? '-',
+              to: checked.to ?? '-',
+              schema: checked.schemaVersion ?? '-',
+            })}
+          </p>
+          {checked.newerFields.length > 0 && <p className="small muted">{t37('data.verifiedFields', { fields: checked.newerFields.join(', ') })}</p>}
+        </>
+      )}
+      <button type="button" className="btn btn-sm" data-testid="export-history-csv" onClick={() => void exportHistoryCsv()}>
+        {t37('data.csv')}
+      </button>
+      <p className="small muted">{t37('data.csvNote')}</p>
+      {persisted !== 'granted' && (
+        <>
+          <button type="button" className="btn btn-sm" data-testid="persist-retry" onClick={() => void requestPersistentStorage().then((v) => { setRetry(v); void setMeta(META.storagePersisted, v); })}>
+            {t37('data.retry')}
+          </button>
+          {retry !== null && <p className="small">{t37(retry === 'granted' ? 'data.retryOk' : 'data.retryNo')}</p>}
+        </>
+      )}
       <label className="checkbox-row small">
         <input type="checkbox" checked={includeKey} onChange={(e) => setIncludeKey(e.target.checked)} />
         <span>{t('settings.exportIncludeKey')}</span>
@@ -573,6 +640,45 @@ function DangerSection() {
           }
         />
       )}
+    </section>
+  );
+}
+
+/* ---------------- Story 37 (D-060): the trace behind a stuck number ---------------- */
+
+/** Behind Extra features, since most days he does not need it. The chart and the strength date link to it too. */
+function WhyStuckLink() {
+  const { openSheet } = useUI();
+  const extras = useExtras();
+  if (!extras.diagnostics) return null;
+  return (
+    <section className="stack-sm settings-sub" aria-labelledby="stuck-h">
+      <h3 id="stuck-h">{t37('stuck.title')}</h3>
+      <button type="button" className="btn btn-sm" onClick={() => openSheet({ kind: 'whyStuck' })} data-testid="open-why-stuck">
+        {t37('stuck.open')}
+      </button>
+    </section>
+  );
+}
+
+/* ---------------- Story 37: where a cold start's time goes ---------------- */
+
+/** Numbers only, recorded by main.tsx. Reading them is what tells a slow open from a slow guess. */
+function BootTimes() {
+  const rows = readBootRows(useMeta<unknown>(META.bootTimes));
+  if (rows.length === 0) return <p className="subtle">{t37('boot.none')}</p>;
+  const last = rows[rows.length - 1]!;
+  const ms = (v: number) => `${v} ms`;
+  const worst = slowestStage(last);
+  const mid = medianTotal(rows);
+  return (
+    <section className="stack-xs" data-testid="boot-times">
+      <h3 className="small">{t37('boot.title')}</h3>
+      {mid !== null && <p className="small num">{t37('boot.median', { total: ms(mid), n: rows.length })}</p>}
+      <p className="small num">
+        {t37('boot.split', { total: ms(bootTotal(last)), shell: ms(last.shellMs), db: ms(last.dbMs), profile: ms(last.profileMs), render: ms(last.renderMs) })}
+      </p>
+      <p className="small muted">{t37(`boot.worst.${worst.stage}` as S37Key)}</p>
     </section>
   );
 }

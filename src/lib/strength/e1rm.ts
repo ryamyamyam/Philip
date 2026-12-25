@@ -379,9 +379,26 @@ export function strengthDateShift(sessions: readonly WorkoutSession[], today: Wo
   return { kind: 'moved', days, from: before.date, to: after.date };
 }
 
-/** The four planned lines for a cycle (start = the cycle's start; no deadline → the cycle's 4 weeks). */
-export function linesFor(cycle: Pick<CycleRecord, 'tms' | 'startedAt' | 'phase' | 'goal'>): Record<LiftId, PlannedLine | null> {
+/**
+ * The four planned lines for a cycle (start = the cycle's start; no deadline → the cycle's 4 weeks).
+ *
+ * Story 37 (addition 5, owner approved 2026-12-25): `tms` optionally overrides `CycleRecord.tms`, which is
+ * the snapshot frozen when the cycle started. Pass the live maxes (`tmsForCycle(tmHistory, cycle.index)`)
+ * and the target follows deliberate plan revisions — Update goals, and the PB-9.1 re-entry that lowers the
+ * maxes after time away. Frozen, the chart measured him against a plan the app itself had retired, while
+ * the record line beside it already stepped with earned increases (`RecordWhy` 'tm'). Omitted, the snapshot
+ * is used and nothing changes, so a call site opts in rather than being changed under it.
+ */
+export function linesFor(
+  cycle: Pick<CycleRecord, 'tms' | 'startedAt' | 'phase' | 'goal'>,
+  tms?: Partial<Record<LiftId, number | null>> | null,
+): Record<LiftId, PlannedLine | null> {
   const start = toYmd(new Date(cycle.startedAt));
   const end = addDays(start, PB_WAVE.weeks * 7);
-  return Object.fromEntries(LIFTS.map((l) => [l, plannedLine(l, cycle, start, end)])) as Record<LiftId, PlannedLine | null>;
+  const live = tms ? { ...cycle, tms: { ...cycle.tms, ...stripNull(tms) } } : cycle;
+  return Object.fromEntries(LIFTS.map((l) => [l, plannedLine(l, live, start, end)])) as Record<LiftId, PlannedLine | null>;
 }
+
+/** A live max of null means "no max for this lift yet": the snapshot's value stands. */
+const stripNull = (tms: Partial<Record<LiftId, number | null>>): Partial<Record<LiftId, number>> =>
+  Object.fromEntries(Object.entries(tms).filter(([, v]) => typeof v === 'number' && v > 0)) as Partial<Record<LiftId, number>>;

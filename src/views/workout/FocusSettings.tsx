@@ -1,5 +1,7 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import { Meter } from '../../components/Meter';
+import { sessionRest } from '../../lib/training/restActual';
+import { t37 } from '../../i18n/s37';
 import { useToast } from '../../components/Toast';
 import { applyAvailability } from '../../db/availabilityRepo';
 import { saveFocus } from '../../db/focusRepo';
@@ -108,6 +110,7 @@ export default function FocusSettings({
           {t24('focus.replan')}
         </p>
       )}
+      <RealPace sessions={sessions} budgetMin={minutes} />
       <HardSets sessions={sessions} />
 
       {/* Story 21: the time this week, live. */}
@@ -255,5 +258,28 @@ function HardSets({ sessions }: { sessions: readonly WorkoutSession[] }) {
       </ul>
       <p className="small muted">{t24('focus.hardNote')}</p>
     </details>
+  );
+}
+
+/**
+ * Story 37 (PB-5.9): what a day really takes, beside the budget he is setting. Read-only on purpose — the
+ * menu is still sized for the ordered rest, and feeding his measured pace into the time model is its own
+ * story. Saying nothing while his sessions run half as long again as the budget is what made the promise
+ * ring hollow.
+ */
+function RealPace({ sessions, budgetMin }: { sessions: readonly WorkoutSession[]; budgetMin: number }) {
+  const spans = sessions
+    .filter((s) => s.status === 'done')
+    .map((s) => sessionRest(s))
+    .filter((r) => r.stamped > 1 && r.spanSec !== null)
+    .map((r) => r.spanSec!);
+  if (spans.length === 0) return null;
+  const real = Math.round([...spans].sort((a, b) => a - b)[spans.length >> 1]! / 60);
+  const over = Math.round(((real - budgetMin) / budgetMin) * 100);
+  return (
+    <section className="stack-xs" data-testid="real-pace">
+      <p className="small num">{t37('pace.gap', { budget: budgetMin, n: spans.length, real: `${real} min` })}</p>
+      <p className="small muted num">{over > 5 ? t37('pace.over', { pct: over, budget: budgetMin }) : t37('pace.under')}</p>
+    </section>
   );
 }

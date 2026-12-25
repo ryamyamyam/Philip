@@ -149,8 +149,17 @@ export interface LiftRow {
   points: [YMD, number][];
 }
 
-export function liftRows(cycle: CycleLike, cycles: readonly CycleLike[], sessions: readonly WorkoutSession[], today: YMD, from: YMD, to: YMD): LiftRow[] {
-  const lines = linesFor(cycle);
+export function liftRows(
+  cycle: CycleLike,
+  cycles: readonly CycleLike[],
+  sessions: readonly WorkoutSession[],
+  today: YMD,
+  from: YMD,
+  to: YMD,
+  /** Story 37 (addition 5): the live training maxes, so Home's line and Progress read the same target. */
+  tms?: Partial<Record<LiftId, number | null>> | null,
+): LiftRow[] {
+  const lines = linesFor(cycle, tms);
   return LIFTS.map((lift) => {
     const line = lines[lift];
     const series = planSeries(sessions, lift, cycles).filter((p) => p.date <= today);

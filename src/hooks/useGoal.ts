@@ -7,7 +7,7 @@ import { db } from '../db/db';
 import { META } from '../db/repo';
 import type { CycleRecord, PlanChange } from '../db/types';
 import { goalEvent, isNewEvent, type FiredPrompt, type GoalEvent } from '../lib/goal/goalCheck';
-import { isResolved, recentPlan } from '../lib/goal/replan';
+import { isAnswered, isOpenRequest, recentPlan } from '../lib/goal/replan';
 import { todayYmd } from '../lib/date';
 import { useCycles, useMeta, useProfile, useTrainingProgram, useWeightEntries, useWorkoutSessions } from './useData';
 
@@ -45,10 +45,13 @@ export function useGoalState(): GoalState | null {
   const list = Array.isArray(fired) ? fired : [];
   const e = goalEvent(cycle, weights, bf, today);
   const mine = changes.filter((c) => c.cycle === cycle.index);
-  const resolved = (kind: string, reason: string) => isResolved(mine, kind, reason);
-  const fresh = e && isNewEvent(e, list) && !resolved(e.kind, e.reason) ? e : null;
-  const pending = [...list].reverse().find((f) => f.cycle === cycle.index && !resolved(f.kind, f.reason)) ?? null;
-  const waiting = (c: PlanChange) => c.status === 'waiting' || c.status === 'ready';
+  const now = Date.now();
+  // Story 37 (C1): an answered off-track prompt speaks for every off-track reason for a few days, and a
+  // request abandoned days ago stops counting as open.
+  const answered = (kind: string, reason: string) => isAnswered(mine, kind, reason, now);
+  const fresh = e && isNewEvent(e, list) && !answered(e.kind, e.reason) ? e : null;
+  const pending = [...list].reverse().find((f) => f.cycle === cycle.index && !answered(f.kind, f.reason)) ?? null;
+  const waiting = (c: PlanChange) => isOpenRequest(c, now);
   const open = [...mine].reverse().find((c) => c.event !== 'manual' && waiting(c)) ?? null;
   const openManual = [...mine].reverse().find((c) => c.event === 'manual' && waiting(c)) ?? null;
   const closed = new Set(sessions.filter((s) => s.cycle === cycle.index && s.status !== 'in_progress').map((s) => `${s.week}-${s.day}`));

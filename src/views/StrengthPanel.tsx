@@ -11,7 +11,7 @@ import { t, type StringKey } from '../i18n';
 import { todayYmd } from '../lib/date';
 import { fmtDate } from '../lib/format';
 import { LIFTS, type LiftId } from '../lib/training/program';
-import { datePosition } from '../lib/training/progress';
+import { datePosition, tmsForCycle } from '../lib/training/progress';
 import { combinedRecordDate, recordDate, recordLines, type RecordDate, type RecordPoint } from '../lib/training/recordLine';
 import { t31 } from '../i18n/s31';
 import { LogPr } from './progress/LogPr';
@@ -52,7 +52,8 @@ export function StrengthPanel() {
 
   // Story 16 (PB-8.2): the planned line per Big-4 lift from the current cycle.
   const cycle = current > 0 ? (cycles.find((c) => c.index === current) ?? null) : null;
-  const lines = cycle ? linesFor(cycle) : null;
+  // Story 37 (addition 5): the target follows deliberate plan revisions, as the record line already does.
+  const lines = cycle ? linesFor(cycle, tmsForCycle(tmHistory, cycle.index)) : null;
   // Story 31.2: the strength date comes from the same record lines (the separate Strength goal card is gone).
   const dates = Object.fromEntries(LIFTS.map((l) => [l, recordDate(records[l].at(-1) ?? null, anchorFor(lines?.[l] ?? null, records[l]))])) as Record<LiftId, RecordDate>;
   const all = lines ? combinedRecordDate(LIFTS.filter((l) => lines[l]).map((l) => dates[l])) : null;

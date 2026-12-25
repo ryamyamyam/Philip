@@ -10,6 +10,7 @@
 import { extraSlotsFor, focusSlotFor } from './focusSlots';
 import type { CoachChange, CoachMessage, CoachThread, IsoWeekday, WorkoutSession } from '../../db/types';
 import { exerciseFor, LOAD_RULE, loadKind, menuSlot, type ExerciseId, type Slot } from './exercises';
+import { restByKind, restCut, sessionRest } from './restActual';
 import { blockForCycle, DAY_LIFT, LIFTS, missedLoad, roundTo, type Day, type LiftId, type Phase } from './program';
 import type { LoadVerdict } from '../playbook/loads';
 import { PLAYBOOK_PROMPT, splitOutside } from '../playbook/prompt';
@@ -89,6 +90,30 @@ export function contextText(c: CoachContext): string {
     const swapped = e.swappedFrom ? ` Swapped in today for ${c.name(e.swappedFrom)} [id ${e.swappedFrom}] (${loadKind(e.swappedFrom)}); not comparable.` : '';
     lines.push(`- ${e.slot} ${c.name(e.exerciseId)} [id ${e.exerciseId}] (${loadKind(e.exerciseId)})${range}${e.skipped ? ' SKIPPED' : ''}.${swapped} Ordered: ${ordered}. Did: ${did || 'nothing'}.${e.note ? ` Note: "${e.note.slice(0, 200)}"` : ''}`);
   }
+  // Story 37 (PB-5.9): how long today actually took, from the tick times. Philip judges the session's
+  // length by it; he never tells the lifter to rest less, because the ordered rest is the research number
+  // and it is the menu that should fit the man (owner decision, 2026-12-25).
+  const rest = sessionRest(s);
+  if (rest.spanSec !== null) {
+    const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+    const within = restByKind([s]).find((r) => r.kind === 'withinExercise');
+    const parts = [`Session ran ${Math.round(rest.spanSec / 60)} min from the first set ticked to the last`];
+    if (rest.restShare !== null) parts.push(`${Math.round(rest.restShare * 100)}% of it resting`);
+    if (within?.medianSec != null) {
+      parts.push(`rest between sets ${mmss(within.medianSec)} against ${within.orderedMedianSec == null ? 'no order' : mmss(within.orderedMedianSec)} ordered`);
+    }
+    // Story 37: rest he ended himself. Recorded from 0.37.5; before that the stamps only infer it, and the
+    // inference reads low, so the report says which number it is rather than presenting a guess as a count.
+    const cut = restCut([s]);
+    if (cut.recorded > 0 && cut.skips > 0) {
+      parts.push(`he started early on ${cut.skips} ${cut.skips === 1 ? 'set' : 'sets'}, ${mmss(cut.cutSec)} of ordered rest unused`);
+    } else if (cut.recorded === 0 && cut.derivedSkips > 0) {
+      parts.push(`about ${cut.derivedSkips} ${cut.derivedSkips === 1 ? 'set' : 'sets'} appear to have started before the rest was up (inferred from tick times, so a floor)`);
+    }
+    lines.push(
+      `${parts.join('; ')}. Read from when he ticked each set, so a set logged late looks like a long rest; treat it as a guide, not a stopwatch.${c.budgetMin ? ` His budget is ${c.budgetMin} min.` : ''}`,
+    );
+  }
   if (s.note && s.note.trim()) lines.push(`His note for the whole session: "${s.note.trim().slice(0, 300)}"`);
   if (s.cardio) {
     const cd = s.cardio;
@@ -135,6 +160,7 @@ export function reportPrompt(c: CoachContext, brief = ''): string {
   return [
     RULES,
     'Write the observation report for the workout below: what went well, what did not compared with earlier sessions, what you will change and why. 3 to 6 short sentences.',
+    'If the session ran well past his budget, say so and say what you would cut or pair next time. Never tell him to rest less: the rest he is ordered is the research number, and the menu is what should fit his time. If he started sets before the rest was up, say that the ordered rest is what lets the next set be heavy, and that cutting it costs reps; if his clock is the reason, cut the menu instead.',
     '',
     brief,
     brief ? '' : null,

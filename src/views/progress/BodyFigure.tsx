@@ -6,7 +6,7 @@
  * (public/body, `renderPick`) and has loaded; until then, or when it is missing or fails, it is the 0.36.4
  * schematic. SVG attributes only, so nothing is added to the stylesheet budget. Lazy.
  */
-import { useId, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import { StatPanel } from '../../components/StatPanel';
 import { useProfile, useWeightEntries } from '../../hooks/useData';
 import type { WeightEntry } from '../../db/types';
@@ -15,6 +15,12 @@ import { fmtNum } from '../../lib/format';
 import { t36 } from '../../i18n/s36';
 import { renderPick, silhouetteOf, type BodyNumbers, type BodyReadings } from '../../lib/body/silhouette';
 import { RENDER_RINGS, type RingSet, type RingShape } from '../../lib/body/renderRings';
+import { bodyFatRange, snap, values, weightRange, type ExploreRange } from '../../lib/body/explore';
+import { bodyIndexes, FFMI_BUCKETS, FMI_BUCKETS } from '../../lib/body/silhouette';
+import { fmtIn } from '../workout/units';
+import type { PlateUnit } from '../../lib/training/plates';
+import { useUI } from '../../ui';
+import { useToast } from '../../components/Toast';
 
 const INK = 'var(--color-ink)';
 
@@ -23,6 +29,14 @@ const INK = 'var(--color-ink)';
  * mannequin's middle at x 50, feet at y 204, crown at y 8. `scripts/body-renders.py` renders to it.
  */
 const FRAME = 215;
+/**
+ * Story 37 (owner, 2026-12-25): the renders put the body's middle at x 50 and leave the rest of the frame
+ * for the ring callouts (leaders at x 104-112, labels at x 116). With the rings off that space is empty and
+ * the body reads as stuck to the left. So once a render has loaded and the rings are off, the SVG window
+ * narrows to the 100 units around x 50 — dead centre, and about twice the size. The schematic fallback keeps
+ * the full frame, because it draws the side view beside the front.
+ */
+const NARROW = 100;
 type Ring = keyof RingSet;
 const RINGS: readonly Ring[] = ['chest', 'waist', 'hips'];
 
@@ -92,12 +106,16 @@ type Loaded = Record<string, 'ok' | 'failed'>;
  * The mannequin: the nearest render solid, its neighbour faded over it. Files not checked in are never
  * requested. The schematic stays until the nearest one has loaded; a missing neighbour only drops the blend.
  */
-function Mannequin({ n, r, tone, rings, cm }: { n: BodyNumbers; r: BodyReadings; tone: string; rings: boolean; cm: Cm }) {
+function Mannequin({ n, r, tone, rings, cm, onReady }: { n: BodyNumbers; r: BodyReadings; tone: string; rings: boolean; cm: Cm; onReady?: (v: boolean) => void }) {
   const [loaded, setLoaded] = useState<Loaded>({});
   const { base, blend } = renderPick(n, r);
   const has = (f: string) => __BODY_RENDERS__.includes(f) && loaded[f] !== 'failed';
   const ready = has(base) && loaded[base] === 'ok';
   const blended = ready && blend && loaded[blend.file] === 'ok' ? blend : null;
+  // Tell the frame when a render is up, so it can centre on the body (never during render).
+  useEffect(() => {
+    onReady?.(ready);
+  }, [ready, onReady]);
   const own = RENDER_RINGS[base.slice(5, 12)];
   const shape = ready && own ? blendRings(own, blended ? RENDER_RINGS[blended.file.slice(5, 12)] : undefined, blended?.opacity ?? 0) : schematicRings(n);
   const layer = (file: string, opacity: number) => (
@@ -157,9 +175,13 @@ function Rings({ shape, cm }: { shape: RingSet; cm: Cm }) {
 
 function Figure({ n, r, label, tone, rings, cm = {} }: { n: BodyNumbers; r: BodyReadings; label: string; tone: string; rings: boolean; cm?: Cm }) {
   const id = useId();
+  const [ready, setReady] = useState(false);
+  const onReady = useCallback((v: boolean) => setReady(v), []);
+  // Centred on the body once a render is up and the callouts are not needed.
+  const w = ready && !rings ? NARROW : FRAME;
   return (
     <figure style={{ margin: 0, flex: '1 1 0', minWidth: 0 }}>
-      <svg viewBox={`0 0 ${FRAME} ${FRAME}`} style={{ display: 'block', width: '100%' }} role="img" aria-label={label}>
+      <svg viewBox={`0 0 ${w} ${FRAME}`} style={{ display: 'block', width: '100%' }} role="img" aria-label={label}>
         <defs>
           <pattern id={`${id}d`} width={12} height={12} patternUnits="userSpaceOnUse">
             <circle cx={6} cy={6} r={1} fill="var(--color-border-strong)" />
@@ -169,10 +191,10 @@ function Figure({ n, r, label, tone, rings, cm = {} }: { n: BodyNumbers; r: Body
             <stop offset="1" stopColor={INK} stopOpacity={0} />
           </radialGradient>
         </defs>
-        <rect width={FRAME} height={FRAME} fill="var(--color-surface-2)" />
-        <rect width={FRAME} height={FRAME} fill={`url(#${id}d)`} />
+        <rect width={w} height={FRAME} fill="var(--color-surface-2)" />
+        <rect width={w} height={FRAME} fill={`url(#${id}d)`} />
         <ellipse cx={50} cy={205} rx={36} ry={6} fill={`url(#${id}g)`} />
-        <Mannequin n={n} r={r} tone={tone} rings={rings} cm={cm} />
+        <Mannequin n={n} r={r} tone={tone} rings={rings} cm={cm} onReady={onReady} />
       </svg>
       <figcaption className="small num" style={{ textAlign: 'center' }}>
         {label}
@@ -184,11 +206,83 @@ function Figure({ n, r, label, tone, rings, cm = {} }: { n: BodyNumbers; r: Body
 /** The newest weigh-in value of one kind, or null. */
 const newest = (entries: readonly WeightEntry[], k: 'chestCm' | 'waistCm') => [...entries].reverse().find((e) => e[k] != null)?.[k] ?? null;
 
+/**
+ * Story 37 (0.37.4, owner approved 2026-12-25): two scroll pickers over weight and body fat, feeding the
+ * same `renderPick` the panel already uses, so the mannequin changes as he scrolls. The scrolls are CSS
+ * scroll-snap on inline styles only — nothing is added to the stylesheet, which has 100-odd bytes spare.
+ * Read-only until he taps "Use these as my goal", which hands the numbers to Update goals.
+ */
+function Explorer({ heightCm, startKg, startBf, readings, unit, onUse }: { heightCm: number; startKg: number; startBf: number; readings: BodyReadings; unit: PlateUnit; onUse: (kg: number, bf: number) => void }) {
+  const wRange = weightRange(heightCm);
+  const bRange = bodyFatRange();
+  const [kg, setKg] = useState(() => snap(startKg, wRange));
+  const [bf, setBf] = useState(() => snap(startBf, bRange));
+  const n: BodyNumbers = { heightCm, weightKg: kg, bodyFatPct: bf };
+  const ix = bodyIndexes(n, readings);
+  const span = (b: readonly number[]): [number, number] => [b[0] ?? 0, b[b.length - 1] ?? 0];
+  const [lMin, lMax] = span(FFMI_BUCKETS);
+  const [fMin, fMax] = span(FMI_BUCKETS);
+  const clamped = ix.ffmi < lMin || ix.ffmi > lMax || ix.fmi < fMin || ix.fmi > fMax;
+  const lean = Math.round(kg * (1 - bf / 100) * 10) / 10;
+  return (
+    <div className="stack-sm">
+      <Figure
+        n={n}
+        r={readings}
+        rings={false}
+        label={t36('fig.now', { kg: fmtNum(kg, 1), bf: fmtNum(bf, 1) })}
+        tone="var(--color-surface)"
+      />
+      <div style={{ display: 'flex', gap: 'var(--space-3)' }}>
+        <Scroll label={t36('ex.weight')} value={kg} range={wRange} onChange={setKg} format={(v) => fmtIn(v, unit)} testid="explore-weight" />
+        <Scroll label={t36('ex.bf')} value={bf} range={bRange} onChange={setBf} format={(v) => `${fmtNum(v, 1)} %`} testid="explore-bf" />
+      </div>
+      <p className="small num">{t36('ex.lean', { kg: fmtIn(lean, unit), fat: fmtIn(Math.round((kg - lean) * 10) / 10, unit) })}</p>
+      {clamped && <p className="small muted">{t36('ex.clamped')}</p>}
+      <button type="button" className="btn btn-sm" data-testid="explore-use" onClick={() => onUse(kg, bf)}>
+        {t36('ex.use')}
+      </button>
+      <p className="small muted">{t36('ex.how')}</p>
+    </div>
+  );
+}
+
+/** A snap scroll of numbers. Inline styles only: the stylesheet is at its budget. */
+function Scroll({ label, value, range, onChange, format, testid }: { label: string; value: number; range: ExploreRange; onChange: (v: number) => void; format: (v: number) => string; testid: string }) {
+  const id = useId();
+  const all = values(range);
+  return (
+    <div style={{ flex: '1 1 0', minWidth: 0 }}>
+      <p className="small muted" id={id}>
+        {label}
+      </p>
+      <select
+        className="num"
+        aria-labelledby={id}
+        data-testid={testid}
+        value={String(value)}
+        onChange={(e) => onChange(Number(e.target.value))}
+        size={5}
+        style={{ width: '100%', minHeight: 44, scrollSnapType: 'y mandatory', fontFamily: 'var(--font-display)' }}
+      >
+        {all.map((v) => (
+          <option key={v} value={String(v)} style={{ scrollSnapAlign: 'center', minHeight: 44 }}>
+            {format(v)}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 export default function BodyFigure() {
   const profile = useProfile();
   const goalState = useGoalState();
   const entries = useWeightEntries();
   const [rings, setRings] = useState(false);
+  const [exploring, setExploring] = useState(false);
+  const { openSheet } = useUI();
+  const toast = useToast();
   const g = goalState?.cycle?.goal ?? null;
   if (!profile?.heightCm || !profile.weightKg || !entries) return null;
   if (profile.bodyFatPct == null) {
@@ -198,6 +292,7 @@ export default function BodyFigure() {
       </StatPanel>
     );
   }
+  const unit: PlateUnit = profile.unitPrefs.weight === 'lb' ? 'lb' : 'kg';
   const now: BodyNumbers = { heightCm: profile.heightCm, weightKg: profile.weightKg, bodyFatPct: profile.bodyFatPct };
   const goal: BodyNumbers | null =
     g && g.bfLinePct != null ? { heightCm: profile.heightCm, weightKg: g.endWeightKg, bodyFatPct: g.bfLinePct } : null;
@@ -218,6 +313,26 @@ export default function BodyFigure() {
         <input type="checkbox" checked={rings} onChange={(e) => setRings(e.target.checked)} />
         <span>{t36('fig.rings')}</span>
       </label>
+      <button type="button" className="btn btn-sm" data-testid="explore-open" onClick={() => setExploring((v) => !v)}>
+        {t36(exploring ? 'ex.close' : 'ex.open')}
+      </button>
+      {exploring && (
+        <>
+          <h3 className="small">{t36('ex.title')}</h3>
+          <Explorer
+            heightCm={profile.heightCm}
+            startKg={now.weightKg}
+            startBf={now.bodyFatPct}
+            readings={readings}
+            unit={unit}
+            onUse={(kg, bf) => {
+              setExploring(false);
+              toast(t36('ex.used', { kg: fmtIn(kg, unit), bf: fmtNum(bf, 1) }));
+              openSheet({ kind: 'goal', manual: true });
+            }}
+          />
+        </>
+      )}
       <p className="small muted">{t36('fig.how')}</p>
     </StatPanel>
   );

@@ -220,9 +220,6 @@
   display: flex;
   align-items: center;
 }
-.progress-tabs {
-  margin-bottom: var(--space-3);
-}
 .strength-chart {
   width: 100%;
 }
@@ -256,9 +253,6 @@
 .strength-dot-away {
   background: var(--color-text-2);
   opacity: 0.4;
-}
-.strength-dash-pr {
-  border-top: 2px dotted var(--color-notable);
 }
 /* Story 32: the all-time best line (tested before Philip). */
 .strength-dash.strength-dash-best {

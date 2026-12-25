@@ -345,6 +345,12 @@ export interface TmRecord {
   effectiveCycle: number;
   reason: TmReason;
   createdAt: number;
+  /**
+   * Story 37: earnings carried to the next cycle, in kg of training max (PB_PROGRESS). A cycle can earn a
+   * part of a step and write a row at the same weight to keep it; the newest row for a lift holds the bank.
+   * Absent on every row written before Story 37, which reads as an empty bank.
+   */
+  bankKg?: number;
 }
 
 export interface CycleGoalSnapshot {
@@ -411,6 +417,12 @@ export interface ActualSet {
    * last work set of each exercise. Absent = not logged (older logs too): never filled in from the order.
    */
   rir?: number;
+  /**
+   * Story 37 (PB-5.9): seconds still on the rest clock when he started this set anyway. Written when the
+   * timer is stopped early, so "I skipped 40 s" is a fact rather than something inferred from tick times.
+   * Absent on every set logged before Story 37, and on a rest he let run out.
+   */
+  restCutSec?: number;
 }
 
 export interface SessionExercise {

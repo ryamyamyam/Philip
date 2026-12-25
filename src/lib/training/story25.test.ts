@@ -14,6 +14,8 @@ import {
   effortOf,
   EFFORT_TARGETS,
   nextTm,
+  nextTmBanked,
+  tooHardForOrder,
   PB_PROGRESS,
   workSets,
   type Block,
@@ -179,14 +181,19 @@ describe('PB-4.13: the training max can step in every block', () => {
     expect(cycleOutcome([set({ rated: true })])).toBe('unrated');
     expect(cycleOutcome([set({})])).toBe('none'); // no deciding set at all
   });
-  it('actual RIR well below the order (ground out) is a miss; above it is fine', () => {
-    expect(cycleOutcome([set({ rated: true, rir: 0 }), set({ rated: true, rir: 2 })])).toBe('miss');
-    expect(cycleOutcome([set({ rated: true, rir: 1 }), set({ rated: true, rir: 1 })])).toBe('hit'); // 1 under: within tolerance
+  it('Story 37: a deciding set that met its reps is never a miss, however hard it felt', () => {
+    // Story 25 called these misses. On the legacy loads (light sets ordered at "leave 5+") that read his
+    // honest "nothing left" as proof the plan was too heavy, and punished him for logging RIR at all.
+    expect(cycleOutcome([set({ rated: true, rir: 0 }), set({ rated: true, rir: 2 })])).toBe('hit');
+    expect(cycleOutcome([set({ rated: true, rir: 1 }), set({ rated: true, rir: 1 })])).toBe('hit');
     expect(cycleOutcome([set({ rated: true, rir: 5, orderedRir: 2 }), set({ rated: true, rir: 4 })])).toBe('hit');
-    expect(cycleOutcome([set({ kind: 'top', rir: 0, orderedRir: 2, targetReps: 5, actualReps: 5 })])).toBe('miss');
-    // A light "5+" order (legacy and phase-in cycles) misses only at a logged 1 or 0: Epley overstates reps there.
-    expect(cycleOutcome([set({ rated: true, rir: 3, orderedRir: 5 }), set({ rated: true, rir: 2, orderedRir: 5 })])).toBe('hit');
-    expect(cycleOutcome([set({ rated: true, rir: 1, orderedRir: 5 }), set({ rated: true, rir: 3, orderedRir: 5 })])).toBe('miss');
+    expect(cycleOutcome([set({ kind: 'top', rir: 0, orderedRir: 2, targetReps: 5, actualReps: 5 })])).toBe('hit');
+    expect(cycleOutcome([set({ rated: true, rir: 1, orderedRir: 5 }), set({ rated: true, rir: 3, orderedRir: 5 })])).toBe('hit');
+    // Short of its reps is still a miss, ground out or not: that part of PB-4.13 stands.
+    expect(cycleOutcome([set({ rated: true, rir: 0, targetReps: 8, actualReps: 6 }), set({ rated: true, rir: 2 })])).toBe('miss');
+    expect(cycleOutcome([set({ kind: 'top', targetReps: 5, actualReps: 3 })])).toBe('miss');
+    // The effort read still sees it: the set is marked hard even though the cycle is not a miss.
+    expect(tooHardForOrder(set({ rated: true, rir: 0, orderedRir: 5 }))).toBe(true);
   });
   it('a + set taken to failure is still a hit; reps short is a miss; pain wins', () => {
     expect(cycleOutcome([set({ kind: 'amrap', targetReps: 5, actualReps: 7, rir: 0, orderedRir: 1 })])).toBe('hit');
@@ -209,8 +216,9 @@ describe('PB-4.13: the training max can step in every block', () => {
     expect(cycleOutcomes(unrated, 2).squat).toBe('unrated');
     const tm: TmRecord[] = [{ lift: 'squat', tmKg: 140, effectiveCycle: 2, reason: 'cycle', createdAt: 1 }];
     const cycle = { index: 2, phase: 'gain' } as Pick<CycleRecord, 'index' | 'phase'>;
-    expect(progressionFor(tm, rated, cycle, 3).rows[0]).toMatchObject({ lift: 'squat', fromKg: 140, tmKg: 145, outcome: 'hit' });
-    expect(progressionFor(tm, unrated, cycle, 3).rows[0]).toMatchObject({ fromKg: 140, tmKg: 140, outcome: 'unrated', reason: 'unrated' });
+    // Story 37: 2.5 % of 140 is 3.5 kg earned, and the training max rises by one 2.5 kg step with 1 kg banked.
+    expect(progressionFor(tm, rated, cycle, 3).rows[0]).toMatchObject({ lift: 'squat', fromKg: 140, tmKg: 142.5, outcome: 'hit', earnedKg: 3.5, bankKg: 1 });
+    expect(progressionFor(tm, unrated, cycle, 3).rows[0]).toMatchObject({ fromKg: 140, tmKg: 140, outcome: 'unrated', reason: 'unrated', earnedKg: 0 });
   });
   it('Story 29 (item 1) + 31.2: all sets done, no RIR → hit on full reps; rating two in the briefing → hit too', () => {
     const tm: TmRecord[] = [{ lift: 'squat', tmKg: 140, effectiveCycle: 2, reason: 'cycle', createdAt: 1 }];
@@ -218,7 +226,8 @@ describe('PB-4.13: the training max can step in every block', () => {
     const logs = [1, 2, 3].map((w) => doneDay('B', 2, w as Week, 1, 'full'));
     expect(logs.every((s) => mainOf(s).actual.every((a) => a.done))).toBe(true);
     expect(cycleOutcomes(logs, 2).squat).toBe('hit');
-    expect(nextTm(140, 'squat', 'gain', cycleOutcomes(logs, 2).squat, false)).toEqual({ tmKg: 145, reason: 'cycle' });
+    expect(nextTm(140, 'squat', 'gain', cycleOutcomes(logs, 2).squat, false)).toEqual({ tmKg: 145, reason: 'cycle' }); // the flat rule, still what `nextTm` alone says
+    expect(nextTmBanked(140, 'squat', 'gain', 'hit', false, 'full', 0)).toEqual({ tmKg: 142.5, reason: 'cycle', bankKg: 1, earnedKg: 3.5 });
     // The briefing writes his RIR on the rated set of two sessions (as StartCycleView does).
     const rate = (s: WorkoutSession, rir: number): WorkoutSession => {
       const m = mainOf(s);
@@ -227,15 +236,18 @@ describe('PB-4.13: the training max can step in every block', () => {
     };
     const rated = [rate(logs[0]!, 2), rate(logs[1]!, 3), logs[2]!];
     expect(cycleOutcomes(rated, 2).squat).toBe('hit');
-    expect(progressionFor(tm, rated, cycle, 3).rows[0]).toMatchObject({ fromKg: 140, tmKg: 145, outcome: 'hit', reason: 'cycle' });
+    expect(progressionFor(tm, rated, cycle, 3).rows[0]).toMatchObject({ fromKg: 140, tmKg: 142.5, outcome: 'hit', reason: 'cycle' });
   });
   it('Blocks A and C still progress from their + and top sets without any logged RIR', () => {
     const a = [1, 2, 3].map((w) => doneDay('A', 1, w as Week, 1, 'full'));
     expect(cycleOutcomes(a, 1).squat).toBe('hit');
     const c = [1, 2, 3].map((w) => doneDay('C', 3, w as Week, 1, 'full'));
     expect(cycleOutcomes(c, 3).squat).toBe('hit');
+    // Story 37: grinding the top set out at RIR 0 while still making its reps is no longer a miss.
     const cHard = [1, 2, 3].map((w) => doneDay('C', 3, w as Week, 1, 'full', (_a, i) => (i === 0 ? { rir: 0 } : {})));
-    expect(cycleOutcomes(cHard, 3).squat).toBe('miss');
+    expect(cycleOutcomes(cHard, 3).squat).toBe('hit');
+    const cShort = [1, 2, 3].map((w) => doneDay('C', 3, w as Week, 1, 'full', (a, i) => (i === 0 ? { rir: 0, reps: Math.max(1, (a.reps ?? 5) - 2) } : {})));
+    expect(cycleOutcomes(cShort, 3).squat).toBe('miss');
   });
   it('Block D (control variants) uses its rated set too', () => {
     const d = [1, 2, 3].map((w) => doneDay('D', 4, w as Week, 1, 'full', (_a, _i, last) => (last ? { rir: 3 } : {})));

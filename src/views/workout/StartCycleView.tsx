@@ -166,7 +166,7 @@ export function StartCycleView({
     setBusy(true);
     // Progression from the last cycle (§4.5): applied once, when the next cycle starts.
     const { rows, snapshot } = progressionFor(tmHistory, sessions, last, index);
-    for (const r of rows) await addTm({ lift: r.lift, tmKg: r.tmKg, effectiveCycle: index, reason: r.reason });
+    for (const r of rows) await addTm({ lift: r.lift, tmKg: r.tmKg, effectiveCycle: index, reason: r.reason, bankKg: r.bankKg });
     await updateProfile({
       goal: phase,
       targetWeightKg: phase === 'maintain' ? profile.targetWeightKg : Math.round(goal.endWeightKg * 10) / 10,

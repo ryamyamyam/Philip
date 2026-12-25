@@ -7,7 +7,7 @@ import type { YMD } from '../../db/types';
 import { useCycles, useTmHistory, useTrainingProgram, useWorkoutSessions } from '../../hooks/useData';
 import { anchoredLine, linesFor, plannedAt } from '../../lib/strength/e1rm';
 import type { LiftId } from '../../lib/training/program';
-import { enteredPrPoints, weeklyE1rm } from '../../lib/training/progress';
+import { enteredPrPoints, weeklyE1rm, tmsForCycle } from '../../lib/training/progress';
 import { e1rmPoints } from '../../lib/training/e1rmPoints';
 import { liftOf } from '../../lib/training/sessionLog';
 
@@ -23,7 +23,7 @@ export function usePlannedFor(): PlannedFor | null {
     if (program === undefined || !sessions || !cycles || !tmHistory) return null;
     const cycle = program ? (cycles.find((c) => c.index === program.currentCycle) ?? null) : null;
     if (!cycle) return () => null;
-    const lines = linesFor(cycle);
+    const lines = linesFor(cycle, tmsForCycle(tmHistory, cycle.index));
     const weekly = weeklyE1rm(e1rmPoints(sessions, liftOf));
     const prs = enteredPrPoints(tmHistory);
     const anchored = Object.fromEntries(

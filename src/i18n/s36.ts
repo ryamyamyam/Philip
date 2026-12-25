@@ -21,6 +21,16 @@ export const s36Strings = {
   'fig.cm': '{n} cm',
   'fig.need': 'Log a body-fat reading and this fills in.',
   'gb.need': 'Set a goal with a body-fat line and log a body-fat reading, and this fills in.',
+  'ex.open': 'Try other numbers',
+  'ex.close': 'Back to my numbers',
+  'ex.title': 'What these numbers look like',
+  'ex.weight': 'Weight',
+  'ex.bf': 'Body fat',
+  'ex.lean': 'Lean mass {kg}, fat {fat}.',
+  'ex.how': 'A model of the two numbers at your height, not a photograph and not a promise. Where a body carries its mass is individual, and no formula knows that.',
+  'ex.clamped': 'Past this the figure stops changing: it is drawn from a set of builds, and these numbers sit outside them.',
+  'ex.use': 'Use these as my goal',
+  'ex.used': 'Opening Update goals with {kg} and {bf} %.',
 } as const;
 
 export type S36Key = keyof typeof s36Strings;

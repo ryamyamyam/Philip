@@ -1,4 +1,5 @@
 import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { SlowPart } from '../../components/SlowPart';
 import type { ActualSet, SessionExercise } from '../../db/types';
 import { t, type StringKey } from '../../i18n';
 import { tp, type PlaybookKey } from '../../i18n/playbook';
@@ -106,6 +107,8 @@ export interface ExerciseCardProps {
   onAddLoad?: (kg: number, reps: number) => Promise<void>;
   /** Story 23: "Different machine" opens the machine picker (the session renders it in `machinePanel`). */
   onMachine?: () => void;
+  /** True while we do not yet know whether gyms are on, so the control waits rather than guessing. */
+  machineHeld?: boolean;
   machinePanel?: ReactNode;
   /** Story 24: superset and drop-off lines, under the title. */
   extra?: ReactNode;
@@ -115,7 +118,7 @@ export interface ExerciseCardProps {
  * One exercise: PHILIP'S ORDERS (read-only, frozen on the session) above YOUR LIFT (the owner's own
  * numbers, empty until he types or taps "As ordered"). The two never overwrite each other.
  */
-export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, onRest, onSwap, swapPreviewKg, swapNudge, notice, onCheckin, onMissed, proposal, proposalOrder, thinking, onAccept, onDecline, onReorder, strength, onAddLoad, onMachine, machinePanel, extra }: ExerciseCardProps) {
+export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, onRest, onSwap, swapPreviewKg, swapNudge, notice, onCheckin, onMissed, proposal, proposalOrder, thinking, onAccept, onDecline, onReorder, strength, onAddLoad, onMachine, machineHeld, machinePanel, extra }: ExerciseCardProps) {
   const s27 = useCheckinChunk();
   const longPress = useLongPress(onReorder);
   const info = infoFor(stored.exerciseId);
@@ -212,7 +215,11 @@ export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, 
     });
 
   return (
-    <section className={`card ex-card${ex.skipped ? ' is-skipped' : ''}`} aria-labelledby={titleId}>
+    // The name is the exercise itself, stated outright. It used to come from aria-labelledby into the
+    // heading, whose content is a button plus an icon when a swap menu exists; WebKit computed that as
+    // empty once the heading's strings arrived asynchronously (Story 37's i18n split), which left every
+    // card an unnamed region. A literal label does not depend on traversing what the heading holds.
+    <section className={`card ex-card${ex.skipped ? ' is-skipped' : ''}`} aria-label={exName(ex.exerciseId)}>
       <header className={`ex-head${onReorder ? ' can-reorder' : ''}`} {...longPress.handlers} title={onReorder ? t('reorder.press') : undefined}>
         <span className="pm-pill ex-slot">{t(SLOT_KEY[ex.slot] ?? 'session.slot.extra')}</span>
         <h2 id={titleId} className="ex-name">
@@ -318,7 +325,7 @@ export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, 
                   <>
                     {optionsAtSet && proposalOrder === p.order ? options : null}
                     {carryAsk && carryAsk.order === p.order && p.kg !== null && (
-                      <Suspense fallback={null}>
+                      <Suspense fallback={<SlowPart />}>
                         <CarryAsk
                           kg={w(carryAsk.kg)}
                           ordered={w(p.kg)}
@@ -409,7 +416,13 @@ export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, 
           </button>
         )}
         {slot && !ex.skipped && (
-          <button type="button" className="btn btn-sm btn-ghost" aria-pressed={!!ex.otherMachine} onClick={() => (onMachine ? onMachine() : change((e) => ({ ...e, otherMachine: e.otherMachine ? undefined : true, heavyOk: undefined })))}>
+          <button
+            type="button"
+            className="btn btn-sm btn-ghost"
+            aria-pressed={!!ex.otherMachine}
+            disabled={machineHeld}
+            onClick={() => (onMachine ? onMachine() : change((e) => ({ ...e, otherMachine: e.otherMachine ? undefined : true, heavyOk: undefined })))}
+          >
             {t19('machine.btn')}
           </button>
         )}
@@ -426,7 +439,7 @@ export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, 
         )}
       </div>
       {slot && !ex.skipped && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<SlowPart />}>
           <FeelBox
             slot={ex.slot}
             exerciseId={ex.exerciseId}

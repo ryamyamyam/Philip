@@ -60,6 +60,27 @@ When a story ships, add **one line** here (version, D-ID, a few words, state). D
 | M5 | Long-term analytics (30-day / weekly views) | Needs confirmation |
 | M8 | zh-TW and ja translations | Planned, not started |
 
+## Story 37 (0.37.1-0.37.4, D-060) - built, not shipped
+
+"Philip shows his working." The trace behind the training max, the chart, the strength date and the pace; PB-4.13 corrected; PB-4.15 banked percentage steps; PB-4.16 pre-flag deciding sets; PB-8.7 floored decay; PB-9.3 off-track quiet period; PB-9.4 the keep-the-goal lever; PB-5.9 real rest; PB-10.1 keeping the record; the mannequin centred, plus its explorer. Plan: `claude/story-37-plan.md` (project).
+
+Owed: the Story 37 e2e specs, Chromium **and** WebKit on the Mac (Playwright's browser download is blocked in the cloud workspace), the nine 25-state renders from Blender, then the merge and device verification.
+
+## Device verification — Story 37 (after deploy)
+
+- Version reads **0.37.4**.
+- Settings › App › Extra features has **"Why isn't this moving?"**; with it on, Settings › Philip & AI shows the button, and Progress › Goals' strength-date line does too.
+- The panel opens and, per lift, names the training-max decision for each cycle, the earnings and the bank ("1.5 of 2.5 kg banked"), every chart point's reason, the evidence line ("in N finished sessions, not one set has set or moved a chart point"), the strength date and the pace numbers.
+- **Rest section** shows the real rest between sets against the ordered rest, and the median session span.
+- **A cycle's close:** each lift steps, holds with a bank or holds on a miss, and the briefing says why for each.
+- **Drift line:** answer an off-track prompt, leave Home, come back — it is gone, and stays gone. Each reason reads differently (stalled / too fast / body-fat ceiling), not one shared line.
+- **Keep this goal** states the new body-fat line before anything is written, and refuses with the date instead if it would fall under 10 %.
+- **Backup:** with the last backup 9 days old Home says so; at 20 days it insists; the action goes to Settings. "Check the last file" after an export reports rows, date range and the newer fields. The history CSV opens in a spreadsheet with both sections.
+- Settings offers the persistence retry only when the browser has refused.
+- **Mannequin** sits centred with the rings off and larger than before; with rings on it returns to the wide frame with its callouts.
+- **Explorer:** both scrolls move the figure, the lean/fat line follows, the ends say the figure stops changing (until the 25 renders land), and "Use these as my goal" opens Update goals.
+- Home still fits 393×793 with real data.
+
 ## Rules that still apply
 
 - Persisted data changes need a new Dexie version, an upgrade and a migration test; backup fields stay optional (`schemaVersion` 1 unless approved).

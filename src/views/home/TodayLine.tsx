@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { setMeta } from '../../db/repo';
 import type { CycleRecord, WorkoutSession, YMD } from '../../db/types';
-import { useMeta } from '../../hooks/useData';
+import { useMeta, useTmHistory } from '../../hooks/useData';
 import { t, type StringKey } from '../../i18n';
 import { t17, type S17Key } from '../../i18n/s17';
 import { daysBetween } from '../../lib/date';
@@ -9,6 +9,7 @@ import { fmtDate, fmtNum } from '../../lib/format';
 import { KG_PER_LB } from '../../lib/numbers';
 import { chartWindow, goalSpan, liftRows, strengthDateFor, type LineStatus, type LiftRow } from '../../lib/goal/todayLine';
 import type { LiftId } from '../../lib/training/program';
+import { tmsForCycle } from '../../lib/training/progress';
 import { useUI } from '../../ui';
 import { openSettingsGroup } from '../../lib/settingsGroups';
 
@@ -57,6 +58,7 @@ export interface TodayLineProps {
 export default function TodayLine({ today, cycle, cycles, sessions, unit }: TodayLineProps) {
   const { navigate, openSheet } = useUI();
   const stored = useMeta<'goal' | '4wk'>(TODAY_LINE_WINDOW);
+  const tmHistory = useTmHistory();
   const mode: 'goal' | '4wk' = stored === '4wk' ? '4wk' : 'goal';
 
   const data = useMemo(() => {
@@ -64,10 +66,10 @@ export default function TodayLine({ today, cycle, cycles, sessions, unit }: Toda
     const win = chartWindow(goalSpan(cycle), today, mode);
     return {
       win,
-      lifts: liftRows(cycle, cycles, sessions, today, win.from, win.to),
+      lifts: liftRows(cycle, cycles, sessions, today, win.from, win.to, tmHistory ? tmsForCycle(tmHistory, cycle.index) : null),
       strengthDate: strengthDateFor(cycle, cycles, sessions, today),
     };
-  }, [cycle, cycles, sessions, today, mode]);
+  }, [cycle, cycles, sessions, today, mode, tmHistory]);
 
   if (!data) {
     return (

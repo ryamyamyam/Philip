@@ -59,7 +59,8 @@ test('extras are hidden by default and come back from Settings › App', async (
   await tab(page, 'Settings').click();
   await expandSettings(page);
   const extras = main(page).getByTestId('extras-settings');
-  await expect(extras.getByRole('checkbox')).toHaveCount(5);
+  // Story 37 added the "Why isn't this moving?" switch.
+  await expect(extras.getByRole('checkbox')).toHaveCount(6);
   for (const box of await extras.getByRole('checkbox').all()) await expect(box).not.toBeChecked();
   await extras.getByRole('checkbox', { name: /Tape measurements/ }).click();
   await expect(extras.getByRole('checkbox', { name: /Tape measurements/ })).toBeChecked();

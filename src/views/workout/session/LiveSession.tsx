@@ -1,7 +1,7 @@
 /** Story 30 (D-053): the live workout log (rest bar, clocks, the session itself), moved out of SessionView.tsx. */
 import { Suspense, useEffect, useRef, useState } from 'react';
 import type { PlateUnit } from '../../../lib/training/plates';
-import { useExtras } from '../../../features/extras/flags';
+import { useExtrasState } from '../../../features/extras/flags';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { DialogBar } from '../../../components/DialogBar';
 import { GymCharacter } from '../../../components/GymCharacter';
@@ -38,6 +38,7 @@ import { plannedCardio } from '../../../lib/training/cardio';
 // Story 27 (D-050): the cardio card loads on its own (workout chunk budget); it sits below the exercises.
 const CardioCard = lazyRetry(() => import('../CardioCard').then((m) => ({ default: m.CardioCard })));
 import { ExerciseCard, NoteField, type CheckinProposal } from '../ExerciseCard';
+import { SlowPart } from '../../../components/SlowPart';
 import { StrengthStrip } from '../StrengthStrip';
 import { applyTodayChange, checkinPrompt, parseCoachReply, remainingWork, addLaterRest, checkinOptions, loadDirection, isNoChange, mergeOptions, repsShort, noteIntent, NO_CHANGE, type CheckinOption, type CheckinFlag } from '../../../lib/training/checkin';
 import { UnitSwitch } from '../SetupView';
@@ -257,7 +258,9 @@ export function LiveSession({
   // Story 36 (OBS-909AD2): his own name for the shortcut.
   const timerName = useMeta<string>(SHORTCUT_NAME_KEY) ?? SHORTCUT_NAME;
   // Story 28: gyms, machine photos and treadmill conversion are an extra (off by default).
-  const extras = useExtras();
+  // Until the row is read, "gyms off" and "not loaded" look alike, and the two want opposite behaviour.
+  // One read gives both, so they cannot disagree for a render.
+  const { extras, ready: extrasReady } = useExtrasState();
   const push = pushConfig();
   const [timesUp, setTimesUp] = useState<{ endedAt: number; shownAt: number } | null>(null);
   const alertPending = useRef(false);
@@ -299,7 +302,21 @@ export function LiveSession({
       void reminders().then((m) => m.scheduleRest(push, alertSub, ends, next, t('session.timesUp'), body));
     }
   };
-  const stopRest = () => {
+  /**
+   * Story 37 (PB-5.9): `skipped` marks him ending the rest himself, which records the seconds still on the
+   * clock against the set the rest followed. A superset's first partner also stops the timer, by design, so
+   * that path passes nothing — otherwise every pair would read as a skipped rest.
+   */
+  const stopRest = (skipped = false) => {
+    const left = skipped && restEnds !== null ? Math.max(0, Math.round((restEnds - Date.now()) / 1000)) : 0;
+    const i = restOf.current;
+    const ex = i === null ? undefined : session.exercises[i];
+    if (left > 0 && ex) {
+      void updateEx(ex, (e) => {
+        const last = [...e.actual].reverse().find((a) => a.done);
+        return last ? { ...e, actual: e.actual.map((a) => (a.order === last.order ? { ...a, restCutSec: (a.restCutSec ?? 0) + left } : a)) } : e;
+      });
+    }
     setRestEnds(null);
     cancelAlert();
     void setMeta(META.restTimer, null);
@@ -714,10 +731,11 @@ export function LiveSession({
           unit={unit}
           bar={bar}
           onChange={(next, apply) => editExercise(i, next, apply)}
-          onMachine={ex.slot === 'main' || !extras.gyms ? undefined : () => setMachineOpen(machineOpen === i ? null : i)}
+          onMachine={ex.slot === 'main' || !extrasReady || !extras.gyms ? undefined : () => setMachineOpen(machineOpen === i ? null : i)}
+          machineHeld={ex.slot !== 'main' && !extrasReady}
           machinePanel={
             extras.gyms && (machineOpen === i || ex.machineId || lastMachine(ex)) ? (
-              <Suspense fallback={null}>
+              <Suspense fallback={<SlowPart />}>
                 {machineOpen === i ? (
                   <MachinePicker program={program} ex={ex} gymId={gymId} onPicked={(m, r) => pickMachine(i, m?.id ?? null, r)} onClose={() => setMachineOpen(null)} />
                 ) : (
@@ -789,7 +807,7 @@ export function LiveSession({
           onCancel={() => setDiscarding(false)}
         />
       )}
-      {restEnds !== null && <RestBar ends={restEnds} dur={restDur} onSkip={stopRest} />}
+      {restEnds !== null && <RestBar ends={restEnds} dur={restDur} onSkip={() => stopRest(true)} />}
       {timesUp && (
         <div className="rest-bar is-up" role="alert">
           <span className="pm-display">

@@ -8,6 +8,7 @@ import { addDays, daysBetween } from '../../lib/date';
 import { LOAD_RULE } from '../../lib/training/exercises';
 import { REPLAN_LABEL } from '../../i18n/labels';
 import { PLAYBOOK_PROMPT, splitOutside } from '../../lib/playbook/prompt';
+import { restByKind, sessionRest } from '../../lib/training/restActual';
 import { e1rmSeries, mainIds } from '../../lib/strength/e1rm';
 import { LIFTS, type LiftId } from '../../lib/training/program';
 import { trendKg } from '../../lib/weightTrend';
@@ -48,6 +49,11 @@ export interface Insight {
   food: { logged: number; avgKcal: number; avgTargetKcal: number | null; avgProteinG: number; avgTargetProteinG: number | null; proteinDays: number } | null;
   training: { done: number; planned: number };
   lifts: { lift: LiftId; fromKg: number; toKg: number }[];
+  /**
+   * Story 37 (PB-5.9): how long his sessions really ran and how much of that was rest, from the tick
+   * stamps. Null when no session in the range carries them (they start with Story 23, 2026-12-06).
+   */
+  rest: { sessions: number; medianSpanMin: number; restSharePct: number | null; betweenSetsSec: number | null; orderedSec: number | null } | null;
   weight: { fromKg: number; toKg: number; perWeekKg: number; goalPerWeekKg: number | null } | null;
 }
 
@@ -113,7 +119,25 @@ export function computeInsight(i: InsightInput): Insight {
   const b = trendKg(i.weights, to);
   const weight = a !== null && b !== null && days >= 7 ? { fromKg: r1(a), toKg: r1(b), perWeekKg: r1(((b - a) / (days - 1)) * 7), goalPerWeekKg: i.goalKgPerWeek === null ? null : r1(i.goalKgPerWeek) } : null;
 
-  return { period: i.period, from, to, days, food, training: { done, planned }, lifts, weight };
+  // Rest (PB-5.9): read-only, from the stamps. A session with one stamp says nothing about rest.
+  const inRangeDone = i.sessions.filter((s) => s.status === 'done' && inRange(s.date));
+  const stamped = inRangeDone.map((s) => sessionRest(s)).filter((r) => r.stamped > 1 && r.spanSec !== null);
+  const within = restByKind(inRangeDone).find((r) => r.kind === 'withinExercise');
+  const mid = (xs: number[]) => (xs.length ? [...xs].sort((p, q) => p - q)[xs.length >> 1]! : null);
+  const spanMid = mid(stamped.map((r) => r.spanSec!));
+  const shareMid = mid(stamped.map((r) => r.restShare).filter((v): v is number => v !== null));
+  const rest: Insight['rest'] =
+    spanMid === null
+      ? null
+      : {
+          sessions: stamped.length,
+          medianSpanMin: Math.round(spanMid / 60),
+          restSharePct: shareMid === null ? null : Math.round(shareMid * 100),
+          betweenSetsSec: within?.medianSec ?? null,
+          orderedSec: within?.orderedMedianSec ?? null,
+        };
+
+  return { period: i.period, from, to, days, food, training: { done, planned }, lifts, weight, rest };
 }
 
 const LIFT_NAME: Record<LiftId, string> = { squat: 'Squat', bench: 'Bench press', rdl: 'Romanian deadlift', ohp: 'Overhead press' };
@@ -129,6 +153,15 @@ export function insightText(x: Insight): string {
   lines.push(`Workouts done: ${x.training.done} of ${x.training.planned} planned training days.`);
   if (x.lifts.length) lines.push(`Estimated 1-rep max (kg): ${x.lifts.map((l) => `${LIFT_NAME[l.lift]} ${l.fromKg} to ${l.toKg}`).join('; ')}.`);
   else lines.push('No Big 4 sets logged in this period.');
+  if (x.rest) {
+    const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+    lines.push(
+      `Sessions ran a median ${x.rest.medianSpanMin} minutes over ${x.rest.sessions} with tick times${x.rest.restSharePct !== null ? `, ${x.rest.restSharePct}% of it resting` : ''}.`,
+    );
+    if (x.rest.betweenSetsSec !== null) {
+      lines.push(`Rest between sets: ${mmss(x.rest.betweenSetsSec)} against ${x.rest.orderedSec === null ? 'no order' : mmss(x.rest.orderedSec)} ordered.`);
+    }
+  }
   if (x.weight)
     lines.push(
       `Weight trend: ${x.weight.fromKg} kg to ${x.weight.toKg} kg (${x.weight.perWeekKg >= 0 ? '+' : ''}${x.weight.perWeekKg} kg a week)${x.weight.goalPerWeekKg !== null ? `; the goal asks ${x.weight.goalPerWeekKg >= 0 ? '+' : ''}${x.weight.goalPerWeekKg} kg a week` : ''}.`,

@@ -228,10 +228,104 @@ export interface LoggedMainSet {
  * B and D need `minRated` rated sets with a logged RIR before the TM can step. An order of RIR 3 or more
  * is compared as `capRir` (3): Epley overstates reps at light loads, so "5+" only misses at a logged 1 or 0. `practice`
  */
-export const PB_PROGRESS = { tolerance: 2, minRated: 2, capRir: 3 } as const;
+export const PB_PROGRESS = {
+  tolerance: 2,
+  minRated: 2,
+  capRir: 3,
+  /**
+   * PB-4.15 (Story 37, owner approved 2026-12-25). The flat increments above are a percentage of a lift's own size,
+   * and a flat kilo is a very different ask on a light overhead press than on a heavy squat: four typical lifts
+   * stepped at very different shares of their size, and the lifts with the largest share are the first to stop
+   * making their reps. Compounded, that is many times the 1.1 % a year the record line
+   * models at a long training age -- the same app running two models far apart.
+   * A cycle he hits now earns `stepMaxPct` of its training max, halved by `hardShare` when a deciding set
+   * was ground out, and the training max rises by `minStepKg` once the earnings reach it. Earnings below
+   * that are kept, not lost: a step smaller than the smallest pair of plates in his gyms (1.25 kg in kg,
+   * 2.5 lb in lb) would not change a single ordered load, so the pace is set by stepping less often rather
+   * than by steps nothing can load. `research`-anchored in the sense that it ties the escalator to the
+   * growth model; the figures themselves are coaching defaults.
+   */
+  stepMaxPct: 2.5,
+  hardShare: 0.5,
+  minStepKg: 2.5,
+} as const;
+
+/** Story 37: how much of a cycle's step its deciding sets earned. */
+export type StepShare = 'full' | 'half';
+
+/**
+ * Story 37: a cycle where he made every rep but had nothing left (logged 0 or 1) earns half a step. The set
+ * is not a miss any more (PB-4.13 correction) and should not be, but it is no argument for the full jump.
+ */
+export function stepShare(sets: readonly LoggedMainSet[]): StepShare {
+  const deciding = sets.filter((s) => decidesProgress(s) && s.done && s.actualReps !== null);
+  const ground = deciding.some((s) => s.rir !== undefined && s.rir !== null && s.rir <= PB_PROGRESS.tolerance - 1);
+  return ground ? 'half' : 'full';
+}
+
+export interface BankedStep {
+  tmKg: number;
+  reason: TmReason;
+  /** Earnings carried to the next cycle, in kg of training max. */
+  bankKg: number;
+  /** What this cycle earned, before the carry. */
+  earnedKg: number;
+}
+
+/**
+ * Story 37: the training max after a cycle, with the earnings bank. A hit earns a share of `stepMaxPct`,
+ * never more than the old flat increment for the lift, and steps by `minStepKg` once the bank reaches it.
+ * Every other outcome behaves exactly as `nextTm` does, and leaves the bank untouched.
+ */
+export function nextTmBanked(
+  tmKg: number,
+  lift: LiftId,
+  phase: Phase,
+  outcome: CycleOutcome,
+  missedLastCycle: boolean,
+  share: StepShare,
+  bankKg: number,
+): BankedStep {
+  if (outcome !== 'hit') return { ...nextTm(tmKg, lift, phase, outcome, missedLastCycle), bankKg, earnedKg: 0 };
+  // On a 0.1 kg grid, via tenths so the arithmetic stays exact (roundTo(x, 0.1) reintroduces float error).
+  const tenths = (v: number) => Math.round(v * 10) / 10;
+  const capped = Math.min(tmKg * (PB_PROGRESS.stepMaxPct / 100), tmIncrement(lift, phase));
+  const earnedKg = tenths(capped * (share === 'half' ? PB_PROGRESS.hardShare : 1));
+  const bank = tenths(bankKg + earnedKg);
+  if (bank < PB_PROGRESS.minStepKg) return { tmKg, reason: 'cycle', bankKg: bank, earnedKg };
+  return { tmKg: roundTo(tmKg + PB_PROGRESS.minStepKg, 0.5), reason: 'cycle', bankKg: tenths(bank - PB_PROGRESS.minStepKg), earnedKg };
+}
 
 /** Story 25: a set that can decide progression (key set, or the rated set of B and D). */
 export const decidesProgress = (s: Pick<LoggedMainSet, 'kind' | 'rated'>): boolean => isKeySet(s.kind) || !!s.rated;
+
+/** Blocks whose progression rests on the rated last work set rather than a + or top set (PB-4.13). */
+const RATED_BLOCKS: readonly Block[] = ['B', 'D'];
+
+interface OrderLike {
+  order: number;
+  kind: MainKind | 'accessory';
+  timed?: boolean;
+}
+
+/**
+ * Story 37 (PB-4.16, owner approved 2026-12-25): which orders of a frozen main-lift prescription
+ * count as rated. Sessions built before Story 25 deployed carry no `rated` flag at all, so a Block B or D
+ * cycle that spans the deploy could never reach `minRated` and held as 'unrated' however well he lifted —
+ * a cycle could carry one rated set in three sessions for exactly this reason. Where the
+ * flag is absent everywhere in a prescription, the block's last work set is the deciding set, which is what
+ * `workSets` would have flagged. A prescription that carries the flag is trusted as it stands.
+ */
+export function ratedOrders(prescription: readonly OrderLike[], block: Block, week?: Week): ReadonlySet<number> {
+  const flagged = prescription.filter((p) => (p as { rated?: boolean }).rated).map((p) => p.order);
+  if (flagged.length) return new Set(flagged);
+  // The deload is light on purpose and `workSets` never rates it, so it must not gain a deciding set here.
+  if (week === DELOAD_WEEK) return new Set();
+  if (!RATED_BLOCKS.includes(block)) return new Set();
+  const work = prescription.filter((p) => p.kind !== 'warmup' && p.kind !== 'accessory' && !p.timed);
+  const last = work[work.length - 1];
+  return new Set(last ? [last.order] : []);
+}
 
 /**
  * One lift's result for a cycle, from all its logged main sets (Story 25, PB-4.13):
@@ -239,13 +333,24 @@ export const decidesProgress = (s: Pick<LoggedMainSet, 'kind' | 'rated'>): boole
  * ordered (never for a + set, which is meant to go near failure) → miss; a + or top set logged → hit;
  * rated sets only → hit with `minRated` logged RIRs, else unrated; nothing logged → none.
  */
+/** Story 25 (PB-4.13): a non-+ deciding set ground out `tolerance`+ RIR harder than ordered. Story 37: shared with the trace. */
+export const tooHardForOrder = (s: LoggedMainSet): boolean =>
+  s.kind !== 'amrap' && s.rir !== undefined && s.rir !== null && s.orderedRir !== undefined && s.rir <= Math.min(s.orderedRir, PB_PROGRESS.capRir) - PB_PROGRESS.tolerance;
+
 export function cycleOutcome(sets: readonly LoggedMainSet[]): CycleOutcome {
   if (sets.some((s) => s.pain)) return 'pain';
   const keys = sets.filter((s) => decidesProgress(s) && s.done && s.actualReps !== null);
   if (keys.some((s) => (s.actualReps ?? 0) < s.targetReps)) return 'miss';
-  const tooHard = (s: LoggedMainSet) =>
-    s.kind !== 'amrap' && s.rir !== undefined && s.rir !== null && s.orderedRir !== undefined && s.rir <= Math.min(s.orderedRir, PB_PROGRESS.capRir) - PB_PROGRESS.tolerance;
-  if (keys.some(tooHard)) return 'miss';
+  /*
+   * Story 37 (PB-4.13 correction, owner approved 2026-12-25): a deciding set that met its ordered reps is
+   * never a miss, whatever his reps-left answer was. Story 25 read "ordered RIR 5, logged RIR 0" as proof
+   * the load was heavier than the plan assumed; on the legacy loads (light sets ordered at "leave 5+"),
+   * doing every rep and honestly reporting nothing left scored a miss. Logging RIR was punished: a
+   * cycle with no answers hit, a cycle logged honestly could miss. A full-rep
+   * set at RIR 0 means he worked harder than asked, which is a load-calibration signal (PB-8.4, the load
+   * check and `exerciseEfforts`), not a progression verdict. `tooHardForOrder` is kept for the trace and
+   * the effort read; it no longer decides a cycle. A set that fell short is already a miss above.
+   */
   if (keys.length === 0) return 'none';
   if (keys.some((s) => isKeySet(s.kind))) return 'hit';
   const rated = keys.filter((s) => s.rir !== undefined && s.rir !== null).length;

@@ -1,6 +1,7 @@
 import { t } from '../i18n';
 import { focusSettingsCard } from '../lib/settingsGroups';
 import { useUI } from '../ui';
+import '../i18n/lazyEn';
 
 /**
  * Story 29 (D-052, item 6): from a "Philip needs a key" message straight to Settings › Philip's brain. On

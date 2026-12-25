@@ -14,6 +14,8 @@ export const extrasStrings = {
   'measurements.hint': 'Shoulders, chest, waist, upper arm and thigh, logged with a weigh-in. In Progress › Body.',
   'calibration.label': 'Calorie check-ins',
   'calibration.hint': 'Philip asks to adjust calories when your weight trend and food log disagree.',
+  'diagnostics.label': 'Why isn’t this moving?',
+  'diagnostics.hint': 'The decisions behind your training max, your chart points and the strength date. In Settings › Philip & AI.',
 } as const;
 
 export type ExtrasKey = keyof typeof extrasStrings;

@@ -23,11 +23,11 @@ import bmesh
 from mathutils import Matrix, Vector
 
 # Must match FFMI_BUCKETS / FMI_BUCKETS in src/lib/body/silhouette.ts.
-FFMI = (17, 19, 21, 23)
-FMI = (2, 4, 6, 9)
-MUSCLE = {17: 0.25, 19: 0.5, 21: 0.78, 23: 1.0}
+FFMI = (17, 19, 21, 23, 25)
+FMI = (1, 2, 4, 6, 9, 12)
+MUSCLE = {17: 0.25, 19: 0.5, 21: 0.78, 23: 1.0, 25: 1.0}
 # Where the mass sits, so neighbours read apart: drawing choices, applied before the mass is solved.
-WAIST = {2: ("decr", 0.15), 4: None, 6: ("incr", 0.4), 9: ("incr", 1.0)}
+WAIST = {1: ("decr", 0.3), 2: ("decr", 0.15), 4: None, 6: ("incr", 0.4), 9: ("incr", 1.0), 12: ("incr", 1.0)}
 VSHAPE = {17: ("decr", 0.2), 19: None, 21: ("incr", 0.35), 23: ("incr", 0.7)}
 
 # The frame in BodyFigure.tsx: 215 units square, body axis at x 50, feet at y 204, crown at y 8.

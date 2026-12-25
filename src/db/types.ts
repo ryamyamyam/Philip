@@ -345,6 +345,12 @@ export interface TmRecord {
   effectiveCycle: number;
   reason: TmReason;
   createdAt: number;
+  /**
+   * Story 37: earnings carried to the next cycle, in kg of training max (PB_PROGRESS). A cycle can earn a
+   * part of a step and write a row at the same weight to keep it; the newest row for a lift holds the bank.
+   * Absent on every row written before Story 37, which reads as an empty bank.
+   */
+  bankKg?: number;
 }
 
 export interface CycleGoalSnapshot {

@@ -457,6 +457,12 @@ export const PB_STRENGTH = {
    */
   laterGainPctPerYear: 1.1,
   /**
+   * Story 37: the yearly ratio that decays `yearOneGainPct` so the cumulative gain still reaches about 20 %
+   * by year ten (the same Latella 2024 figures the two rates above come from). Replaces the cliff at twelve
+   * months. `research`-anchored fit, not a published constant.
+   */
+  decayPerYear: 0.5,
+  /**
    * Energy balance does not change the rate: Murphy & Koehler 2022, Scand J Med Sci Sports 32:20-36 (a deficit
    * impaired lean-mass but not strength gains, ES -0.31, n.s.); surplus size did not change 1RM gains in
    * resistance-trained lifters (Sports Med Open 2023, doi 10.1186/s40798-023-00651-y). `research`.
@@ -515,10 +521,21 @@ export function trainingYearsOn(
 export const profileYears = (p: { trainingStart?: string | null; trainingYears?: number | null } | null | undefined, today: string = todayYmd()): number | null =>
   trainingYearsOn(p, today);
 
-/** Story 31 (PB-8.7): % 1RM gained in one fully trained week at this training age (null → the later rate). */
+/**
+ * Story 31 (PB-8.7), corrected in Story 37 (owner approved 2026-12-25): % 1RM gained in one fully trained
+ * week at this training age. Latella 2024 reports a curve; the first version flattened it into a cliff at
+ * twelve months plus an even spread across years 2-10, so a lifter at thirteen months dropped from the
+ * year-one rate to the year-ten rate overnight. This decays smoothly instead, anchored on the same two
+ * published figures: about 10 % over year one, about 20 % cumulative by year ten. `decayPerYear` 0.5 is
+ * the ratio that makes those two agree (10 x (1 - 0.5^10) / (1 - 0.5) = 20.0).
+ * Null years (never answered) keep the later-year rate, as before.
+ */
 export function weeklyGainPct(years: number | null): number {
-  const yearOne = years !== null && years < 1;
-  return ((yearOne ? PB_STRENGTH.yearOneGainPct : PB_STRENGTH.laterGainPctPerYear) / 52) * PB_STRENGTH.energyMultiplier;
+  if (years === null) return (PB_STRENGTH.laterGainPctPerYear / 52) * PB_STRENGTH.energyMultiplier;
+  const decayed = PB_STRENGTH.yearOneGainPct * Math.pow(PB_STRENGTH.decayPerYear, Math.max(0, years));
+  // Floored at the long-run rate: the decay removes the cliff without modelling anyone slower than the
+  // shipped rate did. Past about year 3.2 the floor is what applies.
+  return (Math.max(decayed, PB_STRENGTH.laterGainPctPerYear) / 52) * PB_STRENGTH.energyMultiplier;
 }
 
 /** PB-8.1: Epley with RIR. Null when the set doesn't qualify (reps + RIR above the cutoff, or no reps). */

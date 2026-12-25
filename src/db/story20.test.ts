@@ -138,7 +138,8 @@ describe('PB-9.2: does the deload still make sense after a break?', () => {
     expect(canUndoSkip(cycle, 1, 2_000)).toBe(true);
     const tmHistory = await db.tmHistory.toArray();
     const { rows } = progressionFor(tmHistory, sessions, cycle, 2);
-    expect(Object.fromEntries(rows.map((r) => [r.lift, r.tmKg]))).toEqual({ squat: 140, bench: 90, rdl: 108.5, ohp: 45 });
+    // Story 37: a hit lift steps by one 2.5 kg step, not the flat increment.
+    expect(Object.fromEntries(rows.map((r) => [r.lift, r.tmKg]))).toEqual({ squat: 137.5, bench: 90, rdl: 106, ohp: 45 });
     // Projection: the next cycle starts from the same numbers.
     const proj = projectSessions({ today: TODAY, from: TODAY, to: '2026-12-31', program, cycles: [cycle], sessions, tmHistory });
     const benchDay = proj.find((p) => p.cycle === 2 && p.lift === 'bench');

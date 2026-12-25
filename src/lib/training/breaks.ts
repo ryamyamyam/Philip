@@ -82,8 +82,14 @@ export interface GapInput {
   trainingDays: readonly IsoWeekday[] | null | undefined;
   weekDays?: WeekDays | null;
   breaks: readonly BreakRange[] | undefined;
-  /** "No" was answered for a gap starting on this day. */
+  /** "No" was answered for a gap starting on this day (the newest one only; see `dismissedAll`). */
   dismissedFrom?: YMD | null;
+  /**
+   * Story 37 (addition 2): every gap start he has answered "No" to. `breakAskDismissed` keeps only the
+   * newest, so a gap answered earlier could be asked about again if it became the current one; `pastGaps`
+   * already reads the full list and `gapToAsk` now does too.
+   */
+  dismissedAll?: readonly YMD[];
 }
 
 /**
@@ -96,7 +102,7 @@ export function gapToAsk(i: GapInput): BreakRange | null {
   const from = last && last >= i.cycleStart ? addDays(last, 1) : i.cycleStart;
   const to = addDays(i.today, -1);
   if (to < from || breakDays({ start: from, end: to }) < PB_BREAK.askAfterDays) return null;
-  if (i.dismissedFrom === from) return null;
+  if (i.dismissedFrom === from || (i.dismissedAll ?? []).includes(from)) return null;
   const missed = trainingDatesIn({ start: from, end: to }, i.trainingDays, i.weekDays).filter((d) => !inBreak(d, i.breaks));
   if (missed.length === 0) return null;
   if (i.breaks?.some((b) => b.start <= from && b.end >= to)) return null;

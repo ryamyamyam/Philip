@@ -90,9 +90,10 @@ describe('apply a goal plan (goal reached → new cycle)', () => {
     expect(old?.reachedAt).toBe('2026-11-18');
     const c2 = await db.cycles.get(2);
     expect(c2).toMatchObject({ block: 'B', phase: 'gain', cardioMin: 20, goal: { startWeightKg: 75.1, endWeightKg: 77.1, bfLinePct: 15, source: 'user' } });
-    // Squat hit → +5; bench missed → holds; RDL/OHP not logged → hold.
+    // Squat hit → one 2.5 kg step (Story 37 caps the earning at 2.5 % and banks the rest); bench missed →
+    // holds; RDL/OHP not logged → hold.
     const tms = tmsForCycle(await db.tmHistory.toArray(), 2);
-    expect(tms).toEqual({ squat: 140, bench: 90, rdl: 103.5, ohp: 45 });
+    expect(tms).toEqual({ squat: 137.5, bench: 90, rdl: 103.5, ohp: 45 });
     // Old logs untouched.
     expect(await db.workoutSessions.count()).toBe(2);
     const plan = planForDate(await db.targetPlans.toArray(), '2026-11-18');
@@ -147,7 +148,7 @@ describe('apply a goal plan (goal reached → new cycle)', () => {
     // The cycle can be started again later: the new rows win over the undone ones.
     const id2 = await addPlanChange(change(), db);
     await applyGoalPlan(id2, all, '2026-11-19', null, db);
-    expect(tmsForCycle(await db.tmHistory.toArray(), 2).squat).toBe(140);
+    expect(tmsForCycle(await db.tmHistory.toArray(), 2).squat).toBe(137.5);
   });
 });
 

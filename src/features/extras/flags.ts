@@ -8,11 +8,11 @@ import { useMeta } from '../../hooks/useData';
 
 export const EXTRAS_KEY = 'extras';
 
-export const EXTRA_IDS = ['strengthBoard', 'gyms', 'planTools', 'measurements', 'calibration'] as const;
+export const EXTRA_IDS = ['strengthBoard', 'gyms', 'planTools', 'measurements', 'calibration', 'diagnostics'] as const;
 export type ExtraId = (typeof EXTRA_IDS)[number];
 export type Extras = Record<ExtraId, boolean>;
 
-export const DEFAULT_EXTRAS: Extras = { strengthBoard: false, gyms: false, planTools: false, measurements: false, calibration: false };
+export const DEFAULT_EXTRAS: Extras = { strengthBoard: false, gyms: false, planTools: false, measurements: false, calibration: false, diagnostics: false };
 
 export const readExtras = (stored: Partial<Extras> | null | undefined): Extras => ({ ...DEFAULT_EXTRAS, ...(stored ?? {}) });
 

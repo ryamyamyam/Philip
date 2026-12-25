@@ -74,6 +74,13 @@ export const leanOf = ({ weightKg, bodyFatPct }: BodyNumbers): number =>
  * The pre-rendered mannequins sit on a grid of the same two indexes, so one build maps to one bucket at
  * any height. Files: `public/body/body-l{ffmi}-f{fmi}.webp`.
  */
+/*
+ * Story 37: the owner chose a 25-state grid (FFMI 25 and FMI 1 and 12 added) so the explorer's scrolls stop
+ * clamping over his realistic range. `scripts/body-renders.py` is already widened to it, but the buckets
+ * here stay at 16 until the nine new `.webp` files are checked in: a bucket with no render falls all the way
+ * back to the 0.36.4 schematic, which he rejected, so widening early would show a paper doll where a clay
+ * mannequin used to be. Widen these two lines in the same commit as the renders.
+ */
 export const FFMI_BUCKETS = [17, 19, 21, 23] as const;
 export const FMI_BUCKETS = [2, 4, 6, 9] as const;
 

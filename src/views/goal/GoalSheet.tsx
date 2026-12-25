@@ -29,6 +29,9 @@ import { blockForCycle, type Phase } from '../../lib/training/program';
 import { nextCycleIndex } from '../../lib/training/progress';
 import { trainingDaysOrDefault } from '../../lib/training/schedule';
 import { useUI } from '../../ui';
+import { keepGoalLever } from '../../lib/goal/keepGoal';
+import { BODY_FAT_TARGET } from '../../lib/targets';
+import { t37 } from '../../i18n/s37';
 import { fmtIn, fromDisplay } from '../workout/units';
 import { BasisTag } from '../learn/BasisTag';
 import { createRequest, pasteReply, prepareRequest, resumeWaiting, sendRequest, type SendOutcome } from './request';
@@ -144,16 +147,31 @@ export default function GoalSheet({ manual = false, autoAsk = false }: { manual?
     if (mode === 'keep') {
       const left = cycle.goal.deadline ? Math.max(7, daysBetween(today, cycle.goal.deadline)) : Math.max(7, 28 - daysIn);
       const rate = Math.round((((cycle.goal.endWeightKg - nowKg) / nowKg / (left / 7)) * 100) * 100) / 100;
+      /*
+       * Story 37 (C2, owner 2026-12-25): keeping the weight and the date has to give somewhere, and his
+       * answer was the body-fat line. `keepGoalLever` works out where it lands and refuses below the floor
+       * in `targets.ts`, in which case the error blocks saving and Philip says the date must move instead.
+       */
+      const lever = bf === null ? null : keepGoalLever({ weightKg: nowKg, bodyFatPct: bf, endWeightKg: cycle.goal.endWeightKg, phase: cycle.phase });
+      const issues: GoalIssue[] =
+        lever?.kind === 'refused'
+          ? [{ code: 'bfBelowFloor', level: 'error', min: lever.floorPct }]
+          : lever?.kind === 'impossible'
+            ? [{ code: 'bfBelowFloor', level: 'error', min: BODY_FAT_TARGET.min }]
+            : lever?.kind === 'move' && lever.warn
+              ? [{ code: 'bfLow', level: 'warning', warnBelow: BODY_FAT_TARGET.warnBelow }]
+              : [];
       return {
         phase: cycle.phase,
         startWeightKg: Math.round(nowKg * 10) / 10,
         startBfPct: bf,
         endWeightKg: cycle.goal.endWeightKg,
         weeklyRatePct: rate,
-        bfLinePct: cycle.goal.bfLinePct,
+        bfLinePct: lever?.kind === 'move' ? lever.bfLinePct : cycle.goal.bfLinePct,
         source: cycle.goal.source,
         weeks: Math.round((left / 7) * 100) / 100,
         deadline: cycle.goal.deadline ?? addDays(today, left),
+        ...(issues.length ? { issues } : {}),
       };
     }
     if (ownEndKg === null) return null;
@@ -161,6 +179,19 @@ export default function GoalSheet({ manual = false, autoAsk = false }: { manual?
     return { ...ownGoal(nowKg, bf, pickPhase, ownEndKg, b !== null && Number.isFinite(b) ? b : null, goalWeeksPicked, lifter), deadline: goalDate };
   }, [cycle, prev, nowKg, mode, bf, pickPhase, daysIn, ownEndKg, bfT, goalWeeksPicked, goalDate, today]);
   const blocked = choice?.issues?.some((i) => i.level === 'error') ?? false;
+  // Story 37 (C2): what keeping this goal costs, said before anything is written.
+  const keepLine = useMemo(() => {
+    if (mode !== 'keep' || !cycle || nowKg === null || bf === null) return null;
+    const lever = keepGoalLever({ weightKg: nowKg, bodyFatPct: bf, endWeightKg: cycle.goal.endWeightKg, phase: cycle.phase });
+    const kg = fmtIn(cycle.goal.endWeightKg, unit);
+    const date = cycle.goal.deadline ? fmtDate(cycle.goal.deadline, 'short') : fmtDate(addDays(today, 28), 'short');
+    if (lever.kind === 'impossible') return t37('keep.impossible', { kg });
+    if (lever.kind === 'refused') return t37('keep.refused', { kg, date, needed: lever.neededPct, floor: lever.floorPct });
+    const was = cycle.goal.bfLinePct;
+    return was !== null && Math.abs(was - lever.bfLinePct) < 0.05
+      ? t37('keep.same', { kg, date, to: lever.bfLinePct })
+      : t37('keep.moves', { kg, date, to: lever.bfLinePct, from: was ?? lever.fromPct });
+  }, [mode, cycle, nowKg, bf, unit, today]);
   const restart = kind === 'reached' || mode !== 'keep';
   // OBS-0327E3: the open request only counts while it is for the goal on screen.
   const same = sameRequest(open, choice ? stripIssues(choice) : null, restart);
@@ -421,6 +452,11 @@ export default function GoalSheet({ manual = false, autoAsk = false }: { manual?
               </div>
             )}
             {choice && <GoalLine choice={choice} unit={unit} repeat={mode === 'repeat' ? cycle.goal.endWeightKg - cycle.goal.startWeightKg : null} />}
+            {mode === 'keep' && keepLine && (
+              <p className="small num" data-testid="keep-lever">
+                {keepLine}
+              </p>
+            )}
             {choice?.issues?.map((i) => (
               <p key={i.code} className={`small ${i.level === 'error' ? 'field-error' : 'warn-text'}`} role={i.level === 'error' ? 'alert' : undefined}>
                 {issueText(i)}

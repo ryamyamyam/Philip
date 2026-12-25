@@ -147,7 +147,8 @@ export async function applyGoalPlan(id: number, items: GoalPlanItems, today: YMD
       block = blockForCycle(newIndex);
       const { rows, snapshot } = progressionFor(await database.tmHistory.toArray(), sessions, current, newIndex);
       const tmIds: number[] = [];
-      for (const r of rows) tmIds.push((await database.tmHistory.add({ lift: r.lift, tmKg: r.tmKg, effectiveCycle: newIndex, reason: r.reason, createdAt: now })) as number);
+      // Story 37: the bank rides on the row, so a cycle that earned part of a step keeps it.
+      for (const r of rows) tmIds.push((await database.tmHistory.add({ lift: r.lift, tmKg: r.tmKg, effectiveCycle: newIndex, reason: r.reason, createdAt: now, bankKg: r.bankKg })) as number);
       await database.cycles.put({
         ...current,
         endedEarly: { at: now, reason: pc.event === 'reached' ? 'goal-reached' : 'restart' },

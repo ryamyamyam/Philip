@@ -10,6 +10,7 @@ import {
   cycleOutcome,
   DAY_LIFT,
   isKeySet,
+  ratedOrders,
   LIFTS,
   type CycleOutcome,
   type Day,
@@ -183,10 +184,13 @@ export function cycleOutcomes(sessions: readonly WorkoutSession[], cycle: number
     for (const ex of s.exercises) {
       if (ex.slot !== 'main') continue;
       const lift = DAY_LIFT[s.day];
+      // Story 37: logs frozen before the rated flag existed still have a deciding set (`ratedOrders`).
+      const rated = ratedOrders(ex.prescription, s.block, s.week);
       for (const a of ex.actual) {
         const p = ex.prescription.find((x) => x.order === a.order);
         if (!p || p.kind === 'accessory') continue;
-        const decides = isKeySet(p.kind) || !!p.rated;
+        const isRated = rated.has(p.order);
+        const decides = isKeySet(p.kind) || isRated;
         if (fatigued && decides && a.done && a.reps !== null && a.reps < p.repMin) continue;
         // Story 25 (PB-4.13): the rated set and his logged RIR (never the order's) feed the outcome.
         sets[lift].push({
@@ -195,7 +199,7 @@ export function cycleOutcomes(sessions: readonly WorkoutSession[], cycle: number
           actualReps: a.reps,
           done: a.done,
           pain: a.pain,
-          ...(p.rated ? { rated: true } : {}),
+          ...(isRated ? { rated: true as const } : {}),
           ...(a.rir !== undefined ? { rir: a.rir } : {}),
           orderedRir: p.rir,
         });

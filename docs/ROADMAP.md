@@ -60,6 +60,12 @@ When a story ships, add **one line** here (version, D-ID, a few words, state). D
 | M5 | Long-term analytics (30-day / weekly views) | Needs confirmation |
 | M8 | zh-TW and ja translations | Planned, not started |
 
+## Story 37 (0.37.1-0.37.4, D-060) - built, not shipped
+
+"Philip shows his working." The trace behind the training max, the chart, the strength date and the pace; PB-4.13 corrected; PB-4.15 banked percentage steps; PB-4.16 pre-flag deciding sets; PB-8.7 floored decay; PB-9.3 off-track quiet period; PB-9.4 the keep-the-goal lever; PB-5.9 real rest; PB-10.1 keeping the record; the mannequin centred, plus its explorer. Plan: `claude/story-37-plan.md` (project).
+
+Owed: the Story 37 e2e specs, Chromium **and** WebKit on the Mac (Playwright's browser download is blocked in the cloud workspace), the nine 25-state renders from Blender, then the merge and device verification.
+
 ## Rules that still apply
 
 - Persisted data changes need a new Dexie version, an upgrade and a migration test; backup fields stay optional (`schemaVersion` 1 unless approved).

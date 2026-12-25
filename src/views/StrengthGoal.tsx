@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { tmsForCycle } from '../lib/training/progress';
 import { StatPanel } from '../components/StatPanel';
 import { StatRow } from '../components/StatRow';
 import { useCycles, useProfile, useTmHistory, useTrainingProgram, useWorkoutSessions } from '../hooks/useData';
@@ -11,6 +12,8 @@ import { combinedRecordDate, recordDate, recordLines } from '../lib/training/rec
 import { LIFTS, type LiftId } from '../lib/training/program';
 import { liftOf } from '../lib/training/sessionLog';
 import { fmtIn } from './workout/units';
+import { t37 } from '../i18n/s37';
+import { useUI } from '../ui';
 
 const LIFT_KEY: Record<LiftId, StringKey> = { squat: 'exercise.squat', bench: 'exercise.bench', rdl: 'exercise.rdl', ohp: 'exercise.ohp' };
 
@@ -20,13 +23,15 @@ const LIFT_KEY: Record<LiftId, StringKey> = { squat: 'exercise.squat', bench: 'e
  * planned pace. No "not enough sessions": every lift has a record from its entered PR.
  */
 export function StrengthGoal() {
+  const { openSheet } = useUI();
   const program = useTrainingProgram();
   const profile = useProfile();
   const sessions = useWorkoutSessions();
   const cycles = useCycles();
   const tmHistory = useTmHistory();
   const cycle = program && program.currentCycle > 0 ? (cycles?.find((c) => c.index === program.currentCycle) ?? null) : null;
-  const lines = useMemo(() => (cycle ? linesFor(cycle) : null), [cycle]);
+  // Story 37 (addition 5): live training maxes, so a mid-cycle adjustment moves the target with the plan.
+  const lines = useMemo(() => (cycle && tmHistory ? linesFor(cycle, tmsForCycle(tmHistory, cycle.index)) : null), [cycle, tmHistory]);
   const records = useMemo(() => (program && sessions && tmHistory ? recordLines({ sessions, tmHistory, program, profile: profile ?? null, liftOf }) : null), [program, sessions, tmHistory, profile]);
   if (!program || !cycle || !lines || !records) return null;
   const unit = profile?.unitPrefs.weight ?? program.weightUnit;
@@ -38,6 +43,9 @@ export function StrengthGoal() {
       <p className="small" data-testid="strength-goal-date">
         <strong>{head}</strong>
       </p>
+      <button type="button" className="btn btn-sm" onClick={() => openSheet({ kind: 'whyStuck' })} data-testid="strength-why-stuck">
+        {t37('stuck.open')}
+      </button>
       <dl className="pm-rows">
         {LIFTS.map((l) => {
           const line = lines[l];

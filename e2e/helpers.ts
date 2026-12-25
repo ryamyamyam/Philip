@@ -189,7 +189,7 @@ export async function setExtras(page: Page, on: boolean) {
       r.onerror = () => rej(r.error);
     });
     const tx = db.transaction('meta', 'readwrite');
-    tx.objectStore('meta').put({ key: 'extras', value: { strengthBoard: on, gyms: on, planTools: on, measurements: on, calibration: on } });
+    tx.objectStore('meta').put({ key: 'extras', value: { strengthBoard: on, gyms: on, planTools: on, measurements: on, calibration: on, diagnostics: on } });
     await new Promise((res) => (tx.oncomplete = res));
     db.close();
   }, on);

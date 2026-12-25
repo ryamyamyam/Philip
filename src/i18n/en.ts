@@ -560,6 +560,13 @@ export const en = {
   'home.line.default': 'Eat. Lift. Log it. In that order.',
   'home.line.goalReached': 'You hit your goal. Look at you. Let’s set the next one.',
   'home.line.goalOfftrack': 'We drifted off the plan a little. Give me a minute and I’ll steer us back.',
+  'home.line.goalStalled': 'The scale has sat still for weeks. Let me move it again.',
+  'home.line.goalTooFast': 'We are moving faster than planned. Let me tune it before it costs you.',
+  'home.line.goalBfCeiling': 'Body fat went past the line we set. Worth adjusting now.',
+  /* Story 37 (A2): how safe the record is. Eager, because Home is first-screen code. */
+  'home.line.backupNever': 'Your record has never been backed up. One tap and it is safe.',
+  'home.line.backupNudge': 'Last backup was {days} days ago.',
+  'home.line.backupInsist': 'Your record has not been backed up for {days} days. If this phone goes, so does the history.',
   'home.line.goalReady': 'Your next plan is ready. Have a look, then we go.',
   'home.line.goalWaiting': 'I’m working on your plan. You’ll get a ping when it’s ready.',
   'home.line.away': '{n} days without a workout. Were you away? Tell me and I fix the schedule.',

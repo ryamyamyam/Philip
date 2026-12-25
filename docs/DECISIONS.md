@@ -830,3 +830,35 @@ Unit **998/998**, typecheck, build, size. JS **175.7 / 177**, CSS **15.9 / 16**,
 **Chromium e2e does run in the cloud workspace** (Playwright 1.63 is installed there); only WebKit needs the Mac. The four 36.x versions before this were committed without any e2e run, and that is how these got through.
 
 Budget, no raise: JS 175.7 / 177, CSS 15.9 / 16, largest lazy 26.5 / 30, precache 1103.6 / 1435.
+
+## D-060 — Story 37: Philip shows his working (0.37.1 - 0.37.4)
+
+**Owner's question, 2026-12-25:** "why isn't this moving?" — and, separately, "are we jumping too much per week?" Both were answered by building a read-only trace and running it over a real log rather than by reasoning about the code.
+
+### What the trace found
+
+- **The training max was never stuck.** The one closed cycle had stepped every lift, recorded correctly with no mismatch.
+- **Going harder than ordered was scored as a miss.** On the legacy loads every deciding set is ordered at RIR 5. A set done for every ordered rep with 0 logged left was read by PB-4.13 as the load being heavier than planned and called the cycle a miss. A cycle with no logged answers hit: logging honestly was being punished.
+- **"Unrated" was a deploy artefact.** Sessions freeze their prescription when they start and Story 25 deployed mid-cycle-2, so some lifts carried the rated flag on one session of three and could never reach `minRated`. Nothing was missing but the flag — the agreed fix (derive a missing RIR from the load) would have loosened an evidence standard for no reason, and was dropped.
+- **The flat PR line is the growth model.** At a long training age the rate is 1.1 %/year, a few hundredths of a kg a week, and points round to 0.1 kg. The only visible moves are the TM steps, each worth many weeks of modelled drift.
+- **No evidence from the bar at all.** The record line can go without a hard-set point for a long time, because evidence needs a logged RIR of 2 or less and most sets carry no answer. With `loggedPrs` empty there are no green points either.
+- **The escalator and the growth model disagreed many times over.** Flat increments are a percentage of a lift's own size: light lifts stepped by a far larger share a cycle than heavy ones, against 1.1 %/year modelled. The lifts with the largest share are the first to stop making their reps.
+
+### Rules changed (see PLAYBOOK.md, Story 37 additions)
+
+PB-4.13 correction, PB-4.15 (banked percentage step), PB-4.16 (pre-flag deciding set), PB-8.7 correction (floored decay), PB-9.3 (off-track quiet period), PB-9.4 (keep-the-goal lever with the `BODY_FAT_TARGET` floor), PB-5.9 (rest from the tick stamps), PB-10.1 (keeping the record).
+
+`tmHistory` is untouched: the bank rides on a new optional `bankKg`.
+
+### Also in this story
+
+- **"Why isn't this moving?"** (`views/learn/WhyStuckSheet.tsx`, sheet `whyStuck`): the training max cycle by cycle with earnings and bank, every record point with the `why` the line already stored but never showed, the evidence gap, the strength date, the pace numbers and his real rest. Behind the new `diagnostics` switch in Extra features, and reachable from the strength-date line.
+- **The drift line that would not clear:** `offtrack/stalled` fired and was answered; `offtrack/bfCeiling` fired two days later with the same Home line. Abandoned manual requests had also sat `ready`. Both fixed; each off-track reason now says what it is.
+- **The dismissal audit:** the calorie check-in, the gap confession and the backup nudge were already correct; `gapToAsk` compared only the newest answer and ignored `breakAskDismissedAll`, which is now fixed.
+- **`linesFor` reads the live training maxes** at the view call sites (owner, 2026-12-25), so the planned target follows a deliberate plan revision as the record line already did. A no-op where there is no `adjust` row.
+- **Addition 4 needed no fix:** the pace check already reads the 28-day trend and the per-source body-fat average.
+- **The mannequin is centred** (the renders put the body at x 50 and reserve the rest for ring callouts; with the rings off the window now crops to the 100 units around it), and has an explorer: two scroll pickers over weight (BMI 16-40 for his height) and body fat (3-45 %), with "Use these as my goal". `scripts/body-renders.py` is widened to the 25-state grid he chose, but `FFMI_BUCKETS` / `FMI_BUCKETS` stay at 16 **until the nine renders are checked in** — a bucket with no file falls back to the 0.36.4 schematic he rejected.
+
+### Validation
+
+Typecheck, unit **1099/1099**, build and size clean. Budgets, no raise: first-screen JS **176.8/177** (Home pulling the Story 37 strings and the backup reader took it to 180.6; trimmed by splitting `backupRead.ts` out and moving three lines into the eager pack), CSS 15.9/16 untouched, largest lazy 26.5/30, precache 1107.7/1435. **Playwright browsers cannot be downloaded in this workspace (the network allowlist blocks the CDN), so Chromium as well as WebKit is owed on the Mac**, and the Story 37 e2e specs are still to be written.

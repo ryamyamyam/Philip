@@ -212,7 +212,11 @@ export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, 
     });
 
   return (
-    <section className={`card ex-card${ex.skipped ? ' is-skipped' : ''}`} aria-labelledby={titleId}>
+    // The name is the exercise itself, stated outright. It used to come from aria-labelledby into the
+    // heading, whose content is a button plus an icon when a swap menu exists; WebKit computed that as
+    // empty once the heading's strings arrived asynchronously (Story 37's i18n split), which left every
+    // card an unnamed region. A literal label does not depend on traversing what the heading holds.
+    <section className={`card ex-card${ex.skipped ? ' is-skipped' : ''}`} aria-label={exName(ex.exerciseId)}>
       <header className={`ex-head${onReorder ? ' can-reorder' : ''}`} {...longPress.handlers} title={onReorder ? t('reorder.press') : undefined}>
         <span className="pm-pill ex-slot">{t(SLOT_KEY[ex.slot] ?? 'session.slot.extra')}</span>
         <h2 id={titleId} className="ex-name">

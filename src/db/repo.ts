@@ -399,6 +399,12 @@ export const META = {
    * reads as now rather than as whatever the file carried.
    */
   lastImportAt: 'lastImportAt',
+  /**
+   * Story 38: what the last export turned out to contain, read back from the file at the moment it was
+   * written (`BackupContents`). The check used to live in React state alone, so reloading the app lost
+   * the ability to see it. Device-only, not in backups: it describes a file on this phone.
+   */
+  lastBackupCheck: 'lastBackupCheck',
 } as const;
 
 /* ---------------- Training (Story 5, T-012) ---------------- */

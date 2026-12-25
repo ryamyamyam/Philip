@@ -19,8 +19,11 @@ export const s37Strings = {
   'data.verifiedFields': 'Includes: {fields}.',
   'data.verifyBad': 'That file could not be read. Export again and check it before trusting it.',
   'data.verifyNone': 'Export a backup first, then check it here.',
+  'data.verifyMissing': 'That file is incomplete. It has no {sections}. Export again and check the new file before you rely on it.',
+  'data.verifyStale': 'From your last export. Export again to check a fresh file.',
+  'data.backupNote': 'This is the file that puts everything back.',
   'data.csv': 'Export the whole history as CSV',
-  'data.csvNote': 'Weigh-ins, body readings and every set, in plain CSV. Readable without Philip, whatever happens to the app.',
+  'data.csvNote': 'Weigh-ins, body readings and every set, in plain CSV. Readable without Philip, whatever happens to the app. It is for reading, not for putting anything back.',
   /* C2: keeping the goal moves the body-fat target */
   'keep.moves': 'Holding {kg} by {date} means the body fat line goes to {to} % (it was {from} %). That is the ceiling: every kilo of muscle you add lands you under it.',
   'keep.same': 'Holding {kg} by {date} still fits your body fat line of {to} %.',

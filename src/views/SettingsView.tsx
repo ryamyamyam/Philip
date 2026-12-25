@@ -155,6 +155,8 @@ function DataSection() {
   const [includeKey, setIncludeKey] = useState(false);
   // Story 37 (Part A): the last file's own contents, read back, and a retry when the browser refused.
   const [checked, setChecked] = useState<BackupContents | 'bad' | 'none' | null>(null);
+  // Story 38: what the last export held, recorded when it was written, so a reload does not lose the check.
+  const storedCheck = useMeta<BackupContents>(META.lastBackupCheck);
   const [lastJson, setLastJson] = useState<string | null>(null);
   const [retry, setRetry] = useState<PersistState | null>(null);
   const [pending, setPending] = useState<ParsedBackup | null>(null);
@@ -190,6 +192,9 @@ function DataSection() {
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
     }
     await setMeta(META.lastBackupAt, Date.now());
+    // Story 38: read the file we just wrote and keep the result, so "Check the last file" survives a reload.
+    const read = readBackup(json);
+    await setMeta(META.lastBackupCheck, 'error' in read ? null : read);
     toast(t('backup.exported'));
   };
 
@@ -261,8 +266,9 @@ function DataSection() {
       <button type="button" className="btn btn-primary btn-block" onClick={() => void exportBackup()}>
         <Icon name="download" /> {t('settings.export')}
       </button>
+      <p className="small muted">{t37('data.backupNote')}</p>
       {/* Story 37 (Part A): read the file back, so he can see the history is really in it. */}
-      <button type="button" className="btn btn-sm" data-testid="verify-backup" onClick={() => setChecked(lastJson === null ? 'none' : (() => { const r = readBackup(lastJson); return 'error' in r ? 'bad' : r; })())}>
+      <button type="button" className="btn btn-sm" data-testid="verify-backup" onClick={() => setChecked(lastJson !== null ? (() => { const r = readBackup(lastJson); return 'error' in r ? 'bad' : r; })() : (storedCheck ?? 'none'))}>
         {t37('data.verify')}
       </button>
       {checked === 'none' && <p className="small muted">{t37('data.verifyNone')}</p>}
@@ -278,6 +284,10 @@ function DataSection() {
               schema: checked.schemaVersion ?? '-',
             })}
           </p>
+          {checked.missing.length > 0 && (
+            <p className="small field-error" role="alert">{t37('data.verifyMissing', { sections: checked.missing.join(', ') })}</p>
+          )}
+          {lastJson === null && <p className="small muted">{t37('data.verifyStale')}</p>}
           {checked.newerFields.length > 0 && <p className="small muted">{t37('data.verifiedFields', { fields: checked.newerFields.join(', ') })}</p>}
         </>
       )}

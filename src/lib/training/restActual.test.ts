@@ -124,7 +124,7 @@ describe('the post-workout report (PB-5.9)', () => {
       budgetMin: 60,
       choices: {},
       unit: 'kg',
-      name: (id) => id,
+      name: (id: string): string => id,
     } as never);
     expect(text).toContain('Session ran 6 min');
     expect(text).toContain('rest between sets 3:00 against 2:30 ordered');
@@ -136,7 +136,7 @@ describe('the post-workout report (PB-5.9)', () => {
   it('says nothing about rest when no set carries a tick time', async () => {
     const { contextText } = await import('./coach');
     const s = session([{ id: 'cable-row', slot: 'A1', sets: [set(1, undefined), set(2, undefined)] }]);
-    const text = contextText({ session: s, phase: 'gain', tms: {}, trainingDays: [1], choices: {}, unit: 'kg', name: (id: string) => id } as never);
+    const text = contextText({ session: s, phase: 'gain', tms: {}, trainingDays: [1], choices: {}, unit: 'kg', name: (id: string): string => id } as never);
     expect(text).not.toContain('Session ran');
   });
 });

@@ -60,15 +60,25 @@ When a story ships, add **one line** here (version, D-ID, a few words, state). D
 | M5 | Long-term analytics (30-day / weekly views) | Needs confirmation |
 | M8 | zh-TW and ja translations | Planned, not started |
 
-## Story 37 (0.37.1-0.37.4, D-060) - built, not shipped
+## Story 37 (0.37.1-0.37.5, D-060, D-061) - shipped 2026-12-25
 
 "Philip shows his working." The trace behind the training max, the chart, the strength date and the pace; PB-4.13 corrected; PB-4.15 banked percentage steps; PB-4.16 pre-flag deciding sets; PB-8.7 floored decay; PB-9.3 off-track quiet period; PB-9.4 the keep-the-goal lever; PB-5.9 real rest; PB-10.1 keeping the record; the mannequin centred, plus its explorer. Plan: `claude/story-37-plan.md` (project).
 
-Owed: the Story 37 e2e specs, Chromium **and** WebKit on the Mac (Playwright's browser download is blocked in the cloud workspace), the nine 25-state renders from Blender, then the merge and device verification.
+0.37.5 adds the rest he cuts short (`restCutSec`), and the three defects the device runs found: see D-061.
+
+Both projects ran green on the Mac before the merge: Chromium 202/202, WebKit 194 passed with one
+pre-existing flake (story10:120's treadmill label, a lazily loaded string that also fails on `main`
+under parallel load). Playwright's browser download is blocked in the cloud workspace, so every e2e
+run is owed to the Mac.
+
+Still owed: **14** renders from Blender (the grid is 5 FFMI x 6 FMI = 30, `public/body/` has 16;
+`FFMI_BUCKETS`/`FMI_BUCKETS` in `silhouette.ts` stay at 16 until they land, and must move in the same
+commit as the images), device verification below, the `manualChunks` vendor split for the 500 kB raw
+warning (the gzip budget is the real gate and it passes at 171.3/177).
 
 ## Device verification — Story 37 (after deploy)
 
-- Version reads **0.37.4**.
+- Version reads **0.37.5**.
 - Settings › App › Extra features has **"Why isn't this moving?"**; with it on, Settings › Philip & AI shows the button, and Progress › Goals' strength-date line does too.
 - The panel opens and, per lift, names the training-max decision for each cycle, the earnings and the bank ("1.5 of 2.5 kg banked"), every chart point's reason, the evidence line ("in N finished sessions, not one set has set or moved a chart point"), the strength date and the pace numbers.
 - **Rest section** shows the real rest between sets against the ordered rest, and the median session span.

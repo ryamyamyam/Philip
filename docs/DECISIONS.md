@@ -862,3 +862,42 @@ PB-4.13 correction, PB-4.15 (banked percentage step), PB-4.16 (pre-flag deciding
 ### Validation
 
 Typecheck, unit **1099/1099**, build and size clean. Budgets, no raise: first-screen JS **176.8/177** (Home pulling the Story 37 strings and the backup reader took it to 180.6; trimmed by splitting `backupRead.ts` out and moving three lines into the eager pack), CSS 15.9/16 untouched, largest lazy 26.5/30, precache 1107.7/1435. **Playwright browsers cannot be downloaded in this workspace (the network allowlist blocks the CDN), so Chromium as well as WebKit is owed on the Mac**, and the Story 37 e2e specs are still to be written.
+
+## D-061 — Story 37: what the device runs found (0.37.5)
+
+Three defects, all real, none caught by 1110 unit tests or by Chromium. Each needed a real WebKit
+run on the owner's phone profile, and each had shipped unnoticed in an earlier story.
+
+**1. Home asked one question and offered another.** The away question ("N days without a workout.
+Were you away?") appeared above an **Export backup** button, because the backup nudge outranked
+`awayDays` in the action branch but not in the line branch. Both branches now share one order: goal,
+calorie check-in, away, backup. Any future line added to Home adds to **both** lists, in the same
+place, or they drift apart again.
+
+**2. Every exercise card was an unnamed region in WebKit.** The card took its accessible name from
+`aria-labelledby` into its heading; when a swap menu exists that heading holds a button and an icon
+rather than text, and WebKit computed the name once, got nothing, and cached it. VoiceOver users had
+no card labels on the workout screen. The section now carries `aria-label` with the exercise name.
+**A region's name should be a literal string, not the result of traversing what a heading contains.**
+
+**3. A feature switch was read before it existed.** `useMeta` answers `undefined` while the row
+loads, and `readExtras` turns that into every switch off, so "nothing switched on" and "not read yet"
+are the same answer. Tapped in that window, "Different machine" took the no-gyms branch and silently
+flagged `otherMachine` on the session instead of opening the picker — a write to his log, from a
+button that says something else. `useExtrasState` returns the switches **and** whether the row has
+been read, from one `useMeta`, so they cannot disagree for a render; the control is disabled until
+the answer is known.
+
+> **The rule this leaves:** never branch on a feature switch without knowing whether it has been
+> read. A control that waits is honest; a control that quietly does the other thing is not. Two
+> reads of one key are two live queries and can disagree — take both values from a single read.
+
+**Also 0.37.5:** `SlowPart` replaces `<Suspense fallback={null}>` on the three boundaries a control
+opens (machine picker, carry-the-weight ask, feel box). A stalled chunk used to leave the button
+reading pressed with nothing under it — no panel, no error, no way back. It now shows nothing for
+600 ms (so a normal load never flashes), then says the part is still loading, then offers the reload.
+Whole-view boundaries keep `fallback={null}`: you do not reach those by pressing something.
+
+**And a process note, recorded because it cost real time.** `npm run size` reads whatever is in
+`dist/`, so it prints green against a **stale** build when `vite build` has just failed. Read the
+build's exit code first; the size table after it proves nothing on its own.

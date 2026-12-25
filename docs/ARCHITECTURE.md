@@ -439,3 +439,17 @@ These are the seams that keep parallel work safe. Changing any of them is an arc
 - **Keeping the record (PB-10.1):** `lib/backupHealth.ts` (`backupUrgency`, `daysSinceBackup`, `PB_BACKUP`) is read by Home, so it stays small; `lib/backupRead.ts#readBackup` (verify a file) and `lib/historyCsv.ts` (the whole record as CSV) are Settings-only. Persistent storage is still `lib/pwa.ts#requestPersistentStorage`, called from `main.tsx`; Settings adds a retry when it was refused.
 - **Panel:** `views/learn/WhyStuckSheet.tsx`, sheet `whyStuck` in `ui.tsx` / `SheetHost`, behind the `diagnostics` extra; copy in `i18n/s37.ts`.
 - **Body figure:** `BodyFigure.tsx` narrows its SVG window to `NARROW` (100 units around x 50) once a render has loaded and the rings are off. `lib/body/explore.ts` holds the explorer's ranges. `scripts/body-renders.py` is widened to FFMI 17-25 / FMI 1-12; `FFMI_BUCKETS` and `FMI_BUCKETS` follow only when the nine renders are checked in.
+
+### Reading a setting before acting on it (0.37.5, D-061)
+
+`useMeta` answers `undefined` while a row loads, so any `read*` helper that fills in defaults cannot
+tell "off" from "not read yet". Where a switch decides **behaviour** rather than only what is drawn,
+take both the value and its readiness from one read — `useExtrasState()` is the pattern — and hold
+the control until the answer is known. Two `useMeta` calls on one key are two live queries and can
+disagree for a render.
+
+### Suspense fallbacks (0.37.5)
+
+A boundary a control opens uses `<Suspense fallback={<SlowPart />}>`, never `null`: a stalled chunk
+must not leave a pressed button with nothing under it. `SlowPart` is quiet for 600 ms, then says the
+part is still loading, then offers the reload. Whole-view boundaries keep `null`.

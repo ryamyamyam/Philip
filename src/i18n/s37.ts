@@ -118,6 +118,11 @@ export const s37Strings = {
   'stuck.rest.session': 'Your sessions run {min} minutes from first tick to last, over {n} sessions that carry the times.',
   'stuck.rest.how': 'Read from when you ticked each set, not from a stopwatch, so a set logged late reads as a long rest. Gaps under {short} s and over {long} min are left out. Philip keeps ordering the rest the research asks for; what this changes is how long he expects your session to take.',
 
+  /* The gap between the ordered session and the real one (PB-5.9, read-only) */
+  'pace.gap': 'Philip sizes a day for {budget} minutes. Your last {n} sessions with tick times ran a median {real}.',
+  'pace.over': 'That is {pct} % longer than the budget. Philip still sizes the menu for {budget}: he does not know your pace yet.',
+  'pace.under': 'That fits inside the budget.',
+
   /* Pace (addition 3) */
   'stuck.pace.title': 'Why Philip says you are drifting',
   'stuck.pace.none': 'No running cycle, so there is no pace to judge.',

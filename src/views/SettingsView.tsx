@@ -8,14 +8,13 @@ import { useLastBackupAt, useMeta, useProfile, useTargetPlans } from '../hooks/u
 import { t } from '../i18n';
 import {
   BackupError,
-  backupFileName,
-  createBackup,
   deleteAllData,
   parseBackup,
   restoreBackup,
   type ParsedBackup,
   type RestoreMode,
 } from '../lib/backup';
+import { exportBackupNow } from '../lib/exportBackupNow';
 import { fmtDateTime, fmtG, fmtKcal } from '../lib/format';
 import { todayYmd } from '../lib/date';
 import { planForDate } from '../lib/nutrition';
@@ -165,36 +164,11 @@ function DataSection() {
 
   const exportBackup = async () => {
     setError(null);
-    const backup = await createBackup(db, { includeApiKey: includeKey });
-    const json = JSON.stringify(backup, null, 2);
+    // Story 38: the making of the file lives in `exportBackupNow`, so Home's warning can do it too.
+    const { json, status } = await exportBackupNow({ includeApiKey: includeKey, shareTitle: t('backup.shareTitle') });
     setLastJson(json);
     setChecked(null);
-    const name = backupFileName();
-    const file = new File([json], name, { type: 'application/json' });
-    let done = false;
-    if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file], title: t('backup.shareTitle') });
-        done = true;
-      } catch (e) {
-        if (e instanceof DOMException && e.name === 'AbortError') return; // user cancelled
-        // fall through to download
-      }
-    }
-    if (!done) {
-      const url = URL.createObjectURL(file);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = name;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    }
-    await setMeta(META.lastBackupAt, Date.now());
-    // Story 38: read the file we just wrote and keep the result, so "Check the last file" survives a reload.
-    const read = readBackup(json);
-    await setMeta(META.lastBackupCheck, 'error' in read ? null : read);
+    if (status === 'cancelled') return;
     toast(t('backup.exported'));
   };
 

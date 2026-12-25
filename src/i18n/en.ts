@@ -296,6 +296,7 @@ export const en = {
   // Story 7 (OBS-3DB146): Philip's report and chat
   'nav.home': 'Home',
   'home.title': 'Philip',
+  'home.backupAction': 'Back up now',
   'home.ask': 'Talk to Philip',
   'home.own.title': 'Your menu',
   'home.own.sub': 'You pick the moves, I fill the weights.',

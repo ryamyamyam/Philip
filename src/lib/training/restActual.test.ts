@@ -111,3 +111,32 @@ describe('ordered against actual', () => {
     expect(restByKind([{ ...s, status: 'in_progress' }]).every((r) => r.counted === 0)).toBe(true);
   });
 });
+
+describe('the post-workout report (PB-5.9)', () => {
+  it('carries today’s span, rest share and ordered-against-actual to Philip', async () => {
+    const { contextText } = await import('./coach');
+    const s = session([{ id: 'cable-row', slot: 'A1', sets: [set(1, mins(0)), set(2, mins(3)), set(3, mins(6))] }]);
+    const text = contextText({
+      session: s,
+      phase: 'gain',
+      tms: { squat: 130, bench: 85, rdl: 100, ohp: 57.5 },
+      trainingDays: [1, 2, 3, 4, 5],
+      budgetMin: 60,
+      choices: {},
+      unit: 'kg',
+      name: (id) => id,
+    } as never);
+    expect(text).toContain('Session ran 6 min');
+    expect(text).toContain('rest between sets 3:00 against 2:30 ordered');
+    expect(text).toContain('His budget is 60 min');
+    // His voice: the report must never be turned into "rest less".
+    expect(text).toContain('not a stopwatch');
+  });
+
+  it('says nothing about rest when no set carries a tick time', async () => {
+    const { contextText } = await import('./coach');
+    const s = session([{ id: 'cable-row', slot: 'A1', sets: [set(1, undefined), set(2, undefined)] }]);
+    const text = contextText({ session: s, phase: 'gain', tms: {}, trainingDays: [1], choices: {}, unit: 'kg', name: (id: string) => id } as never);
+    expect(text).not.toContain('Session ran');
+  });
+});

@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { WorkoutSession } from '../../db/types';
-import { PB_REST_ACTUAL, restByKind, restForExercise, sessionRest } from './restActual';
+import { PB_REST_ACTUAL, restCut, restByKind, restForExercise, sessionRest } from './restActual';
 
 const T0 = Date.UTC(2026, 11, 20, 10, 0, 0);
 const set = (order: number, doneAt: number | undefined, restSec = 150) => ({
@@ -138,5 +138,49 @@ describe('the post-workout report (PB-5.9)', () => {
     const s = session([{ id: 'cable-row', slot: 'A1', sets: [set(1, undefined), set(2, undefined)] }]);
     const text = contextText({ session: s, phase: 'gain', tms: {}, trainingDays: [1], choices: {}, unit: 'kg', name: (id: string): string => id } as never);
     expect(text).not.toContain('Session ran');
+  });
+});
+
+describe('rest he cut short', () => {
+  /** A set with the Story 37 field: `cut` seconds were still on the clock when he started anyway. */
+  const cutSet = (order: number, doneAt: number, cut: number | undefined, restSec = 150) => {
+    const s = set(order, doneAt, restSec);
+    return { p: s.p, a: { ...s.a, ...(cut === undefined ? {} : { restCutSec: cut }) } };
+  };
+
+  it('counts the seconds he skipped, and how many sets carry the field', () => {
+    const s = session([{ id: 'squat', slot: 'a1', sets: [cutSet(1, mins(0), 40), cutSet(2, mins(3), 0), cutSet(3, mins(6), 25)] }]);
+    const c = restCut([s]);
+    expect(c.skips).toBe(2);
+    expect(c.cutSec).toBe(65);
+    // The middle set let the clock run out: recorded, not a skip.
+    expect(c.recorded).toBe(3);
+  });
+
+  it('separates a history with no field from one where he never skipped', () => {
+    const old = session([{ id: 'squat', slot: 'a1', sets: [cutSet(1, mins(0), undefined), cutSet(2, mins(3), undefined)] }]);
+    expect(restCut([old])).toMatchObject({ skips: 0, cutSec: 0, recorded: 0 });
+    const kept = session([{ id: 'squat', slot: 'a1', sets: [cutSet(1, mins(0), 0), cutSet(2, mins(3), 0)] }]);
+    expect(restCut([kept])).toMatchObject({ skips: 0, cutSec: 0, recorded: 2 });
+  });
+
+  it('infers a cut rest from the stamps where the field is missing', () => {
+    // Ordered 150 s; he ticked the second set 60 s later, so 90 s went unused.
+    const s = session([{ id: 'squat', slot: 'a1', sets: [set(1, mins(0)), set(2, mins(1)), set(3, mins(5))] }]);
+    const c = restCut([s]);
+    expect(c.derivedSkips).toBe(1);
+    expect(c.derivedCutSec).toBe(90);
+    // The 4-minute gap ran over the order, so it is not a cut.
+    expect(c.skips).toBe(0);
+  });
+
+  it('reads low rather than high: a gap under the floor is dropped, not counted as a skip', () => {
+    const s = session([{ id: 'squat', slot: 'a1', sets: [set(1, mins(0)), set(2, T0 + 5_000)] }]);
+    expect(restCut([s]).derivedSkips).toBe(0);
+  });
+
+  it('ignores a session still in progress', () => {
+    const s = { ...session([{ id: 'squat', slot: 'a1', sets: [cutSet(1, mins(0), 30), cutSet(2, mins(3), 30)] }]), status: 'in_progress' } as WorkoutSession;
+    expect(restCut([s])).toMatchObject({ skips: 0, recorded: 0 });
   });
 });

@@ -417,6 +417,12 @@ export interface ActualSet {
    * last work set of each exercise. Absent = not logged (older logs too): never filled in from the order.
    */
   rir?: number;
+  /**
+   * Story 37 (PB-5.9): seconds still on the rest clock when he started this set anyway. Written when the
+   * timer is stopped early, so "I skipped 40 s" is a fact rather than something inferred from tick times.
+   * Absent on every set logged before Story 37, and on a rest he let run out.
+   */
+  restCutSec?: number;
 }
 
 export interface SessionExercise {

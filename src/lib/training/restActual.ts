@@ -154,3 +154,52 @@ export function restForExercise(sessions: readonly WorkoutSession[], exerciseId:
     droppedLong: mine.filter((g) => g.dropped === 'tooLong').length,
   };
 }
+
+export interface RestCut {
+  /**
+   * Rests he ended himself, with the seconds still on the clock. Recorded from 0.37.5 on (`restCutSec`),
+   * so a session logged before that reads as zero skips rather than as none taken.
+   */
+  skips: number;
+  cutSec: number;
+  /** Sets carrying the field at all: separates "never skipped" from "logged before we recorded it". */
+  recorded: number;
+  /**
+   * The same thing inferred from the stamps, for the history that predates the field: a counted gap
+   * shorter than what was ordered. Indicative only — a gap is when he ticked, not when the set ended,
+   * and the `minSec` floor hides the hardest skips — so it reads low, never high.
+   */
+  derivedSkips: number;
+  derivedCutSec: number;
+}
+
+/** Rest he cut short: recorded where we have it, inferred from the stamps where we don't. */
+export function restCut(sessions: readonly WorkoutSession[]): RestCut {
+  const done = sessions.filter((s) => s.status === 'done');
+  let skips = 0;
+  let cutSec = 0;
+  let recorded = 0;
+  for (const s of done) {
+    for (const ex of s.exercises) {
+      if (ex.skipped) continue;
+      for (const a of ex.actual) {
+        if (!a.done || a.restCutSec === undefined) continue;
+        recorded++;
+        if (a.restCutSec > 0) {
+          skips++;
+          cutSec += a.restCutSec;
+        }
+      }
+    }
+  }
+  const short = done
+    .flatMap((s) => sessionRest(s).gaps)
+    .filter((g) => g.dropped === null && g.orderedSec !== null && g.seconds < g.orderedSec);
+  return {
+    skips,
+    cutSec,
+    recorded,
+    derivedSkips: short.length,
+    derivedCutSec: short.reduce((n, g) => n + (g.orderedSec! - g.seconds), 0),
+  };
+}

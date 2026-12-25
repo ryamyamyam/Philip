@@ -10,7 +10,7 @@
 import { extraSlotsFor, focusSlotFor } from './focusSlots';
 import type { CoachChange, CoachMessage, CoachThread, IsoWeekday, WorkoutSession } from '../../db/types';
 import { exerciseFor, LOAD_RULE, loadKind, menuSlot, type ExerciseId, type Slot } from './exercises';
-import { restByKind, sessionRest } from './restActual';
+import { restByKind, restCut, sessionRest } from './restActual';
 import { blockForCycle, DAY_LIFT, LIFTS, missedLoad, roundTo, type Day, type LiftId, type Phase } from './program';
 import type { LoadVerdict } from '../playbook/loads';
 import { PLAYBOOK_PROMPT, splitOutside } from '../playbook/prompt';
@@ -102,6 +102,14 @@ export function contextText(c: CoachContext): string {
     if (within?.medianSec != null) {
       parts.push(`rest between sets ${mmss(within.medianSec)} against ${within.orderedMedianSec == null ? 'no order' : mmss(within.orderedMedianSec)} ordered`);
     }
+    // Story 37: rest he ended himself. Recorded from 0.37.5; before that the stamps only infer it, and the
+    // inference reads low, so the report says which number it is rather than presenting a guess as a count.
+    const cut = restCut([s]);
+    if (cut.recorded > 0 && cut.skips > 0) {
+      parts.push(`he started early on ${cut.skips} ${cut.skips === 1 ? 'set' : 'sets'}, ${mmss(cut.cutSec)} of ordered rest unused`);
+    } else if (cut.recorded === 0 && cut.derivedSkips > 0) {
+      parts.push(`about ${cut.derivedSkips} ${cut.derivedSkips === 1 ? 'set' : 'sets'} appear to have started before the rest was up (inferred from tick times, so a floor)`);
+    }
     lines.push(
       `${parts.join('; ')}. Read from when he ticked each set, so a set logged late looks like a long rest; treat it as a guide, not a stopwatch.${c.budgetMin ? ` His budget is ${c.budgetMin} min.` : ''}`,
     );
@@ -152,7 +160,7 @@ export function reportPrompt(c: CoachContext, brief = ''): string {
   return [
     RULES,
     'Write the observation report for the workout below: what went well, what did not compared with earlier sessions, what you will change and why. 3 to 6 short sentences.',
-    'If the session ran well past his budget, say so and say what you would cut or pair next time. Never tell him to rest less: the rest he is ordered is the research number, and the menu is what should fit his time.',
+    'If the session ran well past his budget, say so and say what you would cut or pair next time. Never tell him to rest less: the rest he is ordered is the research number, and the menu is what should fit his time. If he started sets before the rest was up, say that the ordered rest is what lets the next set be heavy, and that cutting it costs reps; if his clock is the reason, cut the menu instead.',
     '',
     brief,
     brief ? '' : null,

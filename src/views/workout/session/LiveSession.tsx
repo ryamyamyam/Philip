@@ -299,7 +299,21 @@ export function LiveSession({
       void reminders().then((m) => m.scheduleRest(push, alertSub, ends, next, t('session.timesUp'), body));
     }
   };
-  const stopRest = () => {
+  /**
+   * Story 37 (PB-5.9): `skipped` marks him ending the rest himself, which records the seconds still on the
+   * clock against the set the rest followed. A superset's first partner also stops the timer, by design, so
+   * that path passes nothing — otherwise every pair would read as a skipped rest.
+   */
+  const stopRest = (skipped = false) => {
+    const left = skipped && restEnds !== null ? Math.max(0, Math.round((restEnds - Date.now()) / 1000)) : 0;
+    const i = restOf.current;
+    const ex = i === null ? undefined : session.exercises[i];
+    if (left > 0 && ex) {
+      void updateEx(ex, (e) => {
+        const last = [...e.actual].reverse().find((a) => a.done);
+        return last ? { ...e, actual: e.actual.map((a) => (a.order === last.order ? { ...a, restCutSec: (a.restCutSec ?? 0) + left } : a)) } : e;
+      });
+    }
     setRestEnds(null);
     cancelAlert();
     void setMeta(META.restTimer, null);
@@ -789,7 +803,7 @@ export function LiveSession({
           onCancel={() => setDiscarding(false)}
         />
       )}
-      {restEnds !== null && <RestBar ends={restEnds} dur={restDur} onSkip={stopRest} />}
+      {restEnds !== null && <RestBar ends={restEnds} dur={restDur} onSkip={() => stopRest(true)} />}
       {timesUp && (
         <div className="rest-bar is-up" role="alert">
           <span className="pm-display">

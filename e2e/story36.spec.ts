@@ -11,7 +11,7 @@ async function seedBody(page: Page) {
     const db: IDBDatabase = await new Promise((r) => { const q = indexedDB.open('philip'); q.onsuccess = () => r(q.result); });
     const tx = db.transaction(['profile', 'weightEntries'], 'readwrite');
     const q = tx.objectStore('profile').get('me');
-    q.onsuccess = () => tx.objectStore('profile').put({ ...q.result, id: 'me', sex: 'male', heightCm: 178, weightKg: 70, bodyFatPct: 18, bodyFatDate: '2026-12-24', unitPrefs: { ...q.result.unitPrefs, weight: 'kg' } });
+    q.onsuccess = () => tx.objectStore('profile').put({ ...q.result, id: 'me', sex: 'male', heightCm: 175, weightKg: 70, bodyFatPct: 18, bodyFatDate: '2026-12-24', unitPrefs: { ...q.result.unitPrefs, weight: 'kg' } });
     tx.objectStore('weightEntries').put({ date: '2026-12-24', weightKg: 70, bodyFatPct: 18, bodyFatSource: 'scale', waistCm: 84.5, createdAt: 1, updatedAt: 1 });
     await new Promise((r) => (tx.oncomplete = r));
     db.close();

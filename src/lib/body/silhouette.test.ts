@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { bodyIndexes, FFMI_BUCKETS, FMI_BUCKETS, leanOf, NUDGE, renderFile, renderPick, silhouetteOf } from './silhouette';
 
+/** Made-up sample numbers. */
 const him = { heightCm: 175, weightKg: 70, bodyFatPct: 18 };
 
 describe('the figure from the numbers', () => {

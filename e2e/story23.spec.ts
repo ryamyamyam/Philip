@@ -131,11 +131,13 @@ test('Story 37: a held chunk says the part is still loading, rather than leaving
   // The picker lives in a lazy chunk behind Suspense. Held back, the button reads pressed and, before
   // Story 37, nothing rendered at all: no panel, no line, no way to tell it apart from a dead control.
   //
+  // Two things this test keeps getting wrong, so they are written down. The chunk is SessionParts, which
+  // is what `import('../SessionParts')` builds to and the only chunk carrying the name field; s23 is the
+  // strings chunk, shared and already fetched with the workout screen, so delaying it proves nothing. And
   // `false` matters: the gyms extra is on either way (fresh() switches every extra on), so the picker is
-  // there to open, but no gym is set up through Settings, which would fetch this chunk during the setup
-  // and leave it in memory — the import would then resolve without a request and the delay would never
-  // apply. The chunk has to be unfetched when the button is pressed.
-  await page.route('**/assets/s23-*.js', async (route) => {
+  // there to open, while setting a gym up walks through Settings and fetches this chunk during the setup,
+  // after which the import resolves from memory and no request is ever delayed.
+  await page.route('**/assets/SessionParts-*.js', async (route) => {
     await new Promise((r) => setTimeout(r, 3000));
     await route.continue();
   });

@@ -38,6 +38,7 @@ import { plannedCardio } from '../../../lib/training/cardio';
 // Story 27 (D-050): the cardio card loads on its own (workout chunk budget); it sits below the exercises.
 const CardioCard = lazyRetry(() => import('../CardioCard').then((m) => ({ default: m.CardioCard })));
 import { ExerciseCard, NoteField, type CheckinProposal } from '../ExerciseCard';
+import { SlowPart } from '../../../components/SlowPart';
 import { StrengthStrip } from '../StrengthStrip';
 import { applyTodayChange, checkinPrompt, parseCoachReply, remainingWork, addLaterRest, checkinOptions, loadDirection, isNoChange, mergeOptions, repsShort, noteIntent, NO_CHANGE, type CheckinOption, type CheckinFlag } from '../../../lib/training/checkin';
 import { UnitSwitch } from '../SetupView';
@@ -731,7 +732,7 @@ export function LiveSession({
           onMachine={ex.slot === 'main' || !extras.gyms ? undefined : () => setMachineOpen(machineOpen === i ? null : i)}
           machinePanel={
             extras.gyms && (machineOpen === i || ex.machineId || lastMachine(ex)) ? (
-              <Suspense fallback={null}>
+              <Suspense fallback={<SlowPart />}>
                 {machineOpen === i ? (
                   <MachinePicker program={program} ex={ex} gymId={gymId} onPicked={(m, r) => pickMachine(i, m?.id ?? null, r)} onClose={() => setMachineOpen(null)} />
                 ) : (

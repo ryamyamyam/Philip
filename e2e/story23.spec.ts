@@ -126,3 +126,19 @@ test('"Still here" puts the question away', async ({ page }) => {
   await ask.getByRole('button', { name: 'Still here' }).click();
   await expect(ask).toHaveCount(0);
 });
+
+test('Story 37: a held chunk says the part is still loading, rather than leaving a pressed button with nothing under it', async ({ page }) => {
+  // The picker lives in a lazy chunk behind Suspense. Held back, the button reads pressed and, before
+  // Story 37, nothing rendered at all: no panel, no line, no way to tell it apart from a dead control.
+  await page.route('**/assets/s23-*.js', async (route) => {
+    await new Promise((r) => setTimeout(r, 3000));
+    await route.continue();
+  });
+  await setUp(page, false);
+  const curl = main(page).getByRole('region', { name: 'Lying leg curl', exact: true });
+  await curl.getByRole('button', { name: 'Different machine' }).click();
+  await expect(curl.getByTestId('slow-part')).toBeVisible();
+  // Once it lands the line goes and the picker is there, so the fallback never outstays the wait.
+  await expect(curl.getByTestId('machine-name')).toBeVisible({ timeout: 15_000 });
+  await expect(curl.getByTestId('slow-part')).toHaveCount(0);
+});

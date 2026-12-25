@@ -347,6 +347,9 @@ export const en = {
   'home.line.goalTooFast': 'We are moving faster than planned. Let me tune it before it costs you.',
   'home.line.goalBfCeiling': 'Body fat went past the line we set. Worth adjusting now.',
   /* Story 37 (A2): how safe the record is. Eager, because Home is first-screen code. */
+  // Story 37: a lazily loaded part of a screen that is slow, or never arrives.
+  'part.slow': 'Still loading this part.',
+  'part.reload': 'Reload',
   'home.line.backupNever': 'Your record has never been backed up. One tap and it is safe.',
   'home.line.backupNudge': 'Last backup was {days} days ago.',
   'home.line.backupInsist': 'Your record has not been backed up for {days} days. If this phone goes, so does the history.',

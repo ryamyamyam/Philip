@@ -1,4 +1,5 @@
 import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { SlowPart } from '../../components/SlowPart';
 import type { ActualSet, SessionExercise } from '../../db/types';
 import { t, type StringKey } from '../../i18n';
 import { tp, type PlaybookKey } from '../../i18n/playbook';
@@ -322,7 +323,7 @@ export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, 
                   <>
                     {optionsAtSet && proposalOrder === p.order ? options : null}
                     {carryAsk && carryAsk.order === p.order && p.kg !== null && (
-                      <Suspense fallback={null}>
+                      <Suspense fallback={<SlowPart />}>
                         <CarryAsk
                           kg={w(carryAsk.kg)}
                           ordered={w(p.kg)}
@@ -430,7 +431,7 @@ export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, 
         )}
       </div>
       {slot && !ex.skipped && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<SlowPart />}>
           <FeelBox
             slot={ex.slot}
             exerciseId={ex.exerciseId}

@@ -50,7 +50,7 @@ describe('Story 29 item 8: setTm from chat', () => {
 });
 
 describe('Story 29 item 7: prompts name buttons by their current labels', () => {
-  const insight: Insight = { period: 'week', from: '2026-12-08', to: '2026-12-14', days: 7, food: null, training: { done: 2, planned: 4 }, lifts: [], weight: null };
+  const insight: Insight = { period: 'week', from: '2026-12-08', to: '2026-12-14', days: 7, food: null, training: { done: 2, planned: 4 }, lifts: [], weight: null, rest: null };
   const prompts = { ask: askPrompt('brief', [], 'Should I eat more?'), insight: insightPrompt(insight, 'brief') };
   it.each(Object.entries(prompts))('%s prompt: "Update goals" is the replan button label', (_name, p) => {
     expect(p).toContain(`"${tg('replan.button')}"`);

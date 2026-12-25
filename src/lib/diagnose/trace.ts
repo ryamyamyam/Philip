@@ -1,25 +1,21 @@
 /**
  * Story 37 (D-060): "Why isn't this moving?" — a read-only reconstruction of the three decisions behind the
- * numbers that look stuck: the training-max step at the end of a cycle (PB-4.13), every e1RM chart point
- * (PB-8.1) and the combined strength date (PB-8.2).
+ * numbers that look stuck: the training-max step at the end of a cycle (PB-4.13), every point on the
+ * record line (PB-8.7) and the combined strength date (PB-8.2).
  *
  * Pure. It writes nothing, changes no behaviour and is never read by a planning path. Its verdicts come
  * from the very functions the app decides with (`cycleOutcome`, `nextTm`, `bestQualifyingSet`,
  * `combinedStrengthDate`), so a trace cannot disagree with the app; everything else here only records the
  * facts those functions were given. Its own module so the diagnostics never reach the first screen.
  */
-import type { CycleRecord, SessionExercise, TmRecord, WorkoutSession, YMD } from '../../db/types';
-import { setRir } from '../playbook/effort';
-import { e1rmEpley, e1rmLogged, isLowerBoundRir, PB_LOADS, profileYears, weeklyGainPct } from '../playbook/rules';
+import type { CycleRecord, TmRecord, WorkoutSession, YMD } from '../../db/types';
+import { PB_LOADS, profileYears, weeklyGainPct } from '../playbook/rules';
 import { recordLines, type RecordPoint } from '../training/recordLine';
-import { bestQualifyingSet, setsBefore } from '../training/e1rmPoints';
 import { mainAfterWork } from '../training/mainOrder';
 import {
   cycleOutcome,
   DAY_LIFT,
-  DELOAD_WEEK,
   decidesProgress,
-  isKeySet,
   nextTmBanked,
   ratedOrders,
   stepShare,
@@ -33,7 +29,7 @@ import {
   type Week,
 } from '../training/program';
 import { tmsForCycle } from '../training/progress';
-import { exerciseEfforts, liftOf } from '../training/sessionLog';
+import { liftOf } from '../training/sessionLog';
 import { combinedStrengthDate, linesFor, planSeries, projection, type StrengthDate } from '../strength/e1rm';
 
 /** Why a logged set was left out of a decision. Each maps to one line of copy; never shown as a code. */
@@ -236,119 +232,7 @@ export function traceTm(input: TmTraceInput): TmCycleTrace[] {
   return rows.reverse();
 }
 
-/* ---------------- 2. Each e1RM chart point (PB-8.1) ---------------- */
-
-export interface E1rmSetTrace {
-  order: number;
-  kind: string;
-  kg: number | null;
-  reps: number | null;
-  /** His logged answer, or null. */
-  rir: number | null;
-  /** The reps-left figure the maths used, logged or derived. */
-  effortRir: number | null;
-  source: 'logged' | 'estimated';
-  e1rm: number | null;
-  counted: boolean;
-  drop?: SetDrop;
-}
-
-export interface E1rmSessionTrace {
-  date: YMD;
-  sessionId: string;
-  week: Week;
-  /** The main lift came after other work (PB-5.4), or it is the deload week: the point must beat the last one. */
-  onlyIfHigher: boolean;
-  floor: number | null;
-  sets: E1rmSetTrace[];
-  best: number | null;
-  measured: boolean;
-  plotted: boolean;
-  drop?: 'skipped' | 'otherMachine' | 'noQualifyingSet' | 'notHigher';
-}
-
-/** One exercise's sets as `bestQualifyingSet` sees them, with the reason each was left out. */
-function e1rmSets(ex: SessionExercise, floor: number | undefined): E1rmSetTrace[] {
-  const effort = new Map(
-    exerciseEfforts({ exerciseId: ex.exerciseId, prescription: ex.prescription, actual: ex.actual }).map((e) => [e.order, e]),
-  );
-  const anyLogged = ex.actual.some((a) => a.done && a.rir !== undefined);
-  const out: E1rmSetTrace[] = [];
-  for (const a of ex.actual) {
-    const p = ex.prescription.find((x) => x.order === a.order);
-    if (!p) continue;
-    const base = { order: a.order, kind: p.kind, kg: a.kg, reps: a.reps, rir: a.rir ?? null };
-    const left = (drop: SetDrop, effortRir: number | null = null): void => {
-      out.push({ ...base, effortRir, source: a.rir !== undefined ? 'logged' : 'estimated', e1rm: null, counted: false, drop });
-    };
-    if (p.kind === 'warmup') { left('warmup'); continue; }
-    if (p.timed) { left('timed'); continue; }
-    if (!a.done) { left('notDone'); continue; }
-    if (a.reps === null) { left('noReps'); continue; }
-    if (a.kg === null || a.kg <= 0) { left('noLoad'); continue; }
-    if (anyLogged && a.rir === undefined && p.kind !== 'amrap') { left('estimateBeaten'); continue; }
-    if (a.rir !== undefined) {
-      const v = e1rmLogged(a.kg, a.reps, a.rir, setsBefore(ex, a.order, a.kg));
-      // "5" means five or more: a floor under his real max, so it may raise the line but never set it.
-      if (v !== null && isLowerBoundRir(a.rir) && !(floor !== undefined && v > floor)) { left('lowerBound', a.rir); continue; }
-      out.push({ ...base, effortRir: a.rir, source: 'logged', e1rm: v, counted: v !== null });
-      continue;
-    }
-    let rir: number;
-    if (p.kind === 'amrap') rir = setRir(p, a.reps);
-    else {
-      if (!isKeySet(p.kind) && p.rir > PB_LOADS.chartMaxRir) { left('orderTooEasy'); continue; }
-      const e = effort.get(p.order);
-      if (!e || e.rir > PB_LOADS.chartMaxRir) { left('effortTooEasy', e?.rir ?? null); continue; }
-      rir = e.rir;
-    }
-    const v = e1rmEpley(a.kg, a.reps, rir);
-    out.push({ ...base, effortRir: rir, source: 'estimated', e1rm: v, counted: v !== null });
-  }
-  return out;
-}
-
-/** Every session's e1RM point for one lift, newest first: what counted, what was dropped, what was plotted. */
-export function traceE1rm(
-  sessions: readonly WorkoutSession[],
-  liftOf: (exerciseId: string) => LiftId | null,
-  lift: LiftId,
-): E1rmSessionTrace[] {
-  const rows: E1rmSessionTrace[] = [];
-  let last: number | undefined;
-  for (const s of [...sessions].sort((a, b) => a.date.localeCompare(b.date))) {
-    if (s.status !== 'done') continue;
-    const onlyIfHigher = mainAfterWork(s) || s.week === DELOAD_WEEK;
-    for (const ex of s.exercises) {
-      if (ex.slot !== 'main' || liftOf(ex.exerciseId) !== lift) continue;
-      const row: E1rmSessionTrace = {
-        date: s.date,
-        sessionId: s.id,
-        week: s.week,
-        onlyIfHigher,
-        floor: last ?? null,
-        sets: [],
-        best: null,
-        measured: false,
-        plotted: false,
-      };
-      if (ex.skipped) { rows.push({ ...row, drop: 'skipped' }); continue; }
-      if (ex.otherMachine) { rows.push({ ...row, drop: 'otherMachine' }); continue; }
-      row.sets = e1rmSets(ex, last);
-      const q = bestQualifyingSet(ex, last);
-      if (q === null) { rows.push({ ...row, drop: 'noQualifyingSet' }); continue; }
-      row.best = q.e1rm;
-      row.measured = q.measured;
-      if (onlyIfHigher && last !== undefined && q.e1rm < last) { rows.push({ ...row, drop: 'notHigher' }); continue; }
-      row.plotted = true;
-      last = q.e1rm;
-      rows.push(row);
-    }
-  }
-  return rows.reverse();
-}
-
-/* ---------------- 2b. The record line, which is the chart on screen (PB-8.7) ---------------- */
+/* ---------------- 2. The record line, which is the chart on screen (PB-8.7) ---------------- */
 
 export interface RecordTrace {
   points: readonly RecordPoint[];

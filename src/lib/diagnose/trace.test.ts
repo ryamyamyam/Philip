@@ -6,14 +6,13 @@
 import { describe, expect, it } from 'vitest';
 import type { ActualSet, CycleRecord, SessionExercise, TmRecord, WorkoutSession } from '../../db/types';
 import { buildSession } from '../training/session';
-import { createSession, liftOf } from '../training/sessionLog';
+import { createSession } from '../training/sessionLog';
 import { cycleOutcomes } from '../training/progress';
 import { progressionFor } from '../training/nextCycle';
-import { e1rmPoints } from '../training/e1rmPoints';
 import { combinedStrengthDate } from '../strength/e1rm';
 import { PB_LOADS } from '../playbook/rules';
 import { tmIncrement, type Block, type EffortMode, type Week } from '../training/program';
-import { traceE1rm, traceStrengthDate, traceTm } from './trace';
+import { traceStrengthDate, traceTm } from './trace';
 
 const TMS = { squat: 130, bench: 85, rdl: 100, ohp: 57.5 };
 
@@ -32,8 +31,6 @@ function doneDay(block: Block, cycle: number, week: Week, day: 1 | 2 | 3 | 4, ef
   });
   return { ...s, status: 'done', block, finishedAt: 2_000 + n, exercises: [main] };
 }
-
-const mainOf = (s: WorkoutSession): SessionExercise => s.exercises.find((e) => e.slot === 'main')!;
 
 const cycleRec = (index: number, block: Block, effort?: 'phaseIn' | 'full'): CycleRecord => ({
   index,
@@ -68,18 +65,6 @@ describe('the trace never disagrees with the app', () => {
     const applied = progressionFor(tm(2), sessions, { index: 2, phase: 'gain' }, 3).rows.find((r) => r.lift === 'squat')!;
     expect(closed.wouldStepToKg).toBe(applied.tmKg);
     expect(closed.reason).toBe(applied.reason);
-  });
-
-  it('plotted e1RM points match e1rmPoints exactly', () => {
-    const sessions = [1, 2, 3].map((w) => doneDay('C', 4, w as Week, 1, 'full'));
-    const plotted = traceE1rm(sessions, liftOf, 'squat')
-      .filter((r) => r.plotted)
-      .reverse()
-      .map((r) => ({ date: r.date, e1rmKg: r.best }));
-    const points = e1rmPoints(sessions, liftOf)
-      .filter((p) => p.lift === 'squat')
-      .map((p) => ({ date: p.date, e1rmKg: p.e1rmKg }));
-    expect(plotted).toEqual(points);
   });
 
   it('the strength-date verdict is the app’s own', () => {
@@ -135,41 +120,6 @@ describe('a training max that should step, and one that should not', () => {
     const row = traceTm({ sessions, cycles: [cycleRec(13, 'B', 'full'), cycleRec(14, 'C', 'full')], tmHistory: history, lift: 'squat' }).find((r) => r.cycle === 13)!;
     expect(row.appliedKg).toBe(150);
     expect(row.mismatch).toBe(true);
-  });
-});
-
-describe('why a chart point is missing', () => {
-  it('once he logs an RIR on the exercise, its estimated sets step aside and the trace says so', () => {
-    const logged = doneDay('B', 15, 1, 1, 'full', (_a, _i, last) => (last ? { rir: 2 } : {}));
-    const row = traceE1rm([logged], liftOf, 'squat')[0]!;
-    expect(row.sets.some((s) => s.drop === 'estimateBeaten')).toBe(true);
-    expect(row.sets.filter((s) => s.counted).every((s) => s.source === 'logged' || s.kind === 'amrap')).toBe(true);
-  });
-
-  it('a deload day is always explained: every set carries a reason and the day carries a verdict', () => {
-    const heavy = doneDay('C', 16, 3, 1, 'full');
-    const deload = doneDay('C', 16, 4, 1, 'full');
-    const light = traceE1rm([heavy, deload], liftOf, 'squat').find((r) => r.date === deload.date)!;
-    expect(light.onlyIfHigher).toBe(true);
-    expect(light.sets.length).toBeGreaterThan(0);
-    // Never silently absent: either it was plotted, or the day says why not and every set says why not.
-    expect(light.plotted || light.drop !== undefined).toBe(true);
-    expect(light.sets.filter((x) => !x.counted).every((x) => x.drop !== undefined)).toBe(true);
-    if (!light.plotted) expect(['notHigher', 'noQualifyingSet']).toContain(light.drop);
-  });
-
-  it('a deload week’s own sets are dropped for being too easy, which is why it never plots a point', () => {
-    const deload = doneDay('C', 20, 4, 1, 'full');
-    const row = traceE1rm([deload], liftOf, 'squat')[0]!;
-    const work = row.sets.filter((x) => x.drop !== 'warmup');
-    expect(work.length).toBeGreaterThan(0);
-    expect(work.every((x) => x.counted || x.drop === 'orderTooEasy' || x.drop === 'effortTooEasy')).toBe(true);
-  });
-
-  it('a different-machine day is named as such rather than counted', () => {
-    const s = doneDay('B', 17, 1, 1, 'full');
-    const other: WorkoutSession = { ...s, exercises: [{ ...mainOf(s), otherMachine: true }] };
-    expect(traceE1rm([other], liftOf, 'squat')[0]!.drop).toBe('otherMachine');
   });
 });
 

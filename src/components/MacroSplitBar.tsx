@@ -1,5 +1,6 @@
 import { t } from '../i18n';
 import type { MacroPercents } from '../lib/macroSplit';
+import '../i18n/lazyEn';
 
 /**
  * One stacked bar showing how the calories split across protein, fat and carbs (OBS-E49D0F).

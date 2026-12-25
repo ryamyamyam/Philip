@@ -5,6 +5,7 @@ import { todayYmd } from '../lib/date';
 import { planForDate } from '../lib/nutrition';
 import { useUI } from '../ui';
 import { CurrentCard, TargetsSections } from './TargetsView';
+import '../i18n/lazyEn';
 
 /**
  * Settings › Daily nutrition targets (Story 3; renamed Nov 2026). The calculator, manual targets, weekly plan,

@@ -130,11 +130,16 @@ test('"Still here" puts the question away', async ({ page }) => {
 test('Story 37: a held chunk says the part is still loading, rather than leaving a pressed button with nothing under it', async ({ page }) => {
   // The picker lives in a lazy chunk behind Suspense. Held back, the button reads pressed and, before
   // Story 37, nothing rendered at all: no panel, no line, no way to tell it apart from a dead control.
+  //
+  // `false` matters: the gyms extra is on either way (fresh() switches every extra on), so the picker is
+  // there to open, but no gym is set up through Settings, which would fetch this chunk during the setup
+  // and leave it in memory — the import would then resolve without a request and the delay would never
+  // apply. The chunk has to be unfetched when the button is pressed.
   await page.route('**/assets/s23-*.js', async (route) => {
     await new Promise((r) => setTimeout(r, 3000));
     await route.continue();
   });
-  await setUp(page, true);
+  await setUp(page, false);
   const curl = main(page).getByRole('region', { name: 'Lying leg curl', exact: true });
   await curl.getByRole('button', { name: 'Different machine' }).click();
   await expect(curl.getByTestId('slow-part')).toBeVisible();

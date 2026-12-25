@@ -13,7 +13,9 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { QuickBar } from './components/QuickBar';
 import { QaFeedback } from './modules/qa-feedback';
 import { qaFeedbackConfig } from './qaFeedback.config';
-import { TutorialOverlay, type TourEnd } from './components/TutorialOverlay';
+import type { TourEnd } from './components/TutorialOverlay';
+// Story 37: the tour is 5.4 KB of the first screen for something most launches never show.
+const TutorialOverlay = lazyRetry(() => import('./components/TutorialOverlay').then((m) => ({ default: m.TutorialOverlay })));
 import { META, setMeta } from './db/repo';
 import { useMeta, useProfile, useTargetPlans } from './hooks/useData';
 import { targetForDate } from './lib/nutrition';
@@ -159,6 +161,7 @@ export function App() {
           <TabBar tab={tab} onTab={onTab} />
           {sheet && <SheetHost sheet={sheet} />}
           {showTour && (
+            <Suspense fallback={null}>
             <TutorialOverlay
               ctx={tourCtx}
               onEnd={endTour}
@@ -168,6 +171,7 @@ export function App() {
               onStep={onTourStep}
               onFocus={onTourFocus}
             />
+            </Suspense>
           )}
           {/* Story 34.1: background only — if their chunk cannot load, the app carries on without them. */}
           <ErrorBoundary where="background">

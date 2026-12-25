@@ -392,6 +392,13 @@ export const META = {
    * coming back does not lose it. `{ sessionId, endsAt, durSec, index }` or null. Device-only, not in backups.
    */
   restTimer: 'restTimer',
+  /**
+   * Story 38: when history last arrived from outside -- a body-data import, a past-training CSV, or a
+   * restore (ms). PB_BACKUP.afterImport asks for a backup after one, however recent the last export, so
+   * imported history is never the only copy. A restore writes it after the restored meta lands, so it
+   * reads as now rather than as whatever the file carried.
+   */
+  lastImportAt: 'lastImportAt',
 } as const;
 
 /* ---------------- Training (Story 5, T-012) ---------------- */

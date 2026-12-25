@@ -26,7 +26,7 @@ import { trainingDaysOrDefault } from '../lib/training/schedule';
 import { blockForCycle, effortForNewCycle } from '../lib/training/program';
 import { slotKey } from '../lib/training/exercises';
 import { nextCycleIndex } from '../lib/training/progress';
-import { progressionFor } from '../lib/training/nextCycle';
+import { bankFor, progressionFor } from '../lib/training/nextCycle';
 import { lastSessionIdFor } from '../lib/training/sessionLog';
 
 /** Story 17 (Bug C): reference weight for the carb-day fat rules (BMI-adjusted when height is known). */
@@ -173,7 +173,10 @@ export async function applyGoalPlan(id: number, items: GoalPlanItems, today: YMD
     let nextOverrides = program.nextOverrides;
     if (!pc.restart && items.tms?.length) {
       undo.tmsBefore = items.tms.map((x) => ({ lift: x.lift, kg: x.fromKg }));
-      for (const x of items.tms) await database.tmHistory.add({ lift: x.lift, tmKg: x.toKg, effectiveCycle: current.index, reason: 'adjust', createdAt: now });
+      // Story 38: carry the bank onto the new row. The newest row for a lift holds it, so a row written
+      // without one reads as an empty bank and a deliberate revision silently wiped earned progress.
+      const tmsNow = await database.tmHistory.toArray();
+      for (const x of items.tms) await database.tmHistory.add({ lift: x.lift, tmKg: x.toKg, effectiveCycle: current.index, reason: 'adjust', createdAt: now, bankKg: bankFor(tmsNow, x.lift, current.index) });
     }
     if (!pc.restart && items.loads?.length) {
       undo.nextOverridesBefore = program.nextOverrides ? program.nextOverrides.map((o) => ({ ...o })) : null;
@@ -279,7 +282,10 @@ export async function undoGoalPlan(id: number, today: YMD, database: PhilipDB = 
       await database.targetPlans.add({ ...u.targetPlanBefore, effectiveFrom: today, createdAt: now });
     }
     if (u.noteIds.length) await database.coachNotes.bulkDelete(u.noteIds);
-    for (const t of u.tmsBefore ?? []) await database.tmHistory.add({ lift: t.lift, tmKg: t.kg, effectiveCycle: pc.cycle, reason: 'undo', createdAt: now });
+    // Story 38: an undo restores the weight and must not clear the bank with it. It carries the bank
+    // forward rather than rewinding it; an exact pre-close bank would have to be stored on the undo row.
+    const tmsUndo = (u.tmsBefore ?? []).length ? await database.tmHistory.toArray() : [];
+    for (const t of u.tmsBefore ?? []) await database.tmHistory.add({ lift: t.lift, tmKg: t.kg, effectiveCycle: pc.cycle, reason: 'undo', createdAt: now, bankKg: bankFor(tmsUndo, t.lift, pc.cycle) });
     await database.planChanges.put({ ...pc, status: 'undone' });
   });
 }

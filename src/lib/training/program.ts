@@ -287,13 +287,19 @@ export function nextTmBanked(
   bankKg: number,
 ): BankedStep {
   if (outcome !== 'hit') return { ...nextTm(tmKg, lift, phase, outcome, missedLastCycle), bankKg, earnedKg: 0 };
-  // On a 0.1 kg grid, via tenths so the arithmetic stays exact (roundTo(x, 0.1) reintroduces float error).
-  const tenths = (v: number) => Math.round(v * 10) / 10;
+  // On a 0.1 kg grid, in whole tenths so the arithmetic stays exact (roundTo(x, 0.1) reintroduces float error).
+  const tenths = (v: number) => Math.round(v * 10);
   const capped = Math.min(tmKg * (PB_PROGRESS.stepMaxPct / 100), tmIncrement(lift, phase));
-  const earnedKg = tenths(capped * (share === 'half' ? PB_PROGRESS.hardShare : 1));
-  const bank = tenths(bankKg + earnedKg);
-  if (bank < PB_PROGRESS.minStepKg) return { tmKg, reason: 'cycle', bankKg: bank, earnedKg };
-  return { tmKg: roundTo(tmKg + PB_PROGRESS.minStepKg, 0.5), reason: 'cycle', bankKg: tenths(bank - PB_PROGRESS.minStepKg), earnedKg };
+  const earnedT = tenths(capped * (share === 'half' ? PB_PROGRESS.hardShare : 1));
+  const stepT = tenths(PB_PROGRESS.minStepKg);
+  // Story 38: pay out every whole step the bank covers, not only the first. Paying one step and holding
+  // the rest left a bank above `minStepKg`, so a step that was already earned waited a further cycle.
+  const bankT = tenths(bankKg) + earnedT;
+  const steps = Math.floor(bankT / stepT);
+  const left = (bankT - steps * stepT) / 10;
+  const earnedKg = earnedT / 10;
+  if (steps === 0) return { tmKg, reason: 'cycle', bankKg: left, earnedKg };
+  return { tmKg: roundTo(tmKg + steps * PB_PROGRESS.minStepKg, 0.5), reason: 'cycle', bankKg: left, earnedKg };
 }
 
 /** Story 25: a set that can decide progression (key set, or the rated set of B and D). */

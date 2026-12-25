@@ -5,7 +5,7 @@
  */
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/db';
-import { deleteWeight, logWeight, restoreWeight } from '../../db/repo';
+import { deleteWeight, logWeight, META, restoreWeight } from '../../db/repo';
 import type { WeightEntry, YMD } from '../../db/types';
 import { blocksOf, type BodyBlock, type BodyRow } from './parseBody';
 
@@ -65,6 +65,8 @@ export async function importRows(rows: readonly BodyRow[], replace: boolean): Pr
   }
   const dates = [...new Set([...(before?.dates ?? []), ...written])].sort();
   await db.meta.put({ key: BODY_IMPORT_KEY, value: { at: Date.now(), dates, replaced, blocks: blocksOf(rows) } satisfies BodyImportStamp });
+  // Story 38: history arrived from outside, so the last export no longer holds all of it (PB_BACKUP.afterImport).
+  await db.meta.put({ key: META.lastImportAt, value: Date.now() });
   return written.length;
 }
 

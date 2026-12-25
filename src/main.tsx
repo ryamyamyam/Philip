@@ -12,6 +12,9 @@ import { getProfile, META, setMeta } from './db/repo';
 import { setLocale, t } from './i18n';
 import { registerServiceWorker, requestPersistentStorage, setPendingUpdate } from './lib/pwa';
 
+/** Story 37: the inline shell in index.html goes as soon as React has something on screen. */
+const clearBootShell = () => document.getElementById('boot')?.remove();
+
 async function boot() {
   const root = createRoot(document.getElementById('root')!);
   try {
@@ -19,6 +22,7 @@ async function boot() {
     const profile = await getProfile();
     setLocale(profile.locale);
   } catch (err) {
+    clearBootShell();
     root.render(
       <div className="view">
         <div className="banner banner-danger" role="alert">
@@ -33,6 +37,7 @@ async function boot() {
       <App />
     </StrictMode>,
   );
+  clearBootShell();
   requestPersistentStorage().then((state) => setMeta(META.storagePersisted, state));
   registerServiceWorker(setPendingUpdate);
 }

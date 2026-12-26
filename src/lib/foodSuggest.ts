@@ -4,6 +4,9 @@
  * The typed text can hold several foods ("2 eggs, 150 g rice"); suggestions are for the part after the
  * last comma or line break.
  */
+import { AMOUNT_RE } from './amount';
+import { UNIT_WORDS } from './foodText';
+
 export interface SuggestSource {
   name: string;
   grams: number | null;
@@ -69,9 +72,35 @@ export function suggestFoods(index: readonly FoodSuggestion[], text: string, lim
   return scored.slice(0, limit).map((x) => x.s);
 }
 
-/** The text with the part being typed replaced by the suggestion, ready for the next food. */
+/** An amount at the start of what he is typing ("150 g ri" -> "150 g"), or null. */
+const typedAmount = (part: string): string | null => {
+  const m = new RegExp(`^\\s*((?:${AMOUNT_RE})\\s*(?:${UNIT_WORDS})?)\\b`, 'i').exec(part);
+  const got = m?.[1]?.trim();
+  return got && /\d/.test(got) ? got : null;
+};
+
+/** The same name without an amount of its own, at either end ("Rice 200 g" -> "Rice"). */
+const withoutAmount = (name: string): string =>
+  name
+    .replace(new RegExp(`^\\s*(?:${AMOUNT_RE})\\s*(?:${UNIT_WORDS})?\\b\\.?\\s*`, 'i'), '')
+    .replace(new RegExp(`\\s*(?:${AMOUNT_RE})\\s*(?:${UNIT_WORDS})\\b\\.?\\s*$`, 'i'), '')
+    .trim();
+
+/**
+ * The text with the part being typed replaced by the suggestion, ready for the next food.
+ *
+ * Story 39 (F-A4): a comma inside the suggested name ("Rice, steamed 200 g") was read as the end of
+ * one food and the start of another, and both halves matched the same saved food, so one tap logged
+ * it twice -- 520 kcal where 260 was meant. The name goes in without its comma.
+ *
+ * Story 39 (F-B2): an amount he has already typed wins. Tapping a suggestion after "150 g ri" used to
+ * replace the lot with the suggestion's own weight, so 150 g of rice became 200 g.
+ */
 export function applySuggestion(text: string, s: FoodSuggestion): string {
-  const { start } = currentPart(text);
+  const { start, part } = currentPart(text);
   const head = text.slice(0, start);
-  return `${head}${head && !/\s$/.test(head) ? ' ' : ''}${s.text}, `;
+  const oneFood = s.text.replace(/\s*,\s*/g, ' ').replace(/\s+/g, ' ').trim();
+  const typed = typedAmount(part);
+  const inserted = typed ? `${typed} ${withoutAmount(oneFood)}`.replace(/\s+/g, ' ').trim() : oneFood;
+  return `${head}${head && !/\s$/.test(head) ? ' ' : ''}${inserted}, `;
 }

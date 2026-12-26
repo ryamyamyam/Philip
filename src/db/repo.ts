@@ -55,6 +55,32 @@ export async function addFoodEntries(inputs: NewFoodEntry[], database: PhilipDB 
   return entries.map((e) => e.id);
 }
 
+/**
+ * Story 39 (F-B5): the food and the meal it is being saved as, in one transaction.
+ *
+ * They used to be two writes. When saving the meal failed -- a name clash, a full disk -- the food was
+ * already in the log, and tapping Save again logged every item a second time. Either both land or
+ * neither does, so a retry after a failure is safe.
+ */
+export async function addFoodEntriesAndMeal(
+  inputs: NewFoodEntry[],
+  asMeal: { name: string; items: readonly SavedMealItem[] } | null,
+  database: PhilipDB = db,
+): Promise<{ ids: string[]; mealId: string | null }> {
+  return database.transaction('rw', [database.foodEntries, database.savedMeals], async () => {
+    const ids = await addFoodEntries(inputs, database);
+    const mealId = asMeal ? await saveMeal(asMeal.name, asMeal.items, database) : null;
+    return { ids, mealId };
+  });
+}
+
+/** Story 39 (F-B4): the saved meal this name would overwrite, or null. Matched as saveMeal matches. */
+export async function savedMealNamed(name: string, database: PhilipDB = db): Promise<SavedMeal | null> {
+  const key = name.trim().toLocaleLowerCase();
+  if (!key) return null;
+  return (await database.savedMeals.toArray()).find((m) => m.name.toLocaleLowerCase() === key) ?? null;
+}
+
 export async function updateFoodEntry(
   id: string,
   changes: Partial<Omit<FoodEntry, 'id' | 'createdAt'>>,

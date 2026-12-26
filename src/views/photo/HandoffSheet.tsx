@@ -12,7 +12,12 @@ import '../../i18n/lazyEn';
  * Manual Claude handoff. Philip cannot call the Claude app: the user copies the prompt,
  * attaches the photo in Claude, then pastes Claude's JSON reply back here.
  */
-export default function HandoffSheet({ date, meal, file, details = null }: { date: YMD; meal: Meal; file: File | null; details?: string | null }) {
+/**
+ * Story 39 (F-B7): "Use Claude" shared the first photo only, while the note it copied alongside
+ * described every one of them -- so a two-photo meal was handed over with one photo and a note about
+ * both. All of them are shared now.
+ */
+export default function HandoffSheet({ date, meal, files, details = null }: { date: YMD; meal: Meal; files: File[]; details?: string | null }) {
   const { closeSheet, openSheet } = useUI();
   const prompt = useMemo(() => claudeHandoffPrompt(details), [details]);
   const [copied, setCopied] = useState<'idle' | 'ok' | 'fail'>('idle');
@@ -22,13 +27,13 @@ export default function HandoffSheet({ date, meal, file, details = null }: { dat
   const replyId = useId();
 
   const canSharePhoto = useMemo(() => {
-    if (!file || typeof navigator.canShare !== 'function') return false;
+    if (files.length === 0 || typeof navigator.canShare !== 'function') return false;
     try {
-      return navigator.canShare({ files: [file] });
+      return navigator.canShare({ files });
     } catch {
       return false;
     }
-  }, [file]);
+  }, [files]);
 
   const copy = async () => {
     try {
@@ -97,11 +102,11 @@ export default function HandoffSheet({ date, meal, file, details = null }: { dat
           <button type="button" className="btn btn-primary" onClick={copy}>
             <Icon name={copied === 'ok' ? 'check' : 'copy'} /> {copied === 'ok' ? t('handoff.copied') : t('handoff.copyPrompt')}
           </button>
-          {canSharePhoto && file && (
+          {canSharePhoto && files.length > 0 && (
             <button
               type="button"
               className="btn btn-secondary"
-              onClick={() => void navigator.share({ files: [file] }).catch(() => undefined)}
+              onClick={() => void navigator.share({ files }).catch(() => undefined)}
             >
               <Icon name="upload" /> {t('photo.sharePhoto')}
             </button>

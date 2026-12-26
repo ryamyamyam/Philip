@@ -23,6 +23,16 @@ export interface ReviewItem {
   estimateSource?: { provider: FoodEstimate['provider']; model: string; analyzedAt: number } | null;
   /** Parsed locally from typed text (no AI): saved as a manual entry without an estimate. */
   local?: boolean;
+  /**
+   * Story 39 (F-C1): these numbers were copied from a food he has logged before, not read off the
+   * plate. Shown on the row, so a wrong match stands out instead of looking like a fresh estimate.
+   */
+  fromHistory?: string | null;
+  /**
+   * Story 39 (F-A3): foods this line might have meant. The old matcher filled one of these in as
+   * though it were certain; now he picks.
+   */
+  options?: { name: string; grams: number | null; macros: Macros }[];
 }
 
 let seq = 0;
@@ -57,6 +67,12 @@ export function fromLocal(rows: LocalFoodRow[]): ReviewItem[] {
     carbsG: r.macros ? String(r.macros.carbsG) : '',
     scaleBase: r.macros && r.grams && r.grams > 0 ? { grams: r.grams, ...r.macros } : null,
     local: true,
+    fromHistory: r.matched ? r.matched.name : null,
+    options: r.options.map((o) => ({
+      name: o.name,
+      grams: o.grams,
+      macros: { calories: o.calories, proteinG: o.proteinG, fatG: o.fatG, carbsG: o.carbsG },
+    })),
   }));
 }
 

@@ -39,7 +39,6 @@ export default function PhotoSheet({ date, meal, files: picked }: { date: YMD; m
   const [current, setCurrent] = useState(0);
   const railRef = useRef<HTMLDivElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
-  const file = files[0] ?? null;
   const many = files.length > 1;
 
   useEffect(() => {
@@ -57,9 +56,20 @@ export default function PhotoSheet({ date, meal, files: picked }: { date: YMD; m
   };
   const removePhoto = (i: number) => {
     if (files.length <= 1) return;
-    setFiles(files.filter((_, j) => j !== i));
-    setNotes(notes.filter((_, j) => j !== i));
+    const nextFiles = files.filter((_, j) => j !== i);
+    const nextNotes = notes.filter((_, j) => j !== i);
+    setFiles(nextFiles);
+    setNotes(nextNotes);
     setCurrent(Math.min(current, files.length - 2));
+    /**
+     * Story 39 (F-B6): with one photo left the screen asks for one note, and the note that belonged to
+     * the photo he kept was still in the per-photo list -- out of sight and never sent. It moves into
+     * the box he can now see.
+     */
+    if (nextFiles.length === 1) {
+      const keep = (nextNotes[0] ?? '').trim();
+      if (keep) setDetails((d) => (d.trim() ? `${d.trim()} ${keep}` : keep));
+    }
   };
   const onScroll = () => {
     const el = railRef.current;
@@ -92,6 +102,9 @@ export default function PhotoSheet({ date, meal, files: picked }: { date: YMD; m
         model: result.model,
         notes: used ? [t('photo.detailsUsed', { details: used }), ...result.notes] : result.notes,
         analyzedAt: Date.now(),
+        // Story 39 (F-A6, F-B12): both were worked out and neither was ever shown.
+        totalsMismatch: result.totalsMismatch,
+        ...(result.dropped ? { dropped: result.dropped } : {}),
       });
     } catch (e) {
       if (ctrl.signal.aborted) return;
@@ -229,7 +242,7 @@ export default function PhotoSheet({ date, meal, files: picked }: { date: YMD; m
                   {t('common.retry')}
                 </button>
               )}
-              <button type="button" className="btn btn-secondary btn-block" onClick={() => openSheet({ kind: 'handoff', date, meal, file, details: (many ? notes.map((n) => n.trim()).filter(Boolean).join(' / ') : details.trim()) || null })}>
+              <button type="button" className="btn btn-secondary btn-block" onClick={() => openSheet({ kind: 'handoff', date, meal, files, details: (many ? notes.map((n) => n.trim()).filter(Boolean).join(' / ') : details.trim()) || null })}>
                 <Icon name="sparkle" /> {t('photo.useClaude')}
               </button>
               <button type="button" className="btn btn-secondary btn-block" onClick={() =>

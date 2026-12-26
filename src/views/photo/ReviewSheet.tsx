@@ -1,11 +1,11 @@
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Icon } from '../../components/Icon';
 import { MealPicker } from '../../components/MealPicker';
 import { NumberField } from '../../components/NumberField';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
-import { addFoodEntries, deleteFoodEntries, markSavedMealUsed, saveMeal, setSavedMealEveryday } from '../../db/repo';
+import { addFoodEntriesAndMeal, deleteFoodEntries, markSavedMealUsed, savedMealNamed, setSavedMealEveryday } from '../../db/repo';
 import { useSavedMeals } from '../../hooks/useData';
 import type { Meal, YMD } from '../../db/types';
 import { t } from '../../i18n';
@@ -36,6 +36,10 @@ interface Props {
   notes: string[];
   analyzedAt: number;
   notice?: string | null;
+  /** Story 39 (F-A6): shown as a warning. It was worked out and never surfaced. */
+  totalsMismatch?: boolean;
+  /** Story 39 (F-B12): foods left out because one text named more than we take. */
+  dropped?: number;
   savedMealId?: string | null;
   title?: string | null;
 }
@@ -58,6 +62,11 @@ export default function ReviewSheet(props: Props) {
   const [notes, setNotes] = useState<string[]>(props.notes);
   const [notice, setNotice] = useState<string | null>(props.notice ?? null);
   const [busy, setBusy] = useState(false);
+  const [mismatch, setMismatch] = useState(props.totalsMismatch === true);
+  const [dropped, setDropped] = useState(props.dropped ?? 0);
+  // Story 39 (F-B4): the saved meal this name would overwrite, once he has been asked about it.
+  const [confirmOverwrite, setConfirmOverwrite] = useState<string | null>(null);
+  const overwriteOkRef = useRef<string | null>(null);
   const [asMeal, setAsMeal] = useState(false);
   const [mealName, setMealName] = useState('');
   const [mealNameError, setMealNameError] = useState(false);
@@ -78,6 +87,8 @@ export default function ReviewSheet(props: Props) {
       setItems((list) => [...list.filter((it) => !isUntouchedBlank(it)), ...r.items]);
       setNotes((n) => [...n, ...r.notes]);
       setNotice(r.notice);
+      if (r.totalsMismatch) setMismatch(true);
+      if (r.dropped > 0) setDropped((d) => d + r.dropped);
     } finally {
       setBusy(false);
     }
@@ -94,18 +105,30 @@ export default function ReviewSheet(props: Props) {
     const nameMissing = asMeal && !mealName.trim();
     setMealNameError(nameMissing);
     if (!v.ok || nameMissing) return;
+    /**
+     * Story 39 (F-B4): saving under a name already in use replaced that meal without a word. He is
+     * asked once, and the answer holds for that name only.
+     */
+    if (asMeal && overwriteOkRef.current !== mealName.trim()) {
+      const clash = await savedMealNamed(mealName);
+      if (clash && clash.id !== props.savedMealId) {
+        setConfirmOverwrite(clash.name);
+        return;
+      }
+    }
     setSaving(true);
     try {
-      const ids = await addFoodEntries(toEntries(items, { date: props.date, meal, provider: props.provider, model: props.model, analyzedAt: props.analyzedAt }));
+      // Story 39 (F-B5): both writes in one transaction, so a failure leaves nothing to log twice.
+      const { ids, mealId } = await addFoodEntriesAndMeal(
+        toEntries(items, { date: props.date, meal, provider: props.provider, model: props.model, analyzedAt: props.analyzedAt }),
+        asMeal ? { name: mealName, items: toMealItems(items) } : null,
+      );
       if (props.savedMealId) {
         await markSavedMealUsed(props.savedMealId);
         if (everydayTouched === true || (everydayTouched === null && everyday)) await setSavedMealEveryday(props.savedMealId, meal);
         else if (everydayTouched === false) await setSavedMealEveryday(props.savedMealId, null);
       }
-      if (asMeal) {
-        const id = await saveMeal(mealName, toMealItems(items));
-        if (everydayTouched === true) await setSavedMealEveryday(id, meal);
-      }
+      if (mealId && everydayTouched === true) await setSavedMealEveryday(mealId, meal);
       closeSheet();
       toast(t('review.saved', { kcal: fmtKcal(totals.calories), meal: t(`meal.${meal}`) }), {
         label: t('common.undo'),
@@ -118,6 +141,27 @@ export default function ReviewSheet(props: Props) {
   };
 
   const remove = (key: string) => setItems((l) => l.filter((x) => x.key !== key));
+
+  /** Story 39 (F-A3): he chose which food this line meant, so its numbers come in as that food's. */
+  const pickOption = (key: string, o: NonNullable<ReviewItem['options']>[number]) =>
+    setItems((l) =>
+      l.map((it) =>
+        it.key === key
+          ? {
+              ...it,
+              name: o.name,
+              grams: o.grams == null ? it.grams : String(o.grams),
+              calories: String(o.macros.calories),
+              proteinG: String(o.macros.proteinG),
+              fatG: String(o.macros.fatG),
+              carbsG: String(o.macros.carbsG),
+              scaleBase: o.grams && o.grams > 0 ? { grams: o.grams, ...o.macros } : null,
+              fromHistory: o.name,
+              options: [],
+            }
+          : it,
+      ),
+    );
 
   return (
     <Sheet
@@ -139,7 +183,8 @@ export default function ReviewSheet(props: Props) {
               P {fmtG(totals.proteinG)} · F {fmtG(totals.fatG)} · C {fmtG(totals.carbsG)}
             </span>
           </div>
-          <button type="button" className="btn btn-primary btn-block" onClick={save} disabled={saving || items.length === 0}>
+          {/* Story 39 (F-A5): a food still being estimated is lost if Save lands first. */}
+          <button type="button" className="btn btn-primary btn-block" onClick={save} disabled={saving || busy || items.length === 0}>
             {t('review.saveTo', { meal: t(`meal.${meal}`) })}
           </button>
         </>
@@ -159,6 +204,18 @@ export default function ReviewSheet(props: Props) {
             {notice}
           </p>
         )}
+        {/* Story 39 (F-A6): worked out since the first AI story and never once shown. */}
+        {mismatch && (
+          <p className="banner banner-warning" role="alert">
+            {t('review.totalsMismatch')}
+          </p>
+        )}
+        {/* Story 39 (F-B12). */}
+        {dropped > 0 && (
+          <p className="banner banner-warning" role="alert">
+            {t('review.dropped', { n: dropped })}
+          </p>
+        )}
         {props.items.length === 0 && <p className="banner">{t('photo.noItems')}</p>}
         <ul className="card card-flush review-list" aria-label={t('photo.items')}>
           {items.map((it, idx) => (
@@ -169,6 +226,7 @@ export default function ReviewSheet(props: Props) {
               errors={errors[it.key] ?? {}}
               onChange={(f, v) => update(it.key, f, v)}
               onRemove={items.length > 1 ? () => remove(it.key) : undefined}
+              onPick={(o) => pickOption(it.key, o)}
             />
           ))}
         </ul>
@@ -222,6 +280,19 @@ export default function ReviewSheet(props: Props) {
           )}
         </div>
       </div>
+      {/* Story 39 (F-B4). */}
+      {confirmOverwrite !== null && (
+        <ConfirmDialog
+          title={t('review.overwriteMeal', { name: confirmOverwrite })}
+          confirmLabel={t('review.overwriteConfirm')}
+          onConfirm={() => {
+            overwriteOkRef.current = mealName.trim();
+            setConfirmOverwrite(null);
+            void save();
+          }}
+          onCancel={() => setConfirmOverwrite(null)}
+        />
+      )}
       {confirmDiscard && (
         <ConfirmDialog
           title={t('photo.discardConfirm')}
@@ -241,12 +312,14 @@ function ItemRow({
   errors,
   onChange,
   onRemove,
+  onPick,
 }: {
   item: ReviewItem;
   index: number;
   errors: ItemErrors;
   onChange: (field: Parameters<typeof editItem>[1], value: string) => void;
   onRemove?: () => void;
+  onPick?: (o: NonNullable<ReviewItem['options']>[number]) => void;
 }) {
   const nameId = useId();
   const err = (k: keyof ItemErrors) => (errors[k] && errors[k] !== 'nameRequired' ? (errors[k] as FieldError) : null);
@@ -282,6 +355,19 @@ function ItemRow({
           </button>
         )}
       </div>
+      {/* Story 39 (F-C1): these numbers were copied from a food he logged before, not read off a plate. */}
+      {item.fromHistory && <p className="small muted review-from-history">{t('review.fromHistory', { name: item.fromHistory })}</p>}
+      {/* Story 39 (F-A3): the foods this line might have meant, for him to choose from. */}
+      {onPick && (item.options?.length ?? 0) > 0 && (
+        <div className="review-options">
+          <span className="small muted">{t('review.didYouMean')}</span>
+          {item.options!.map((o) => (
+            <button key={o.name} type="button" className="btn btn-sm" onClick={() => onPick(o)}>
+              {o.name}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="review-row-nutr">
         <span className="num review-row-macros">
           <strong>{fmtKcal(m.calories)}</strong> {t('common.kcal')} · P {fmtG(m.proteinG)} · F {fmtG(m.fatG)} · C {fmtG(m.carbsG)}

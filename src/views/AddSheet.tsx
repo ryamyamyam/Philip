@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CategoryChip } from '../components/CategoryChip';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { FoodTextBox } from '../components/FoodTextBox';
@@ -45,6 +45,11 @@ export function AddPanel({
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState<SavedMeal | null>(null);
   const textFood = useTextFood();
+  // Story 39 (F-B3): set once this screen is gone, so a late answer does not pull him back to it.
+  const leftRef = useRef(false);
+  useEffect(() => () => {
+    leftRef.current = true;
+  }, []);
 
   const review = (extra: Partial<ReviewState> & Pick<ReviewState, 'items'>) => {
     onReview?.();
@@ -55,12 +60,27 @@ export function AddPanel({
     if (m) review({ items: fromSavedMeal(m.items), savedMealId: m.id, title: m.name });
   };
 
-  // Typed text → review list. AI optional: falls back to a local parse, never blocks saving.
+  /**
+   * Typed text → review list. AI optional: falls back to a local parse, never blocks saving.
+   *
+   * Story 39 (F-B3): a slow answer used to open the review wherever he had got to in the meantime, and
+   * `onReview` sent him back to the Meal log on the way -- so putting the phone down mid-estimate meant
+   * being yanked out of whatever he opened next. If he has left the page the answer waits behind a
+   * button instead.
+   */
   const onText = async (text: string) => {
+    const from = typeof window === 'undefined' ? '' : window.location.hash;
     setBusy(true);
     try {
       const r = await textFood(text);
-      review({ items: r.items, model: r.model, notes: r.notes, notice: r.notice });
+      const show = () =>
+        review({ items: r.items, model: r.model, notes: r.notes, notice: r.notice, totalsMismatch: r.totalsMismatch, dropped: r.dropped });
+      const left = leftRef.current || (typeof window !== 'undefined' && window.location.hash !== from);
+      if (left) {
+        toast(t('add.textReady'), { label: t('add.textReadyShow'), run: show });
+        return;
+      }
+      show();
     } finally {
       setBusy(false);
     }

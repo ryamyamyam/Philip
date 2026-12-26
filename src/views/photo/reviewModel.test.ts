@@ -49,8 +49,8 @@ describe('text-box rows (OBS-BC1840 / OBS-A2F21F)', () => {
   it('local rows save as manual entries without an AI estimate; empty macros must be filled in', async () => {
     const { fromLocal, isUntouchedBlank } = await import('./reviewModel');
     const rows = fromLocal([
-      { name: 'rice', grams: 150, macros: null, matched: null },
-      { name: 'Egg', grams: 100, macros: { calories: 144, proteinG: 12.6, fatG: 9.6, carbsG: 0.8 }, matched: null },
+      { name: 'rice', grams: 150, macros: null, matched: null, options: [] },
+      { name: 'Egg', grams: 100, macros: { calories: 144, proteinG: 12.6, fatG: 9.6, carbsG: 0.8 }, matched: null, options: [] },
     ]);
     expect(rows[0]).toMatchObject({ name: 'rice', grams: '150', calories: '', local: true });
     expect(validateItems(rows).ok).toBe(false); // macros empty → user fills them in, no AI needed

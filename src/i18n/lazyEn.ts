@@ -223,6 +223,20 @@ export const lazyStrings = {
   'targets.sex.female': 'Female',
   'targets.units.metric': 'kg · cm',
   'targets.units.imperial': 'lb · ft',
+  // Story 39 (F-A6): the model's own total disagreeing with its items was worked out and never shown.
+  'review.totalsMismatch': 'This estimate does not add up: the total it gave differs from the foods it listed. Check the numbers before saving.',
+  // Story 39 (F-B12).
+  'review.dropped': '{n} more foods were named than can be read at once, so the rest were left out. Add them in a second go.',
+  // Story 39 (F-B3): the estimate came back after he had moved on.
+  'add.textReady': 'Your food is ready.',
+  'add.textReadyShow': 'Show it',
+  // Story 39 (F-C1).
+  'review.fromHistory': 'Numbers from your history: {name}',
+  // Story 39 (F-A3).
+  'review.didYouMean': 'Did you mean',
+  // Story 39 (F-B4).
+  'review.overwriteMeal': 'Replace the saved meal "{name}"?',
+  'review.overwriteConfirm': 'Replace it',
   'backup.exported': 'Backup exported',
   'backup.shareTitle': 'Philip backup',
   'backup.restoreTitle': 'Restore backup',

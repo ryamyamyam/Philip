@@ -1,4 +1,5 @@
 import { round1 } from '../../lib/nutrition';
+import { firstAmount, parseAmount } from '../../lib/amount';
 import { AnalysisError, type AnalysisItem, type AnalysisResult, type Confidence } from './types';
 
 const MAX_ITEMS = 20;
@@ -11,19 +12,36 @@ const LIMITS = { grams: 5000, calories: 10000, macro: 1000 };
 export function extractJson(text: string): unknown {
   const trimmed = text.trim();
   const fence = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  const candidates = [fence?.[1], trimmed, balancedObject(trimmed)].filter((c): c is string => Boolean(c));
+  const candidates = [fence?.[1], trimmed, ...balancedObjects(trimmed)].filter((c): c is string => Boolean(c));
+  const parsed: unknown[] = [];
   for (const c of candidates) {
     try {
-      return JSON.parse(c);
+      parsed.push(JSON.parse(c));
     } catch {
       /* try next */
     }
   }
-  throw new AnalysisError('invalidResponse', 'No JSON object found');
+  if (parsed.length === 0) throw new AnalysisError('invalidResponse', 'No JSON object found');
+  /**
+   * Story 39 (F-B11): take the object that answers the question, not the first one in the text. A paste
+   * from another AI often opens with an object of its own -- a preamble, a schema it is echoing back --
+   * and reading that one refused a reply whose real answer was further down.
+   */
+  return parsed.find((p) => hasItems(p)) ?? parsed[0];
 }
 
-function balancedObject(s: string): string | null {
-  const start = s.indexOf('{');
+const hasItems = (v: unknown): boolean => isObj(v) && Array.isArray(pick(v, 'items', 'foods', 'food_items'));
+
+/** Every balanced `{...}` in the text, in the order they start. */
+function* balancedObjects(s: string): Generator<string> {
+  for (let i = s.indexOf('{'); i >= 0; i = s.indexOf('{', i + 1)) {
+    const found = balancedObject(s, i);
+    if (found) yield found;
+  }
+}
+
+function balancedObject(s: string, from = 0): string | null {
+  const start = s.indexOf('{', from);
   if (start < 0) return null;
   let depth = 0;
   let inStr = false;
@@ -45,16 +63,19 @@ function balancedObject(s: string): string | null {
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
-/** Accepts numbers or numeric strings ("120", "120 g"). Returns null when not usable. */
+/**
+ * Accepts numbers or numeric strings ("120", "120 g", "1,250"). Returns null when not usable.
+ *
+ * Story 39 (F-A6): this used to replace the first comma with a dot, so a model answering "1,250" was
+ * read as 1.25 -- a day's calories logged as one and a quarter. `parseAmount` knows a thousands comma
+ * from a decimal one, and is the same reader the typed text box uses.
+ */
 function num(v: unknown, max: number): number | null {
-  let n: number;
+  let n: number | null;
   if (typeof v === 'number') n = v;
-  else if (typeof v === 'string') {
-    const m = v.replace(',', '.').match(/-?\d+(\.\d+)?/);
-    if (!m) return null;
-    n = Number(m[0]);
-  } else return null;
-  if (!Number.isFinite(n) || n < 0 || n > max) return null;
+  else if (typeof v === 'string') n = parseAmount(v) ?? firstAmount(v);
+  else return null;
+  if (n == null || !Number.isFinite(n) || n < 0 || n > max) return null;
   return n;
 }
 
@@ -78,9 +99,14 @@ export function validateAnalysis(raw: unknown): AnalysisResult {
   if (!isObj(raw)) throw new AnalysisError('invalidResponse', 'Response is not an object');
   const rawItems = pick(raw, 'items', 'foods', 'food_items');
   if (!Array.isArray(rawItems)) throw new AnalysisError('invalidResponse', 'Missing items array');
-  if (rawItems.length > MAX_ITEMS) throw new AnalysisError('invalidResponse', 'Too many items');
+  /**
+   * Story 39 (F-B12): a text naming more foods than we take used to be refused outright, which lost the
+   * nineteen that were fine along with the twenty-first. The first twenty are kept and the rest are
+   * counted, so the review can say what was left out.
+   */
+  const dropped = Math.max(0, rawItems.length - MAX_ITEMS);
 
-  const items: AnalysisItem[] = rawItems.map((it, i) => {
+  const items: AnalysisItem[] = rawItems.slice(0, MAX_ITEMS).map((it, i) => {
     if (!isObj(it)) throw new AnalysisError('invalidResponse', `Item ${i + 1} is not an object`);
     const name = typeof it.name === 'string' ? it.name.trim().slice(0, 120) : '';
     const calories = num(pick(it, 'calories', 'kcal', 'energy_kcal'), LIMITS.calories);
@@ -126,7 +152,7 @@ export function validateAnalysis(raw: unknown): AnalysisResult {
     .map((n) => n.trim().slice(0, 300))
     .slice(0, 10);
 
-  return { items, totals, notes, totalsMismatch };
+  return { items, totals, notes, totalsMismatch, ...(dropped > 0 ? { dropped } : {}) };
 }
 
 /** Convenience for pasted text (Claude handoff). */

@@ -17,6 +17,10 @@ export interface AnalysisResult {
   notes: string[];
   /** True when the model's own totals disagreed with the item sum. */
   totalsMismatch: boolean;
+  /**
+   * Story 39 (F-B12): foods the reply named beyond the twenty we take. Absent when none were left out.
+   */
+  dropped?: number;
 }
 
 export type AnalysisErrorCode =

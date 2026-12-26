@@ -9,7 +9,8 @@ export type SheetState =
   | { kind: 'entry'; date: YMD; meal: Meal; entryId?: string }
   /** Story 31 (D-054): one or more photos (at most PHOTO_MAX) of one meal. */
   | { kind: 'photo'; date: YMD; meal: Meal; files: File[] }
-  | { kind: 'handoff'; date: YMD; meal: Meal; file: File | null; details?: string | null }
+  // Story 39 (F-B7): every photo of the meal, not just the first. The notes always covered them all.
+  | { kind: 'handoff'; date: YMD; meal: Meal; files: File[]; details?: string | null }
   | {
       kind: 'review';
       date: YMD;
@@ -20,6 +21,10 @@ export type SheetState =
       notes: string[];
       analyzedAt: number;
       notice?: string | null;
+      /** Story 39 (F-A6): the model's own total disagreed with its items. */
+      totalsMismatch?: boolean;
+      /** Story 39 (F-B12): foods the reply named beyond the twenty we take. */
+      dropped?: number;
       /** Set when logging a saved meal (Story 3): usage is bumped on save. */
       savedMealId?: string | null;
       /** Sheet title override (e.g. the saved meal's name). */

@@ -4,7 +4,7 @@ import { setMeta } from '../../db/repo';
 import { EXTRA_IDS, EXTRAS_KEY, useExtras, type ExtraId } from './flags';
 import { tx, type ExtrasKey } from './internal/i18n';
 
-export default function ExtrasSettings() {
+export default function ExtrasSettings({ bare = false }: { bare?: boolean } = {}) {
   const stored = useExtras();
   // Shown at once; the saved value catches up (the live query answers after the write).
   const [draft, setDraft] = useState<Partial<Record<ExtraId, boolean>>>({});
@@ -14,8 +14,9 @@ export default function ExtrasSettings() {
     void setMeta(EXTRAS_KEY, { ...extras, [id]: on });
   };
   return (
-    <section className="stack-sm settings-sub" aria-labelledby="extras-h" data-testid="extras-settings">
-      <h3 id="extras-h">{tx('title')}</h3>
+    <section className="stack-sm settings-sub" {...(bare ? { 'aria-label': tx('title') } : { 'aria-labelledby': 'extras-h' })} data-testid="extras-settings">
+      {/* Story 40 (0.40.1): promoted to its own Settings group, whose header carries the title. */}
+      {!bare && <h3 id="extras-h">{tx('title')}</h3>}
       <p className="small muted">{tx('intro')}</p>
       {EXTRA_IDS.map((id) => (
         <label key={id} className="review-item">

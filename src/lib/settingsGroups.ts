@@ -4,10 +4,14 @@
  * uses the same groups and the same rule (closed until tapped, open while the app runs).
  */
 export type SettingsGroupId =
+  /** Story 40 (0.40.1): the master switch for six screens' worth of surface, so it sits first. */
+  | 'settings-extras'
   | 'settings-meals'
   | 'settings-training'
   | 'settings-ai'
   | 'settings-app'
+  /** Story 40 (0.40.1): split out of `settings-app`, which held four unrelated things. */
+  | 'settings-help'
   | 'settings-data';
 export type ProgressGroupId = 'progress-body' | 'progress-strength' | 'progress-goals' | 'progress-estimate';
 export type GroupId = SettingsGroupId | ProgressGroupId;

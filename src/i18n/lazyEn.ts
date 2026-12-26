@@ -6,14 +6,38 @@
 import { addStrings } from './index';
 
 export const lazyStrings = {
+  /**
+   * Story 40 (0.40.1): a live line per Settings group, so a closed group still answers its question.
+   * Short enough to sit beside the title at 393 px.
+   */
+  'progress.sum.body': '{value} {unit} · {status}',
+  'progress.sum.cycle': 'Cycle {n}',
+  'settings.group.extras': 'Extra features',
+  'settings.group.help': 'Help & feedback',
+  'settings.sum.none': 'Not set',
+  'settings.sum.extras': '{n} of {of} on',
+  'settings.sum.extrasNone': 'None on',
+  'settings.sum.meals': '{kcal} kcal',
+  'settings.sum.training': '{n} days a week',
+  'settings.sum.trainingOn': 'Running',
+  'settings.sum.trainingNone': 'Not set up',
+  'settings.sum.aiCloud': 'Cloud',
+  'settings.sum.aiDevice': 'This phone',
+  'settings.sum.aiOff': 'Off',
+  'settings.sum.units': '{weight} · {height}',
+  'settings.sum.backupToday': 'Backed up today',
+  'settings.sum.backupDays': 'Backed up {n} d ago',
+  'settings.sum.backupNever': 'Never backed up',
+  // Story 40 (0.40.1): the export question, and the two blocks split out of Your data.
+  'settings.exportBody': 'This writes a file holding everything in the app: your food log, weigh-ins, workouts and plans.',
+  'settings.importPast': 'Bring in past data',
+  'settings.dataChecks': 'Checks and numbers',
+  'settings.unitWeightNote': 'Weight is in {unit}. Switch it with the kg / lb button at the top of the screen.',
   // Story 29 (D-052, item 8): a starting training max from Talk to Philip.
   'ask.setTm': 'Start {lift} at a {tm} training max?',
   'ask.setTmFrom': 'From your set: {set}. Same math as setup.',
   'ask.setTmYes': 'Yes',
   'ask.setTmNo': 'No',
-  // Story 29 (D-052, item 12): Settings › Training.
-  'training.keepScreenOn': 'Keep screen on during workouts',
-  'training.keepScreenOnHint': 'The phone stays awake while a workout is open, so the rest timer stays in view. Uses a little more battery.',
   'suggest.title': 'What to eat next',
   'suggest.loading': 'Deciding what you’re eating…',
   'suggest.noKey': 'Suggestions use a Gemini key on this phone. Add a free one in Philip’s brain.',

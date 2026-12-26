@@ -847,6 +847,11 @@ details.pm-panel > summary.pm-panel-head::after {
 details.pm-panel[open] > summary.pm-panel-head::after {
   transform: rotate(90deg);
 }
+.pm-panel-sum {
+  margin-inline-start: auto;
+  color: var(--color-on-deck-2);
+  font-size: var(--text-sm);
+}
 details.pm-panel > summary.pm-panel-head:focus-visible {
   outline: var(--border-thick) solid var(--color-focus-on-dark);
   outline-offset: calc(-1 * var(--border-thick));

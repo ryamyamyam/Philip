@@ -49,7 +49,6 @@ import { t22 } from '../../../i18n/s22';
 import { t33s } from '../../../i18n/s33session';
 import { dueForTest } from '../../../lib/training/rirTest';
 import { useCheckinChunk } from '../useCheckinChunk';
-import { useWakeLock } from '../../../hooks/useWakeLock';
 import { lazyRetry } from '../../../lib/lazyRetry';
 import '../../../i18n/lazyEn';
 import { LIFT_KEY, exName } from './shared';
@@ -171,7 +170,6 @@ export function LiveSession({
     if (profile && u !== profile.unitPrefs.weight) void updateProfile({ unitPrefs: { ...profile.unitPrefs, weight: u } });
   };
   // Story 29 (D-052, item 12): the phone stays awake through the rests (Settings › Training).
-  useWakeLock(program.keepScreenOn !== false && !session.editing);
   const ready = useCoachReady();
   const canThink = ready === 'cloud' || ready === 'device';
   const bodyWeightKg = useBodyWeightKg();

@@ -93,6 +93,8 @@ export default function ProgressView() {
   const plans = useTargetPlans();
   const profile = useProfile();
   const entries = useWeightEntries();
+  /** Story 40 (0.40.1): for the Goals header line; already loaded elsewhere on this screen. */
+  const program = useTrainingProgram();
   const { navigate } = useUI();
   // OBS-3037F2: after a weigh-in, Philip reacts (targets check + training note + Ask Philip).
   // Story 27: each weigh-in gets its own take (the targets renew once per weigh-in), shown once the
@@ -123,7 +125,16 @@ export default function ProgressView() {
       </header>
       {/* Story 18 (D-041): Settings-style groups (closed until tapped, open while the app runs; Story 31: Body starts closed too). */}
       <div className="stack">
-        <CollapsibleGroup id="progress-body" title={t('progress.body')}>
+        {/*
+          * Story 40 (0.40.1): Body stays closed by default (Story 31), so the header carries the answer
+          * it used to cost a tap to see. Strength and estimation get no line on purpose: their numbers
+          * live in their lazy chunks, and a summary may not pull one in.
+          */}
+        <CollapsibleGroup
+          id="progress-body"
+          title={t('progress.body')}
+          summary={latest ? t('progress.sum.body', { value: fmtW(latest.weightKg), unit, status: t(BADGE_KEY[progress.status]) }) : null}
+        >
           <StatPanel title={t('progress.weight')}>
             {latest && (
               <NamePlate
@@ -182,7 +193,12 @@ export default function ProgressView() {
         <CollapsibleGroup id="progress-strength" title={t('progress.strength')} lazy>
           <StrengthPanel />
         </CollapsibleGroup>
-        <CollapsibleGroup id="progress-goals" title={t18('progress.goals')} lazy>
+        <CollapsibleGroup
+          id="progress-goals"
+          title={t18('progress.goals')}
+          summary={program?.currentCycle ? t('progress.sum.cycle', { n: program.currentCycle }) : null}
+          lazy
+        >
           <Suspense fallback={null}>
             <RateCheck />
           </Suspense>

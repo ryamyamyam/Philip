@@ -4,7 +4,7 @@ import { Icon } from '../components/Icon';
 import { useToast } from '../components/Toast';
 import { db } from '../db/db';
 import { META, setMeta, updateProfile } from '../db/repo';
-import { useLastBackupAt, useMeta, useProfile, useTargetPlans } from '../hooks/useData';
+import { useLastBackupAt, useMeta, useProfile, useTargetPlans, useTrainingProgram } from '../hooks/useData';
 import { t } from '../i18n';
 import {
   BackupError,
@@ -22,7 +22,8 @@ import { fmtDateTime, fmtG, fmtKcal } from '../lib/format';
 import { todayYmd } from '../lib/date';
 import { planForDate } from '../lib/nutrition';
 import { useUI } from '../ui';
-import { useExtras } from '../features/extras/flags';
+import { EXTRA_IDS, useExtras } from '../features/extras/flags';
+import { daysSinceBackup } from '../lib/backupHealth';
 import { t37, type S37Key } from '../i18n/s37';
 import { CollapsibleGroup as SettingsGroup } from '../components/CollapsibleGroup';
 import { TrainingSettings } from './TrainingSettings';
@@ -55,19 +56,57 @@ const ImportBody = lazyRetry(() => import('../features/body-import/ImportBody'))
  * and Training became Workout.
  */
 export default function SettingsView() {
+  /**
+   * Story 40 (0.40.1): each group carries a live line, so a closed group still answers its own
+   * question -- every group is closed until tapped (OBS-46BCAD), which made finding anything a
+   * guess. All of these read queries the screen already loads; none opens a lazy chunk.
+   */
+  const plans = useTargetPlans();
+  const profile = useProfile();
+  const program = useTrainingProgram();
+  const extras = useExtras();
+  const ready = useCoachReady();
+  const lastBackup = useLastBackupAt();
+  const current = plans ? planForDate(plans, todayYmd()) : null;
+  const on = EXTRA_IDS.filter((id) => extras[id]).length;
+  const days = program?.trainingDays?.length ?? null;
+  const since = daysSinceBackup(lastBackup ?? null, Date.now());
+  const units = profile?.unitPrefs;
   return (
     <div className="view view-settings">
       <header className="view-header">
         <h1>{t('settings.title')}</h1>
       </header>
       <div className="stack">
-        <SettingsGroup id="settings-meals" title={t('settings.group.meals')}>
+        {/* Story 40: the master switch for six screens' worth of surface, so it comes first. */}
+        <SettingsGroup
+          id="settings-extras"
+          title={t('settings.group.extras')}
+          summary={on > 0 ? t('settings.sum.extras', { n: on, of: EXTRA_IDS.length }) : t('settings.sum.extrasNone')}
+        >
+          <Suspense fallback={null}>
+            <ExtrasSettings bare />
+          </Suspense>
+        </SettingsGroup>
+        <SettingsGroup
+          id="settings-meals"
+          title={t('settings.group.meals')}
+          summary={current ? t('settings.sum.meals', { kcal: fmtKcal(current.calories) }) : t('settings.sum.none')}
+        >
           <TargetsLink />
         </SettingsGroup>
-        <SettingsGroup id="settings-training" title={t('training.title')}>
+        <SettingsGroup
+          id="settings-training"
+          title={t('training.title')}
+          summary={program ? (days !== null ? t('settings.sum.training', { n: days }) : t('settings.sum.trainingOn')) : t('settings.sum.trainingNone')}
+        >
           <TrainingSettings />
         </SettingsGroup>
-        <SettingsGroup id="settings-ai" title={t('settings.group.ai')}>
+        <SettingsGroup
+          id="settings-ai"
+          title={t('settings.group.ai')}
+          summary={ready ? t(ready === 'cloud' ? 'settings.sum.aiCloud' : ready === 'device' ? 'settings.sum.aiDevice' : 'settings.sum.aiOff') : null}
+        >
           <BrainCard />
           <section className="stack-sm settings-sub" aria-labelledby="photo-h">
             <h3 id="photo-h">{t('settings.photoTitle')}</h3>
@@ -76,15 +115,23 @@ export default function SettingsView() {
           <MemorySettings />
           <WhyStuckLink />
         </SettingsGroup>
-        <SettingsGroup id="settings-app" title={t('settings.group.app')}>
-          <Suspense fallback={null}>
-            <ExtrasSettings />
-          </Suspense>
+        <SettingsGroup
+          id="settings-app"
+          title={t('settings.group.app')}
+          summary={units ? t('settings.sum.units', { weight: units.weight, height: units.height === 'in' ? 'ft / in' : 'cm' }) : null}
+        >
           <UnitsSection />
+        </SettingsGroup>
+        {/* Story 40: split out of App, which held units, the tutorial and QA under one meaningless word. */}
+        <SettingsGroup id="settings-help" title={t('settings.group.help')}>
           <HelpSection />
           <QaSection />
         </SettingsGroup>
-        <SettingsGroup id="settings-data" title={t('settings.data')}>
+        <SettingsGroup
+          id="settings-data"
+          title={t('settings.data')}
+          summary={lastBackup ? (since !== null && since > 0 ? t('settings.sum.backupDays', { n: since }) : t('settings.sum.backupToday')) : t('settings.sum.backupNever')}
+        >
           <DataSection />
           <DangerSection />
         </SettingsGroup>
@@ -141,8 +188,15 @@ function TargetsLink() {
 
 /* ---------------- Backup & restore ---------------- */
 
+/**
+ * Story 40 (0.40.1): three tiers instead of thirteen flat controls. Backing up and restoring are always
+ * here; bringing past data in is its own block; the checks and numbers sit behind the `diagnostics`
+ * switch, because reading them is a once-in-a-while job and they crowded out the two that matter.
+ * One component still owns them all, because the verify tier reads the JSON the export tier just wrote.
+ */
 function DataSection() {
   const toast = useToast();
+  const extras = useExtras();
   const profileUnit = useProfile()?.unitPrefs.weight ?? 'kg';
   const lastBackup = useLastBackupAt();
   const persisted = useMeta<PersistState>(META.storagePersisted);
@@ -154,7 +208,9 @@ function DataSection() {
       alive = false;
     };
   }, []);
+  /** Story 40: asked inside the export confirmation now, not standing next to the button. */
   const [includeKey, setIncludeKey] = useState(false);
+  const [askExport, setAskExport] = useState(false);
   // Story 37 (Part A): the last file's own contents, read back, and a retry when the browser refused.
   const [checked, setChecked] = useState<BackupContents | 'bad' | 'none' | null>(null);
   // Story 38: what the last export held, recorded when it was written, so a reload does not lose the check.
@@ -167,6 +223,7 @@ function DataSection() {
 
   const exportBackup = async () => {
     setError(null);
+    setAskExport(false);
     // Story 38: the making of the file lives in `exportBackupNow`, so Home's warning can do it too.
     const { json, status } = await exportBackupNow({ includeApiKey: includeKey, shareTitle: t('backup.shareTitle') });
     setLastJson(json);
@@ -224,92 +281,121 @@ function DataSection() {
   };
 
   return (
-    <section className="stack settings-sub" aria-labelledby="data-h">
-      <h3 id="data-h">{t('settings.backup')}</h3>
-      <p className="small muted">{t('settings.dataNote')}</p>
-      <p className="small">
-        {lastBackup ? t('settings.lastBackup', { date: fmtDateTime(lastBackup) }) : t('settings.neverBackedUp')}
-      </p>
-      <p className="subtle">
-        {persisted === 'granted'
-          ? t('settings.storagePersisted')
-          : persisted === 'denied'
-            ? t('settings.storageNotPersisted')
-            : t('settings.storageUnknown')}
-      </p>
-      {usedBytes !== null && <p className="subtle num">{t('settings.storageUsed', { mb: formatMb(usedBytes) })}</p>}
-      <BootTimes />
-      {!isStandalone() && <p className="subtle">{t('install.body')}</p>}
-      <button type="button" className="btn btn-primary btn-block" onClick={() => void exportBackup()}>
-        <Icon name="download" /> {t('settings.export')}
-      </button>
-      <p className="small muted">{t37('data.backupNote')}</p>
-      {/* Story 37 (Part A): read the file back, so he can see the history is really in it. */}
-      <button type="button" className="btn btn-sm" data-testid="verify-backup" onClick={() => setChecked(lastJson !== null ? (() => { const r = checkBackup(lastJson); return 'error' in r ? 'bad' : r; })() : (storedCheck ?? 'none'))}>
-        {t37('data.verify')}
-      </button>
-      {checked === 'none' && <p className="small muted">{t37('data.verifyNone')}</p>}
-      {checked === 'bad' && <p className="small field-error" role="alert">{t37('data.verifyBad')}</p>}
-      {/* Story 39 (S-A1): a readable file import would still refuse is not a healthy backup. */}
-      {checked !== null && checked !== 'bad' && checked !== 'none' && checked.refused && (
-        <p className="small field-error" role="alert">{t37('data.verifyRefused', { reason: checked.refused })}</p>
-      )}
-      {checked !== null && checked !== 'bad' && checked !== 'none' && (
-        <>
-          <p className="small num" data-testid="verify-result">
-            {t37('data.verified', {
-              rows: checked.tables.reduce((n, x) => n + x.rows, 0),
-              tables: checked.tables.length,
-              from: checked.from ?? '-',
-              to: checked.to ?? '-',
-              schema: checked.schemaVersion ?? '-',
-            })}
-          </p>
-          {checked.missing.length > 0 && (
-            <p className="small field-error" role="alert">{t37('data.verifyMissing', { sections: checked.missing.join(', ') })}</p>
-          )}
-          {lastJson === null && <p className="small muted">{t37('data.verifyStale')}</p>}
-          {checked.newerFields.length > 0 && <p className="small muted">{t37('data.verifiedFields', { fields: checked.newerFields.join(', ') })}</p>}
-        </>
-      )}
-      <button type="button" className="btn btn-sm" data-testid="export-history-csv" onClick={() => void exportHistoryCsv()}>
-        {t37('data.csv')}
-      </button>
-      <p className="small muted">{t37('data.csvNote')}</p>
-      {persisted !== 'granted' && (
-        <>
-          <button type="button" className="btn btn-sm" data-testid="persist-retry" onClick={() => void requestPersistentStorage().then((v) => { setRetry(v); void setMeta(META.storagePersisted, v); })}>
-            {t37('data.retry')}
+    <>
+      {/* Tier 1: the two things this screen is for. */}
+      <section className="stack settings-sub" aria-labelledby="data-h">
+        <h3 id="data-h">{t('settings.backup')}</h3>
+        <p className="small muted">{t('settings.dataNote')}</p>
+        <p className="small">
+          {lastBackup ? t('settings.lastBackup', { date: fmtDateTime(lastBackup) }) : t('settings.neverBackedUp')}
+        </p>
+        <button type="button" className="btn btn-primary btn-block" onClick={() => setAskExport(true)}>
+          <Icon name="download" /> {t('settings.export')}
+        </button>
+        <p className="small muted">{t37('data.backupNote')}</p>
+        <label className="btn btn-secondary btn-block">
+          <Icon name="upload" /> {t('settings.import')}
+          <input
+            ref={fileRef}
+            type="file"
+            accept="application/json,.json"
+            className="visually-hidden"
+            onChange={(e) => void onFile(e.target.files?.[0])}
+          />
+        </label>
+        {error && (
+          <div className="banner banner-danger" role="alert">
+            <Icon name="warning" />
+            <span>{error}</span>
+          </div>
+        )}
+        {/* Plain text: this writes a file holding everything (D-020). */}
+        {askExport && (
+          <ConfirmDialog
+            title={t('settings.export')}
+            confirmLabel={t('settings.export')}
+            onCancel={() => setAskExport(false)}
+            onConfirm={() => void exportBackup()}
+            body={
+              <>
+                <p>{t('settings.exportBody')}</p>
+                <label className="checkbox-row small">
+                  <input type="checkbox" checked={includeKey} onChange={(e) => setIncludeKey(e.target.checked)} data-testid="export-include-key" />
+                  <span>{t('settings.exportIncludeKey')}</span>
+                </label>
+              </>
+            }
+          />
+        )}
+        {pending && <RestoreDialog parsed={pending} onClose={() => setPending(null)} onError={setError} />}
+      </section>
+
+      {/* Tier 2: bringing a past record in is a different job from keeping this one safe. */}
+      <section className="stack settings-sub" aria-labelledby="import-past-h">
+        <h3 id="import-past-h">{t('settings.importPast')}</h3>
+        <Suspense fallback={null}>
+          <ImportHistory unit={profileUnit} />
+          <ImportBody />
+        </Suspense>
+      </section>
+
+      {/* Tier 3: the checks and the numbers, behind the switch. */}
+      {extras.diagnostics && (
+        <section className="stack settings-sub" aria-labelledby="data-checks-h">
+          <h3 id="data-checks-h">{t('settings.dataChecks')}</h3>
+          {/* Story 37 (Part A): read the file back, so he can see the history is really in it. */}
+          <button type="button" className="btn btn-sm" data-testid="verify-backup" onClick={() => setChecked(lastJson !== null ? (() => { const r = checkBackup(lastJson); return 'error' in r ? 'bad' : r; })() : (storedCheck ?? 'none'))}>
+            {t37('data.verify')}
           </button>
-          {retry !== null && <p className="small">{t37(retry === 'granted' ? 'data.retryOk' : 'data.retryNo')}</p>}
-        </>
+          {checked === 'none' && <p className="small muted">{t37('data.verifyNone')}</p>}
+          {checked === 'bad' && <p className="small field-error" role="alert">{t37('data.verifyBad')}</p>}
+          {/* Story 39 (S-A1): a readable file import would still refuse is not a healthy backup. */}
+          {checked !== null && checked !== 'bad' && checked !== 'none' && checked.refused && (
+            <p className="small field-error" role="alert">{t37('data.verifyRefused', { reason: checked.refused })}</p>
+          )}
+          {checked !== null && checked !== 'bad' && checked !== 'none' && (
+            <>
+              <p className="small num" data-testid="verify-result">
+                {t37('data.verified', {
+                  rows: checked.tables.reduce((n, x) => n + x.rows, 0),
+                  tables: checked.tables.length,
+                  from: checked.from ?? '-',
+                  to: checked.to ?? '-',
+                  schema: checked.schemaVersion ?? '-',
+                })}
+              </p>
+              {checked.missing.length > 0 && (
+                <p className="small field-error" role="alert">{t37('data.verifyMissing', { sections: checked.missing.join(', ') })}</p>
+              )}
+              {lastJson === null && <p className="small muted">{t37('data.verifyStale')}</p>}
+              {checked.newerFields.length > 0 && <p className="small muted">{t37('data.verifiedFields', { fields: checked.newerFields.join(', ') })}</p>}
+            </>
+          )}
+          <button type="button" className="btn btn-sm" data-testid="export-history-csv" onClick={() => void exportHistoryCsv()}>
+            {t37('data.csv')}
+          </button>
+          <p className="small muted">{t37('data.csvNote')}</p>
+          <p className="subtle">
+            {persisted === 'granted'
+              ? t('settings.storagePersisted')
+              : persisted === 'denied'
+                ? t('settings.storageNotPersisted')
+                : t('settings.storageUnknown')}
+          </p>
+          {usedBytes !== null && <p className="subtle num">{t('settings.storageUsed', { mb: formatMb(usedBytes) })}</p>}
+          {persisted !== 'granted' && (
+            <>
+              <button type="button" className="btn btn-sm" data-testid="persist-retry" onClick={() => void requestPersistentStorage().then((v) => { setRetry(v); void setMeta(META.storagePersisted, v); })}>
+                {t37('data.retry')}
+              </button>
+              {retry !== null && <p className="small">{t37(retry === 'granted' ? 'data.retryOk' : 'data.retryNo')}</p>}
+            </>
+          )}
+          <BootTimes />
+          {!isStandalone() && <p className="subtle">{t('install.body')}</p>}
+        </section>
       )}
-      <label className="checkbox-row small">
-        <input type="checkbox" checked={includeKey} onChange={(e) => setIncludeKey(e.target.checked)} />
-        <span>{t('settings.exportIncludeKey')}</span>
-      </label>
-      <label className="btn btn-secondary btn-block">
-        <Icon name="upload" /> {t('settings.import')}
-        <input
-          ref={fileRef}
-          type="file"
-          accept="application/json,.json"
-          className="visually-hidden"
-          onChange={(e) => void onFile(e.target.files?.[0])}
-        />
-      </label>
-      {error && (
-        <div className="banner banner-danger" role="alert">
-          <Icon name="warning" />
-          <span>{error}</span>
-        </div>
-      )}
-      {pending && <RestoreDialog parsed={pending} onClose={() => setPending(null)} onError={setError} />}
-      <Suspense fallback={null}>
-        <ImportHistory unit={profileUnit} />
-        <ImportBody />
-      </Suspense>
-    </section>
+    </>
   );
 }
 
@@ -528,16 +614,8 @@ function UnitsSection() {
   return (
     <section className="stack settings-sub" aria-labelledby="units-h">
       <h3 id="units-h">{t('settings.units')}</h3>
-      <div className="field">
-        <span className="field-label">{t('settings.unitWeight')}</span>
-        <div className="segmented" role="radiogroup" aria-label={t('settings.unitWeight')}>
-          {(['lb', 'kg'] as const).map((w) => (
-            <button key={w} type="button" role="radio" aria-checked={u.weight === w} onClick={() => void updateProfile({ unitPrefs: { ...u, weight: w } })}>
-              {w}
-            </button>
-          ))}
-        </div>
-      </div>
+      {/* Story 40 (0.40.1): kg/lb has one control, the always-visible QuickBar switch (Story 31). */}
+      <p className="small muted">{t('settings.unitWeightNote', { unit: u.weight })}</p>
       <div className="field">
         <span className="field-label">{t('settings.unitHeight')}</span>
         <div className="segmented" role="radiogroup" aria-label={t('settings.unitHeight')}>

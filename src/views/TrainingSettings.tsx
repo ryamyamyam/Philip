@@ -73,7 +73,6 @@ export function TrainingSettings() {
           <Suspense fallback={null}>
             <NotificationSettings />
           </Suspense>
-          <KeepScreenOn program={program} />
           <Retest program={program} />
           <BarSettings program={program} />
           {extras.gyms && (
@@ -88,19 +87,6 @@ export function TrainingSettings() {
           <Danger program={program} sessions={sessions} />
         </>
       )}
-    </div>
-  );
-}
-
-/** Story 29 (D-052, item 12): the wake lock during workouts, on unless switched off. */
-function KeepScreenOn({ program }: { program: TrainingProgram }) {
-  return (
-    <div className="stack-sm">
-      <label className="review-item">
-        <input type="checkbox" checked={program.keepScreenOn !== false} onChange={(e) => void updateTrainingProgram({ keepScreenOn: e.target.checked })} />
-        <span>{t('training.keepScreenOn')}</span>
-      </label>
-      <p className="small muted">{t('training.keepScreenOnHint')}</p>
     </div>
   );
 }
@@ -198,7 +184,8 @@ function TrainingDays({ program }: { program: TrainingProgram }) {
 function Retest({ program }: { program: TrainingProgram }) {
   const toast = useToast();
   const [lift, setLift] = useState<LiftId>('squat');
-  const [unit, setUnit] = useState<PlateUnit>('kg');
+  /** Story 40 (0.40.1): one plate unit, the program's. A second switch here only set what he typed in. */
+  const unit: PlateUnit = program.bar.plateUnit;
   const [w, setW] = useState('');
   const [r, setR] = useState('');
   const kg = parseDecimal(w);
@@ -207,10 +194,7 @@ function Retest({ program }: { program: TrainingProgram }) {
   const tm = ok ? tmFromOneRm(epley(fromDisplay(kg, unit), reps)) : null;
   return (
     <div className="stack-sm">
-      <div className="setup-head">
-        <h3>{t('training.retest')}</h3>
-        <UnitSwitch value={unit} onChange={setUnit} label={t('setup.entryUnit')} />
-      </div>
+      <h3>{t('training.retest')}</h3>
       <p className="small muted">{t('training.retestHint')}</p>
       <div className="segmented segmented-sm" role="radiogroup" aria-label={t('training.lift')}>
         {LIFTS.map((l) => (

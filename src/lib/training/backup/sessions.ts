@@ -96,9 +96,14 @@ export function cycleBreak(x: unknown, path: string): CycleBreak {
     reentry,
     ...(o.confessed != null ? { confessed: { back: num(obj(o.confessed, `${path}.confessed`), 'back', path, 0, 100) } } : {}),
     createdAt: num(o, 'createdAt', path),
+    // Story 39 (W-A5, optional; schemaVersion stays 1).
+    ...(o.pendingTmPct != null ? { pendingTmPct: num(o, 'pendingTmPct', path, 0, 2) } : {}),
     undo: {
       deadline: isValidYmd(u.deadline) ? u.deadline : null,
       skippedIds: list(u.skippedIds ?? [], `${path}.undo.skippedIds`).filter((v): v is string => typeof v === 'string'),
+      // Story 39 (W-A6, optional): what this break itself changed.
+      ...(u.shiftDays != null ? { shiftDays: num(u, 'shiftDays', `${path}.undo`, -3650, 3650) } : {}),
+      ...(u.tmPct != null ? { tmPct: num(u, 'tmPct', `${path}.undo`, 0, 2) } : {}),
       tmBefore: list(u.tmBefore ?? [], `${path}.undo.tmBefore`).map((v, i) => {
         const t = obj(v, `${path}.undo.tmBefore[${i}]`);
         return { lift: oneOf(t, 'lift', LIFTS, path), tmKg: num(t, 'tmKg', path, 0, 1000) };

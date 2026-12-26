@@ -5,8 +5,8 @@
  */
 import { db, newId, type PhilipDB } from './db';
 import type { CycleRecord, TmRecord, WorkoutSession, YMD } from './types';
-import { todayYmd, toYmd } from '../lib/date';
-import { blockForCycle, LIFTS } from '../lib/training/program';
+import { addDays, daysBetween, todayYmd, toYmd } from '../lib/date';
+import { blockForCycle, LIFTS, type LiftId } from '../lib/training/program';
 import { tmsForCycle } from '../lib/training/progress';
 import { planDates, trainingDaysOrDefault } from '../lib/training/schedule';
 import { breakDays, doneSince, pb9For, shiftedDeadline, trainingDatesIn, UNDO_MS, type BreakActivity, type BreakChoice, type BreakRange, type CycleBreak } from '../lib/training/breaks';
@@ -51,12 +51,19 @@ type Ctx = NonNullable<Awaited<ReturnType<typeof current>>>;
 function skippedRefs(ctx: Ctx, r: BreakRange, today: YMD) {
   const { program, cycle, sessions } = ctx;
   const base = { trainingDays: program.trainingDays ?? null, sessions, cycle: cycle.index, weekDays: program.weekDays ?? null, order: program, breaks: cycle.breaks ?? [] };
+  /**
+   * Story 39 (W-B8): the workout he has open is not a workout he skipped. "Keep my dates" wrote a
+   * skipped row on every training date in the range, today's included, so confirming a break while a
+   * session was open marked that very session's day as missed under him.
+   */
+  const openDate = sessions.find((x) => x.status === 'in_progress')?.date ?? null;
+  const notOpen = <T extends { date: YMD }>(ps: T[]) => (openDate === null ? ps : ps.filter((p) => p.date !== openDate));
   if (r.end < today) {
     // Past: the sessions he would have done are the next ones in line, on the training days he missed.
     const dates = trainingDatesIn(r, program.trainingDays, program.weekDays);
-    return planDates({ ...base, today }).slice(0, dates.length).map((p, i) => ({ ...p, date: dates[i] ?? p.date }));
+    return notOpen(planDates({ ...base, today }).slice(0, dates.length).map((p, i) => ({ ...p, date: dates[i] ?? p.date })));
   }
-  return planDates({ ...base, today }).filter((p) => p.date >= r.start && p.date <= r.end);
+  return notOpen(planDates({ ...base, today }).filter((p) => p.date >= r.start && p.date <= r.end));
 }
 
 function previewFor(ctx: Ctx, raw: BreakInput, today: YMD): BreakPreview {
@@ -121,7 +128,13 @@ export async function logBreak(raw: BreakInput, database: PhilipDB = db, today: 
       }
     }
     const tmBefore: CycleBreak['undo']['tmBefore'] = [];
-    if (p.tmPct !== null) {
+    /**
+     * Story 39 (W-A5): a break that has not finished yet does not touch the training maxes now. The
+     * cut it earns is held on the record and applied by `applyDueBreaks` once the break is over, so the
+     * workouts he still has to do before leaving are ordered at full weight.
+     */
+    const cutDue = p.tmPct !== null && input.end < today;
+    if (p.tmPct !== null && cutDue) {
       const tms = tmsForCycle(await database.tmHistory.toArray(), cycle.index);
       for (const lift of LIFTS) {
         const tm = tms[lift];
@@ -139,7 +152,15 @@ export async function logBreak(raw: BreakInput, database: PhilipDB = db, today: 
       reentry: p.reentry,
       ...(p.back > 0 ? { confessed: { back: p.back } } : {}),
       createdAt: now,
-      undo: { deadline: cycle.goal.deadline ?? null, skippedIds, tmBefore },
+      ...(p.tmPct !== null && !cutDue ? { pendingTmPct: p.tmPct } : {}),
+      undo: {
+        deadline: cycle.goal.deadline ?? null,
+        skippedIds,
+        tmBefore,
+        // Story 39 (W-A6): what this break itself changed, so Undo can subtract exactly that.
+        ...(input.choice === 'shift' && p.deadlineTo && cycle.goal.deadline ? { shiftDays: daysBetween(cycle.goal.deadline, p.deadlineTo) } : {}),
+        ...(p.tmPct !== null && cutDue ? { tmPct: p.tmPct } : {}),
+      },
     };
     const goal = input.choice === 'shift' && p.deadlineTo ? { ...cycle.goal, deadline: p.deadlineTo } : cycle.goal;
     await database.cycles.put({ ...cycle, goal, breaks: [...(cycle.breaks ?? []), rec].sort((a, b) => (a.start < b.start ? -1 : 1)) } as CycleRecord);
@@ -158,12 +179,69 @@ export async function undoBreak(createdAt: number, database: PhilipDB = db, now 
       const s = await database.workoutSessions.get(id);
       if (s && s.status === 'skipped' && s.exercises.length === 0) await database.workoutSessions.delete(id);
     }
+    /**
+     * Story 39 (W-A6): put back what this break took, not the number it found. Writing the stored
+     * training max outright undid a newer break's cut along with this one's.
+     */
+    const tms = tmsForCycle(await database.tmHistory.toArray(), ctx.cycle.index);
     for (const t of b.undo.tmBefore) {
-      await database.tmHistory.add({ lift: t.lift, tmKg: t.tmKg, effectiveCycle: ctx.cycle.index, reason: 'undo', createdAt: now } as TmRecord);
+      const lift = t.lift as LiftId;
+      const pct = b.undo.tmPct;
+      const current = tms[lift];
+      const tmKg =
+        pct != null && current !== null && current !== undefined
+          ? Math.round((current + (t.tmKg - Math.round(t.tmKg * pct * 2) / 2)) * 100) / 100
+          : t.tmKg;
+      await database.tmHistory.add({ lift, tmKg, effectiveCycle: ctx.cycle.index, reason: 'undo', createdAt: now } as TmRecord);
     }
-    const goal = b.choice === 'shift' ? { ...ctx.cycle.goal, ...(b.undo.deadline ? { deadline: b.undo.deadline } : {}) } : ctx.cycle.goal;
+    /**
+     * Story 39 (W-A6): the deadline moves back by this break's own days. Restoring the date it found
+     * threw away a later break's shift -- undoing a week in March undid a week in May with it.
+     */
+    const shifted =
+      b.choice === 'shift' && b.undo.shiftDays != null && ctx.cycle.goal.deadline
+        ? addDays(ctx.cycle.goal.deadline, -b.undo.shiftDays)
+        : b.undo.deadline;
+    const goal = b.choice === 'shift' ? { ...ctx.cycle.goal, ...(shifted ? { deadline: shifted } : {}) } : ctx.cycle.goal;
     await database.cycles.put({ ...ctx.cycle, goal, breaks: (ctx.cycle.breaks ?? []).filter((x) => x.createdAt !== createdAt) });
     return true;
+  });
+}
+
+/**
+ * Story 39 (W-A5): applies the training-max cut of every break that has now finished.
+ *
+ * A break logged ahead of a trip keeps its cut on the record (`pendingTmPct`) so the workouts before
+ * the trip stay at full weight. This is what finally applies it, and it is called when the workout
+ * screen opens. Idempotent: the pending mark is cleared in the same write.
+ */
+export async function applyDueBreaks(database: PhilipDB = db, today: YMD = todayYmd(), now = Date.now()): Promise<number> {
+  return database.transaction('rw', [database.trainingProgram, database.cycles, database.workoutSessions, database.tmHistory], async () => {
+    const ctx = await current(database);
+    if (!ctx) return 0;
+    const breaks = ctx.cycle.breaks ?? [];
+    const due = breaks.filter((b) => b.pendingTmPct != null && b.end < today);
+    if (due.length === 0) return 0;
+    const next = [...breaks];
+    for (const b of due) {
+      const pct = b.pendingTmPct!;
+      const tms = tmsForCycle(await database.tmHistory.toArray(), ctx.cycle.index);
+      const tmBefore: CycleBreak['undo']['tmBefore'] = [];
+      for (const lift of LIFTS) {
+        const tm = tms[lift];
+        if (tm === null) continue;
+        tmBefore.push({ lift, tmKg: tm });
+        await database.tmHistory.add({ lift, tmKg: Math.round(tm * pct * 2) / 2, effectiveCycle: ctx.cycle.index, reason: 'adjust', createdAt: now } as TmRecord);
+      }
+      const i = next.findIndex((x) => x.createdAt === b.createdAt);
+      if (i >= 0) {
+        const { pendingTmPct: _p, ...rest } = next[i]!;
+        void _p;
+        next[i] = { ...rest, undo: { ...rest.undo, tmBefore, tmPct: pct } };
+      }
+    }
+    await database.cycles.put({ ...ctx.cycle, breaks: next });
+    return due.length;
   });
 }
 

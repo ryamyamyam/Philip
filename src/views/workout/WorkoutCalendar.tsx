@@ -294,7 +294,14 @@ function DayBox({
     setConfirm(null);
     if (!s) return;
     try {
+      const wasOpen = s.status === 'in_progress';
       await deleteWorkoutSession(s.id);
+      /**
+       * Story 39 (W-B3): deleting the open workout from the calendar clears the "still lifting?"
+       * reminder, as Discard does. Without it the Worker kept the schedule for a workout that no
+       * longer exists and asked him about it half an hour later.
+       */
+      if (wasOpen) void (await import('../../features/notifications/reminders')).workoutPing(null);
       toast(t('cal.deleted'));
     } catch (e) {
       toast(t(e instanceof LockedSessionError ? 'cal.locked' : 'error.generic'));
@@ -533,7 +540,16 @@ function previewFor(
     restBonusSec: cycle.restBonusSec ?? 0,
     ...(program.availability ? { budgetMin: program.availability.strengthMin } : {}),
   });
-  const top = plan.exercises[0]?.prescription.at(-1);
+  /**
+   * Story 39 (W-B1): the set the plan marks as the top set, not the last one written down. In the
+   * blocks whose main lift finishes on back-offs the last set is the lightest of the day, so the
+   * calendar showed 224 lb as the "Top set" on a day whose top set was 254 lb.
+   */
+  const work = (plan.exercises[0]?.prescription ?? []).filter((p) => p.kind !== 'warmup' && !p.timed);
+  const top =
+    work.find((p) => p.kind === 'amrap') ??
+    work.find((p) => p.kind === 'top') ??
+    work.reduce<(typeof work)[number] | undefined>((best, p) => (best === undefined || (p.kg ?? 0) > (best.kg ?? 0) ? p : best), undefined);
   return {
     minutes: plan.estMinutes,
     top: top?.kg != null ? t(top.kind === 'amrap' ? 'home.workout.topSetPlus' : 'home.workout.topSet', { weight: fmtIn(top.kg, unit), reps: top.repMax }) : null,

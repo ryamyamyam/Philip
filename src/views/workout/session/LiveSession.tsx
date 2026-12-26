@@ -5,7 +5,8 @@ import { useExtrasState } from '../../../features/extras/flags';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { DialogBar } from '../../../components/DialogBar';
 import { GymCharacter } from '../../../components/GymCharacter';
-import { allCoachNotes, applyCheckin, deleteWorkoutSession, META, sameSessionExercise, setDayOrder, setMeta, setNextLoad, setSlotChoice, updateProfile, updateTrainingProgram, updateWorkoutSession } from '../../../db/repo';
+import { db } from '../../../db/db';
+import { allCoachNotes, deleteWorkoutSession, META, sameSessionExercise, setDayOrder, setMeta, setNextLoad, setSlotChoice, updateProfile, updateTrainingProgram, updateWorkoutSession } from '../../../db/repo';
 import { exerciseHistory } from '../../../lib/coach/brief';
 import { useMeta, useProfile } from '../../../hooks/useData';
 import { roundingFor } from '../../../lib/playbook/loadContext';
@@ -215,7 +216,17 @@ export function LiveSession({
   const roundFor = (id: string) => roundingFor(id, program.weightUnit, bar).round;
   // Story 29 (D-052, item 4): every edit is a change applied to the stored session in one transaction,
   // matched by exercise (slot + exercise + continues), not by position; the day can be reordered.
-  const update = (change: (s: WorkoutSession) => WorkoutSession) => updateWorkoutSession(session.id, change);
+  /**
+   * Story 39 (W-A2): the last write, so anything that has to read the session as it is AFTER a tap can
+   * wait for it. The rest alert used to name the set he had just finished, because it was built from
+   * the session the screen was last rendered with.
+   */
+  const lastWrite = useRef<Promise<unknown>>(Promise.resolve());
+  const update = (change: (s: WorkoutSession) => WorkoutSession) => {
+    const p = updateWorkoutSession(session.id, change);
+    lastWrite.current = p;
+    return p;
+  };
   const updateEx = (ref: SessionExercise | undefined, change: (e: SessionExercise) => SessionExercise) => {
     if (!ref) return Promise.resolve(null);
     return update((s) => ({ ...s, exercises: s.exercises.map((e) => (sameSessionExercise(e, ref) ? change(e) : e)) }));
@@ -282,13 +293,20 @@ export function LiveSession({
     void setMeta(META.restTimer, null);
   });
   useAt(timesUp ? timesUp.shownAt + 15000 : null, () => setTimesUp(null));
-  // Leaving the session (finish, discard, back) cancels a pending alert.
-  const cancelRef = useRef(cancelAlert);
-  cancelRef.current = cancelAlert;
-  useEffect(() => () => cancelRef.current(), []);
+  /**
+   * Story 39 (W-A3): the alert is cancelled on skip, finish, discard and delete -- not on leaving the
+   * screen. Unmounting cancelled it, so stepping out to the calendar for a moment silently killed the
+   * rest alert he was waiting for, and the whole point of a push is that it arrives when the app is
+   * not in front of him.
+   */
 
   const next = nextSetLabel(session);
   const startRest = (sec: number) => {
+    /**
+     * Story 39 (W-B2): fixing an old log is not training. It used to start a rest timer and schedule
+     * an alert, so correcting last Tuesday's workout set a countdown running and pushed a reminder.
+     */
+    if (session.editing) return;
     const ends = Date.now() + sec * 1000;
     setRestDur(sec);
     setRestEnds(ends);
@@ -296,10 +314,23 @@ export function LiveSession({
     void setMeta(META.restTimer, { sessionId: session.id, endsAt: ends, durSec: sec, index: restOf.current } satisfies StoredRest);
     if (iphoneTimer) startIphoneTimer(sec, timerName);
     if (push && alertSub) {
-      const body = next ? t('session.timesUpNextBody', { name: next.name, n: next.n }) : '';
       alertPending.current = true;
-      // Story 23: the push comes 10 s before the end (reminders chunk, loaded on demand).
-      void reminders().then((m) => m.scheduleRest(push, alertSub, ends, next, t('session.timesUp'), body));
+      /**
+       * Story 39 (W-A2): the next set is worked out from the session as it is after the tap, not from
+       * the copy this render closed over -- which still had the set he had just finished as the next
+       * one, so the alert said "Next: set 3" about the set he had done.
+       */
+      void (async () => {
+        await lastWrite.current.catch(() => undefined);
+        const fresh = (await db.workoutSessions.get(session.id)) ?? session;
+        const n = nextSetLabel(fresh);
+        const body = n ? t('session.timesUpNextBody', { name: n.name, n: n.n }) : '';
+        const m = await reminders();
+        // Story 39 (W-A3): a cancel that arrived while this was in flight wins.
+        if (!alertPending.current) return;
+        await m.scheduleRest(push, alertSub, ends, n, t('session.timesUp'), body);
+        if (!alertPending.current) await cancelRestAlert(push, alertSub);
+      })();
     }
   };
   /**
@@ -343,6 +374,9 @@ export function LiveSession({
       setRestDur(storedRest.durSec);
       setRestEnds(storedRest.endsAt);
       restOf.current = storedRest.index;
+      // Story 39 (W-A3): the alert the Worker is holding belongs to this rest, so Skip can cancel it
+      // after a restart. Without this the flag came back false and Skip left the push to arrive.
+      alertPending.current = true;
       return;
     }
     if (Date.now() - storedRest.endsAt < REST_BACK_MS) setTimesUp({ endedAt: storedRest.endsAt, shownAt: Date.now() });
@@ -567,22 +601,38 @@ export function LiveSession({
     const { exercise, laterRestSec } = mergeOptions(picked.filter((o) => o.id !== 'swapEasier'));
     // Story 27 (OBS-42E6EF): the weight from his note is also what this set's log says.
     const said = picked.find((o) => o.id === 'noteLoad')?.change.setKg;
+    /**
+     * Story 39 (W-A4): the picked options are applied to the stored row, not to the whole session as
+     * this screen last rendered it. `applyCheckin` wrote the screen's copy back wholesale, so reps
+     * typed between opening the options and tapping Apply were overwritten by the copy from before
+     * them. Only the exercises the options touch change, on whatever the row says now.
+     */
     if (said !== undefined) {
-      const fixed = { ...ex, actual: ex.actual.map((a) => (a.order === pending.order ? { ...a, kg: said } : a)) };
-      const next = applyTodayChange(fixed, exercise, bar, program.weightUnit);
-      void applyCheckin({ ...session, exercises: session.exercises.map((e, i) => (i === pending.index ? next : e)) });
+      void update((s) => ({
+        ...s,
+        exercises: s.exercises.map((e, i) => {
+          if (i !== pending.index) return e;
+          const fixed = { ...e, actual: e.actual.map((a) => (a.order === pending.order ? { ...a, kg: said } : a)) };
+          return applyTodayChange(fixed, exercise, bar, program.weightUnit);
+        }),
+      }));
       setPending(null);
       return;
     }
-    const next = isNoChange(exercise) ? ex : applyTodayChange(ex, exercise, bar, program.weightUnit);
-    const exercises = addLaterRest(
-      session.exercises.map((e, i) => (i === pending.index ? next : e)),
-      pending.index,
-      laterRestSec,
-      bar,
-      program.weightUnit,
-    );
-    void applyCheckin({ ...session, exercises });
+    void update((s) => {
+      const atIndex = s.exercises[pending.index];
+      const next = !atIndex || isNoChange(exercise) ? atIndex : applyTodayChange(atIndex, exercise, bar, program.weightUnit);
+      return {
+        ...s,
+        exercises: addLaterRest(
+          s.exercises.map((e, i) => (i === pending.index && next ? next : e)),
+          pending.index,
+          laterRestSec,
+          bar,
+          program.weightUnit,
+        ),
+      };
+    });
     setPending(null);
   };
 

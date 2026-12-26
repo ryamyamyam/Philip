@@ -1,0 +1,178 @@
+/**
+ * Story 39 (0.39.4): the workout points from the outside check of 0.37.5. Figures invented.
+ */
+import { describe, expect, it } from 'vitest';
+import { freshDb } from '../test/helpers';
+import { applyDueBreaks, logBreak, undoBreak } from './breakRepo';
+import { deleteWorkoutSession } from './repo';
+import { gapToAsk } from '../lib/training/breaks';
+import { workoutCardState } from '../lib/training/progress';
+import type { PhilipDB } from './db';
+import type { CycleRecord, TrainingProgram, WorkoutSession } from './types';
+
+const PROGRAM: TrainingProgram = {
+  id: 'me',
+  startedAt: Date.UTC(2001, 0, 1),
+  bar: { barKg: 20, plateUnit: 'kg', plates: [20, 10, 5] },
+  weightUnit: 'kg',
+  unavailableEquipment: [],
+  currentCycle: 1,
+  trainingDays: [1, 3, 5],
+  createdAt: 1,
+  updatedAt: 1,
+};
+
+const CYCLE: CycleRecord = {
+  index: 1,
+  block: 'A',
+  startedAt: Date.UTC(2001, 0, 1),
+  phase: 'gain',
+  tms: { squat: 11, bench: 12, rdl: 13, ohp: 14 },
+  goal: { startWeightKg: 80, startBfPct: null, endWeightKg: 84, weeklyRatePct: 0.5, bfLinePct: null, source: 'philip', targetPlanId: null, deadline: '2001-03-01' },
+};
+
+const session = (over: Partial<WorkoutSession> = {}): WorkoutSession => ({
+  id: 'made-up-session',
+  date: '2001-01-08',
+  cycle: 1,
+  block: 'A',
+  week: 1,
+  day: 1,
+  status: 'done',
+  estMinutes: 60,
+  startedAt: 1,
+  finishedAt: 2,
+  exercises: [],
+  ...over,
+});
+
+const setUp = async (db: PhilipDB, cycle: Partial<CycleRecord> = {}) => {
+  await db.trainingProgram.put(PROGRAM);
+  await db.cycles.put({ ...CYCLE, ...cycle });
+  for (const lift of ['squat', 'bench', 'rdl', 'ohp'] as const) {
+    await db.tmHistory.add({ lift, tmKg: CYCLE.tms[lift], effectiveCycle: 1, reason: 'setup', createdAt: 1 });
+  }
+};
+
+describe('W-A1: an own workout can be discarded while a cycle runs', () => {
+  it('deletes one, although it sits on cycle 0', async () => {
+    const a = await freshDb();
+    await setUp(a);
+    await a.workoutSessions.put(session({ id: 'own-one', cycle: 0, own: true, status: 'in_progress', finishedAt: null }));
+    await deleteWorkoutSession('own-one', a);
+    expect(await a.workoutSessions.get('own-one')).toBeUndefined();
+  });
+
+  it('deletes a planned workout left open through a reset, whose cycle is gone', async () => {
+    const a = await freshDb();
+    await setUp(a);
+    await a.workoutSessions.put(session({ id: 'orphan', cycle: 1, status: 'in_progress', finishedAt: null }));
+    await a.trainingProgram.put({ ...PROGRAM, currentCycle: 2 });
+    await deleteWorkoutSession('orphan', a);
+    expect(await a.workoutSessions.get('orphan')).toBeUndefined();
+  });
+
+  it('still refuses a finished log from a cycle that has moved on', async () => {
+    const a = await freshDb();
+    await setUp(a);
+    await a.workoutSessions.put(session({ id: 'old-done', cycle: 1, status: 'done' }));
+    await a.trainingProgram.put({ ...PROGRAM, currentCycle: 2 });
+    await expect(deleteWorkoutSession('old-done', a)).rejects.toThrow();
+  });
+});
+
+describe('W-A5: a break still to come does not lower the training maxes yet', () => {
+  const future = { start: '2001-02-01' as const, end: '2001-03-05' as const, activity: 'none' as const, choice: 'shift' as const };
+
+  it('holds the cut until the break is over', async () => {
+    const a = await freshDb();
+    await setUp(a);
+    const before = (await a.tmHistory.toArray()).length;
+    await logBreak(future, a, '2001-01-20');
+    // Nothing new in the training-max history: the workouts before the trip stay at full weight.
+    expect((await a.tmHistory.toArray()).length).toBe(before);
+    const rec = (await a.cycles.get(1))!.breaks![0]!;
+    expect(rec.pendingTmPct).toBeGreaterThan(0);
+  });
+
+  it('applies it once the break has ended', async () => {
+    const a = await freshDb();
+    await setUp(a);
+    await logBreak(future, a, '2001-01-20');
+    const before = (await a.tmHistory.toArray()).length;
+    expect(await applyDueBreaks(a, '2001-03-06')).toBe(1);
+    expect((await a.tmHistory.toArray()).length).toBeGreaterThan(before);
+    expect((await a.cycles.get(1))!.breaks![0]!.pendingTmPct).toBeUndefined();
+  });
+
+  it('does nothing twice over', async () => {
+    const a = await freshDb();
+    await setUp(a);
+    await logBreak(future, a, '2001-01-20');
+    await applyDueBreaks(a, '2001-03-06');
+    expect(await applyDueBreaks(a, '2001-03-07')).toBe(0);
+  });
+});
+
+describe('W-A6: undoing one break leaves another one alone', () => {
+  it('subtracts its own days rather than restoring the date it found', async () => {
+    const a = await freshDb();
+    await setUp(a);
+    const first = await logBreak({ start: '2001-01-10', end: '2001-01-17', activity: 'none', choice: 'shift' }, a, '2001-01-18', 1000);
+    const afterFirst = (await a.cycles.get(1))!.goal.deadline!;
+    await logBreak({ start: '2001-01-20', end: '2001-01-27', activity: 'none', choice: 'shift' }, a, '2001-01-28', 2000);
+    const afterSecond = (await a.cycles.get(1))!.goal.deadline!;
+    expect(afterSecond > afterFirst).toBe(true);
+
+    expect(await undoBreak(first!.createdAt, a, 1000)).toBe(true);
+    const afterUndo = (await a.cycles.get(1))!.goal.deadline!;
+    // The second break's shift survives: the date went back by the first break's days only.
+    expect(afterUndo > CYCLE.goal.deadline!).toBe(true);
+    expect(afterUndo < afterSecond).toBe(true);
+  });
+});
+
+describe('W-B5: a gap never starts inside a break already logged', () => {
+  it('starts the day after the break', () => {
+    const got = gapToAsk({
+      cycleStart: '2001-01-01',
+      today: '2001-01-20',
+      sessions: [session({ date: '2001-01-02' })],
+      trainingDays: [1, 3, 5],
+      weekDays: null,
+      breaks: [{ start: '2001-01-03', end: '2001-01-10' }],
+    });
+    expect(got?.start).toBe('2001-01-11');
+  });
+});
+
+describe('W-B6 and W-B7: what counts as today\'s workout', () => {
+  it('an own workout done today does not hide the planned one', () => {
+    const state = workoutCardState(PROGRAM, [session({ date: '2001-01-08', cycle: 0, own: true })], '2001-01-08');
+    expect(state.kind).not.toBe('doneToday');
+  });
+
+  it('a planned workout done today still does', () => {
+    const state = workoutCardState(PROGRAM, [session({ date: '2001-01-08' })], '2001-01-08');
+    expect(state.kind).toBe('doneToday');
+  });
+
+  it('the next date after one done today steps over time away', () => {
+    const away = [{ start: '2001-01-09', end: '2001-01-20' }];
+    const state = workoutCardState(PROGRAM, [session({ date: '2001-01-08' })], '2001-01-08', away);
+    expect(state.kind).toBe('doneToday');
+    if (state.kind === 'doneToday' && state.nextDate) expect(state.nextDate > '2001-01-20').toBe(true);
+  });
+});
+
+describe('W-B8: confirming a break does not mark the open workout as skipped', () => {
+  it('leaves the open session\'s day out', async () => {
+    const a = await freshDb();
+    await setUp(a);
+    await a.workoutSessions.put(session({ id: 'open-now', date: '2001-01-10', status: 'in_progress', finishedAt: null }));
+    await logBreak({ start: '2001-01-10', end: '2001-01-14', activity: 'none', choice: 'keep' }, a, '2001-01-10');
+    const skipped = (await a.workoutSessions.toArray()).filter((s) => s.status === 'skipped');
+    expect(skipped.some((s) => s.date === '2001-01-10')).toBe(false);
+    expect((await a.workoutSessions.get('open-now'))!.status).toBe('in_progress');
+  });
+});

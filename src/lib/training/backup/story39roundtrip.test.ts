@@ -140,7 +140,8 @@ const brk = allOf<CycleBreak>({
   reentry: { sessions: 2, loadPct: 0.9, volume: 0.7 },
   createdAt: 1_000_000,
   confessed: { back: 2 },
-  undo: { deadline: '2001-01-09', skippedIds: ['made-up-session'], tmBefore: [{ lift: 'squat', tmKg: 11.5 }] },
+  pendingTmPct: 0.9,
+  undo: { deadline: '2001-01-09', skippedIds: ['made-up-session'], tmBefore: [{ lift: 'squat', tmKg: 11.5 }], shiftDays: 7, tmPct: 0.9 },
 });
 
 const cycle = allOf<CycleRecord>({

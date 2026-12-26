@@ -38,8 +38,28 @@ export interface CycleBreak extends BreakRange {
    * change: the workouts he did since count as the PB-9.1 re-entry. `back` = workouts done since.
    */
   confessed?: { back: number };
-  /** What confirming changed, so Undo (24 h) can put it back. */
-  undo: { deadline: YMD | null; skippedIds: string[]; tmBefore: { lift: string; tmKg: number }[] };
+  /**
+   * Story 39 (W-A5): a break still to come carries its training-max cut here instead of having it
+   * applied the day it was logged. Logging a trip four weeks ahead used to drop the training maxes at
+   * once, so every workout between now and the trip was lighter than it should have been. Cleared when
+   * the cut is applied, after the break ends.
+   */
+  pendingTmPct?: number;
+  /**
+   * What confirming changed, so Undo (24 h) can put it back.
+   *
+   * Story 39 (W-A6): `shiftDays` and `tmPct` are what THIS break changed, rather than the state it
+   * found. Undo used to restore the stored deadline and the stored training maxes outright, so undoing
+   * an older break also wiped a newer one's shift. Absent on breaks logged before Story 39, which fall
+   * back to the old behaviour.
+   */
+  undo: {
+    deadline: YMD | null;
+    skippedIds: string[];
+    tmBefore: { lift: string; tmKg: number }[];
+    shiftDays?: number;
+    tmPct?: number;
+  };
 }
 
 export const UNDO_MS = 24 * 60 * 60 * 1000;
@@ -99,7 +119,15 @@ export interface GapInput {
 export function gapToAsk(i: GapInput): BreakRange | null {
   if (!i.cycleStart) return null;
   const last = i.sessions.filter((s) => s.date < i.today).reduce<YMD | null>((m, s) => (m === null || s.date > m ? s.date : m), null);
-  const from = last && last >= i.cycleStart ? addDays(last, 1) : i.cycleStart;
+  let from = last && last >= i.cycleStart ? addDays(last, 1) : i.cycleStart;
+  /**
+   * Story 39 (W-B5): a gap never starts inside a break he has already logged. It could, and the form
+   * then refused the very dates the prompt had offered -- "Were you away?" suggesting a range, and
+   * "Time away" rejecting it as overlapping. The loop handles breaks that run into each other.
+   */
+  for (const b of [...(i.breaks ?? [])].sort((a, b2) => (a.start < b2.start ? -1 : 1))) {
+    if (b.start <= from && b.end >= from) from = addDays(b.end, 1);
+  }
   const to = addDays(i.today, -1);
   if (to < from || breakDays({ start: from, end: to }) < PB_BREAK.askAfterDays) return null;
   if (i.dismissedFrom === from || (i.dismissedAll ?? []).includes(from)) return null;

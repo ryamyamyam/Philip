@@ -160,11 +160,17 @@ export function workoutCardState(
   const open = inProgress(sessions);
   if (open) return { kind: 'resume', session: open };
   const next = nextSessionRef(sessions, program.currentCycle, program);
+  /**
+   * Story 39 (W-B7): only a planned workout counts as today's workout. An own-menu session sits
+   * outside the program, so logging one and switching back to the plan hid the planned workout for
+   * that day behind a "done today" card -- the plan's own session was still waiting to be done.
+   */
   const doneToday = sessions
-    .filter((s) => s.date === today && s.status === 'done')
+    .filter((s) => s.date === today && s.status === 'done' && !s.own)
     .sort((a, b) => (b.finishedAt ?? b.startedAt) - (a.finishedAt ?? a.startedAt))[0];
   if (doneToday) {
-    const planned = planDates({ today, trainingDays: program.trainingDays, sessions, cycle: program.currentCycle, weekDays: program.weekDays ?? null, order: program });
+    // Story 39 (W-B6): time away reaches this branch too, or "next" lands inside a break.
+    const planned = planDates({ today, trainingDays: program.trainingDays, sessions, cycle: program.currentCycle, weekDays: program.weekDays ?? null, order: program, breaks: breaks ?? [] });
     return { kind: 'doneToday', session: doneToday, next, nextDate: planned[0]?.date ?? null, cycleDone: next === null };
   }
   if (!next) return { kind: 'cycleDone', cycle: program.currentCycle };

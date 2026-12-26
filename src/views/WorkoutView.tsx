@@ -1,4 +1,4 @@
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useExtras } from '../features/extras/flags';
 import { CornerButton } from '../components/CornerButton';
 import { DialogBar } from '../components/DialogBar';
@@ -22,6 +22,7 @@ import { useUI } from '../ui';
 import { SessionView } from './workout/SessionView';
 import { SetupView } from './workout/SetupView';
 import { gapToAsk, pastGaps } from '../lib/training/breaks';
+import { applyDueBreaks } from '../db/breakRepo';
 import { deloadQuestion } from '../lib/training/deload';
 import { canUndoSkip } from '../db/deloadRepo';
 import { toYmd } from '../lib/date';
@@ -52,6 +53,14 @@ export default function WorkoutView({ plan = false }: { plan?: boolean }) {
   const extras = useExtras();
   // Owner feedback (Nov 5): Workout opens on a calendar; today's session is one tap away.
   const [inSession, setInSession] = useState(false);
+  /**
+   * Story 39 (W-A5): a break logged ahead of a trip holds its training-max cut until the trip is over,
+   * so the workouts before it stay at full weight. This is where the cut finally lands. Idempotent, and
+   * a no-op when nothing is due.
+   */
+  useEffect(() => {
+    void applyDueBreaks();
+  }, []);
   // Story 6 §2: the cycle briefing can open on a day whose workout is already done (no training today).
   const [briefingOpen, setBriefingOpen] = useState(false);
   const [justFinished, setJustFinished] = useState(false);

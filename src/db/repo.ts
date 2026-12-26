@@ -980,8 +980,23 @@ export class OpenSessionError extends Error {
 /** Undo what a session's review/report applied; shared by delete and reopen. Runs inside their transaction. */
 async function undoSessionChanges(session: WorkoutSession, database: PhilipDB): Promise<void> {
   const id = session.id;
+  /**
+   * Story 39 (W-A1): an own workout ("My own menu") sits outside the program on cycle 0, so "is this
+   * the running cycle's log?" could never be true for it and discarding or deleting one was refused
+   * for as long as a cycle ran. It applies nothing to a cycle, so it has nothing here to undo.
+   */
+  if (session.own) return;
   const program = await database.trainingProgram.get('me');
-  if (!program || session.cycle !== program.currentCycle) throw new LockedSessionError();
+  if (!program) throw new LockedSessionError();
+  if (session.cycle !== program.currentCycle) {
+    /**
+     * Story 39 (W-A1): a planned workout left open through Reset program belongs to a cycle that no
+     * longer exists. Nothing has been applied from it -- a review only runs at Finish -- so there is
+     * nothing to undo and no reason to refuse the discard that gets it off his screen.
+     */
+    if (session.status === 'in_progress') return;
+    throw new LockedSessionError();
+  }
   const applied = session.reviewApplied;
   if (applied) {
     const records = await database.tmHistory.toArray();

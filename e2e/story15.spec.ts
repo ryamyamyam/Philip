@@ -115,14 +115,16 @@ test('no Philip connection: the app’s draft, tick, Looks good → final plan �
 
   /**
    * Story 39 (G-B12): a row that changes nothing is not offered at all, so there is no cardio row here
-   * to untick -- its minutes are the same before and after. The assertion below still holds: nothing
-   * about the incline walk reaches the final plan.
+   * to untick -- its minutes are the same before and after. Unticking it used to drop the incline walk
+   * from the final plan's wording, which read as a change when there was none; the end state was the
+   * same either way, because applying "15 min" over 15 min does nothing.
    */
   await expect(s.getByRole('checkbox', { name: /Incline walk|Cardio/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Looks good' }).click();
   await expect(s).toContainText('Final plan');
   await expect(s).toContainText('kcal a day');
-  await expect(s).not.toContainText('min incline walk');
+  // The final plan is the whole plan, not a list of changes, so the unchanged cardio is still in it.
+  await expect(s).toContainText('min incline walk');
   await shot(page, '3-final');
   await page.getByRole('button', { name: 'Yes, confirm' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Your nutrition and training goals are updated.' })).toBeVisible();

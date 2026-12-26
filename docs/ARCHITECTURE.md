@@ -47,16 +47,41 @@ src/
 
 ## Navigation
 
-**Story 5 (T-011):** the app opens on **Home** (`#/home`). Tab bar: Home · Progress · Settings. The former Today screen is the **Meal log** (`#/meals`), entered from Home's Meal log cartridge (always on today's date); **Workout** is `#/workout` and `#/workout/plan`. `#/today` and `#/history` redirect to `#/meals`; empty or unknown hashes go to Home. Philip's tour starts on Home and walks into the Meal log (`TourStep.screen`). The notes below predate Story 5 where they mention the Today tab.
+The app opens on **Home** (`#/home`). Tab bar: Home · Progress · Settings (Story 5, T-011). Meal log,
+Workout and Talk to Philip are entered from inside, not from the bar; `#/targets` is a sub-page of
+Settings. Hash routing, so GitHub Pages needs no rewrites (`hooks/useRoute.ts`). `#/today` and
+`#/history` redirect to `#/meals` with `history.replaceState`; empty or unknown hashes go to Home.
+Tapping the Meal log always resets the date to today (UX-2). Philip's tour starts on Home and walks
+into the Meal log (`TourStep.screen`).
 
-| Tab | Route | Content |
+| Route | Tab shown | Content |
 |---|---|---|
-| Today | `#/today` | First screen. Date heading (‹ › and picker for past days) + one card: kcal eaten/left with a bar, P/F/C eaten / target / left with bars (`lib/remaining.ts`); **Choose photo** (camera or library on iOS) and **Enter yourself** (toggles the inline `AddPanel`) on the bottom control deck (D-022); the day's foods grouped by meal (tap to edit, swipe to move/delete); optional “What should I eat?” |
-| Progress | `#/progress` | Weight only: on track / ahead / behind (`lib/weight.ts#weightProgress`), actual-vs-plan chart, weigh-in form, collapsed history with delete + Undo |
-| Settings | `#/settings` | Targets & body stats link, data, Gemini, units, QA & Feedback, danger zone |
-| (page) | `#/targets` | Settings › Targets & body stats: current targets, calculator, manual, weekly plan, adherence, history. Tab bar highlights Settings. |
+| `#/home` | Home | Two cartridges -- Meal log (kcal left, protein, meter) and Workout (today's session, rest day, deload) -- the phase chip, this cycle's goal line or the Strength board (extra), and one line from Philip. `lib/homeSlot.ts` decides which question the line and its button both ask: goal, calorie check-in, time away, backup, then whatever the day holds (D-061). |
+| `#/meals` | Home | "What's left" card, photo (1-6 of one meal) and Enter yourself on the control deck, up to two usual meals, then the day's foods grouped by meal (tap to edit, swipe to move, copy or delete). `‹ ›`, swipe or the picker for past days. |
+| `#/meals/type` | Home | Enter yourself as its own page, keyboard up, suggestions from past foods and saved meals (Story 27). |
+| `#/workout` | Home | Calendar with planned days, done stamps and deload in blue; setup or the cycle briefing when one is due; today's session (start screen, live log, finish summary); "Were you away?", the deload question, own-menu mode. |
+| `#/workout/plan` | Home | The cycle laid out (`PlanView`). |
+| `#/progress` | Progress | Four collapsible groups: Body (pace, chart, weigh-in, tape, figure, history), Strength (Big 4 PR charts, Log a PR, strength date), Goals, and Progress estimation (extra). |
+| `#/settings` | Settings | Seven collapsible groups: Extra features, Meal log, Workout, Philip & AI, App, Help & feedback, Your data. |
+| `#/targets` | Settings | Daily nutrition targets: current, calculator, manual, weekly plan, adherence, target history. |
+| `#/ask` | Home | Talk to Philip: the full brief, week/month/long-term check-ins, Update goals. |
 
-Old routes redirect with `history.replaceState`: `#/history` and `#/meals` → `#/today`. Tapping the Today tab always resets the date to today.
+**Collapsible groups (Story 18, D-041; Story 40).** Progress and Settings use one `CollapsibleGroup`:
+closed until tapped, open while the app runs (`lib/settingsGroups.ts`, not stored). Each carries a
+live `summary` line in its header, so a closed group still answers its own question. The summary
+renders outside the `lazy` gate and may not pull a lazy chunk in, so Strength and Progress estimation
+have none.
+
+**Sheets.** One at a time: the `SheetState` union in `ui.tsx`, rendered by `views/SheetHost.tsx`. A new
+sheet is a new union member plus a `SheetHost` case. `why` is one door for both explainers -- Story
+14's "Why this plan" and Story 37's "Why isn't this moving?" -- as tabs, with `section` choosing which
+opens (Story 40). Philip's Playbook keeps its own sheet: it runs the one-time playbook update rather
+than explaining anything.
+
+**Extra features (Story 28, D-051).** Six device-only switches in Settings (`features/extras/flags.ts`,
+meta `extras`, not in backups), all off by default: `strengthBoard`, `gyms`, `planTools`,
+`measurements`, `calibration`, `diagnostics`. Off only hides screens and buttons; data, history and the
+engine's defaults are untouched.
 
 ### Logging flow (Story 3, updated Nov 2026)
 Today → Choose photo (camera or library; D-022) → analyzing (PhotoSheet) → **Review** → Save to {meal}. **Enter yourself** reveals an inline panel on Today (`AddPanel` in `views/AddSheet.tsx`): an autofocused text box, saved meals, and “Type the numbers”. The Add food sheet (`AddSheet`, photo buttons + the same `AddPanel`) remains for Meals. The Log food button was removed (D-017). Every path ends in the Review sheet (meal picker, compact rows: name + grams, nutrition rescales with grams, “Edit nutrition” for direct macro edits, add/remove rows, optional “Also save as a meal”). Saving shows “N kcal logged to {meal}” with Undo. My Foods / recents / favorites and the Claude handoff button were removed from the log sheet (the handoff remains on photo-analysis errors); saved foods stay in the database and backups and still prefill typed text without a key.

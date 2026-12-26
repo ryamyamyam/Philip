@@ -76,7 +76,9 @@ Still owed: **14** renders from Blender (the grid is 5 FFMI x 6 FMI = 30, `publi
 commit as the images), device verification below, the `manualChunks` vendor split for the 500 kB raw
 warning (the gzip budget is the real gate and it passes at 171.3/177).
 
-## Story 38 (0.37.6, D-062) - shipped 2026-12-26
+## Story 38 (0.37.6, D-062) - purged git history, cycle-aware training-max bank, import-triggered backup nudge, honest backup check, one "Back up now"
+
+Shipped 2026-12-26.
 
 "Clean history, proven on the phone." Part A done and live: the repo was rewritten to drop about
 21 MB of working files, including his training-history CSV, and the commit hashes the docs cite were

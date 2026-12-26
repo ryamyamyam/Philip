@@ -1080,7 +1080,21 @@ line in the review list (F-B17).
 A Chromium and WebKit run on the Mac: the first one found seventeen failures, all of them specs that
 named a string this story renamed, plus `backup.spec.ts` asking for a Merge-or-Replace radio that S-A4
 removes when the phone is empty, and `buttons.spec.ts`'s `ALLOW` entry keyed on the CSV button's old
-label. Those are updated here. **A Worker deploy for W-B4**: the rest timer was deleted before the
+label. Those are updated here.
+
+The second run left five, and **one of them was the app**: G-A3 skipped its own check when the newest
+weigh-in was on the date being written, so retyping today's 89.8 as 86 went straight in -- the same
+mistyped number the point is about, moving the trend exactly as far. The guard had been written as "a
+different day from the last one", which quietly excused the correction case; it now measures against the
+newest weigh-in on or before the date, today's own included, since the value being replaced is the right
+thing to compare with (`farOffFrom`). The other four were specs again: three tapped "Send" on the
+Enter-yourself page, where F-B16 put a word on the arrow, and one unticked a cardio row that G-B12 no
+longer draws because its minutes do not change.
+
+That is the second time in this story a guard written as "only on a different day" turned out to excuse
+the very case the point was about. The first was W-B8's open session.
+
+**A Worker deploy for W-B4**: the rest timer was deleted before the
 send, so the retry its own thrown 5xx asks for found nothing and a push service having a bad minute
 swallowed the alert. `RestTimer` now sends through `this.push`, as `Reminders` already did, so a test
 can stand in for the service.

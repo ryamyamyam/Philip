@@ -35,6 +35,7 @@ export const DEFAULT_REMINDERS: ReminderSettings = {
 };
 
 const getMeta = async <T>(key: string): Promise<T | null> => ((await db.meta.get(key))?.value as T | undefined) ?? null;
+const setMeta = async (key: string, value: unknown): Promise<void> => void (await db.meta.put({ key, value }));
 
 export async function readReminders(): Promise<ReminderSettings> {
   const s = await getMeta<Partial<ReminderSettings>>(REMINDERS_KEY);
@@ -122,11 +123,50 @@ export async function healAndResync(): Promise<boolean> {
   return resyncReminders();
 }
 
-/** A meal was logged (any entry for that meal on that date). Snacks don't count. */
+/** Meals logged while offline, waiting to be told to the Worker (Story 39, F-B10). */
+const PENDING_MEALS_KEY = 'reminderMealsPending';
+
+/**
+ * A meal was logged (any entry for that meal on that date). Snacks don't count.
+ *
+ * Story 39 (F-B10): logging a meal with no connection left the Worker believing he had not eaten, so
+ * the reminder -- and the teasing follow-up an hour later -- arrived for a meal already in the log.
+ * A meal the Worker could not be told about is kept and sent on the next chance.
+ */
 export async function mealLogged(date: string, meal: string): Promise<void> {
   if (!(MEALS as readonly string[]).includes(meal)) return;
   const sub = await getMeta<StoredSubscription>(SUB_KEY);
-  if (sub) await call('/reminders/meal', 'POST', { endpoint: sub.endpoint, date, meal });
+  if (!sub) return;
+  const ok = await call('/reminders/meal', 'POST', { endpoint: sub.endpoint, date, meal });
+  if (!ok) await rememberPendingMeal(date, meal);
+  else void flushPendingMeals();
+}
+
+async function rememberPendingMeal(date: string, meal: string): Promise<void> {
+  const pending = (await getMeta<{ date: string; meal: string }[]>(PENDING_MEALS_KEY)) ?? [];
+  if (pending.some((p) => p.date === date && p.meal === meal)) return;
+  // Only today's and yesterday's are worth telling: an older one no longer has a reminder waiting.
+  await setMeta(PENDING_MEALS_KEY, [...pending, { date, meal }].slice(-12));
+}
+
+/**
+ * Story 39 (F-B10): tells the Worker about the meals logged while there was no connection. Safe to
+ * call whenever: it does nothing when the list is empty, and keeps whatever still will not send.
+ */
+export async function flushPendingMeals(): Promise<number> {
+  const pending = (await getMeta<{ date: string; meal: string }[]>(PENDING_MEALS_KEY)) ?? [];
+  if (pending.length === 0) return 0;
+  const sub = await getMeta<StoredSubscription>(SUB_KEY);
+  if (!sub) return 0;
+  const left: { date: string; meal: string }[] = [];
+  let sent = 0;
+  for (const p of pending) {
+    const ok = await call('/reminders/meal', 'POST', { endpoint: sub.endpoint, date: p.date, meal: p.meal });
+    if (ok) sent++;
+    else left.push(p);
+  }
+  await setMeta(PENDING_MEALS_KEY, left);
+  return sent;
 }
 
 /** The last ticked set (null = workout finished or discarded). */

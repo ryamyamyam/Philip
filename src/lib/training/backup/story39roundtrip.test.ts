@@ -96,6 +96,7 @@ const ex = allOf<SessionExercise>({
   rirTest: true,
   endedEarly: true,
   continues: true,
+  partId: 'part-made-up-session-0-1-b',
   machineId: 'made-up-machine',
   machineRatio: 1.2,
   pairWith: 'B',
@@ -158,6 +159,7 @@ const cycle = allOf<CycleRecord>({
   breaks: [brk],
   breakAskDismissed: '2001-03-01',
   breakAskDismissedAll: ['2001-03-02'],
+  breakAskAgain: ['2001-03-02'],
   deloadCall: { choice: 'skip', at: 1_000_000, since: '2001-02-01', stepLifts: ['squat'], skippedIds: ['made-up-session'] },
   effort: 'full',
 });

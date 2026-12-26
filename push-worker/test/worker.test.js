@@ -149,3 +149,35 @@ test('GET /health: public facts for any origin, no secrets', async () => {
   const ok = await (await worker.fetch(new Request('https://w/health', { headers: { Origin: ORIGIN } }), env)).json();
   assert.equal(ok.origin.match, true);
 });
+
+/**
+ * Story 39 (W-B4): the rest timer is deleted after a successful send, not before it.
+ *
+ * Deleting it first meant the retry the thrown 5xx asks the runtime for found no timer and returned
+ * at once, so a push service having a bad minute swallowed the alert instead of sending it a moment
+ * later. Figures invented.
+ */
+test('a 5xx from the push service leaves the timer for the retry, and the retry sends it', async () => {
+  const data = new Map();
+  const storage = {
+    alarm: null,
+    get: async (k) => data.get(k),
+    put: async (k, v) => void data.set(k, structuredClone(v)),
+    delete: async (k) => void data.delete(k),
+    setAlarm: async (t) => void (storage.alarm = t),
+    deleteAlarm: async () => void (storage.alarm = null),
+  };
+  const env = { VAPID_PUBLIC_KEY: 'x', VAPID_PRIVATE_KEY: 'y', VAPID_SUBJECT: 'https://example.invalid/philip' };
+  const obj = new RestTimer({ storage }, env);
+
+  let status = 503;
+  obj.push = async () => status;
+  await storage.put('timer', { subscription: sub, fireAt: 1000, title: 'Time is up.', body: 'Next: set 4', silent: false });
+
+  await assert.rejects(() => obj.alarm(), /push service 503/);
+  assert.ok(await storage.get('timer'), 'the timer is still there for the retry');
+
+  status = 201;
+  await obj.alarm();
+  assert.equal(await storage.get('timer'), undefined, 'a sent timer is cleared');
+});

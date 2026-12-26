@@ -67,6 +67,8 @@ export function cycle(x: unknown, i: number): CycleRecord {
     ...(o.breakAskDismissed != null ? { breakAskDismissed: isValidYmd(o.breakAskDismissed) ? o.breakAskDismissed : fail(p, 'breakAskDismissed') } : {}),
     // Story 20 (optional).
     ...(o.breakAskDismissedAll != null ? { breakAskDismissedAll: list(o.breakAskDismissedAll, `${p}.breakAskDismissedAll`).map((v) => (isValidYmd(v) ? v : fail(p, 'breakAskDismissedAll'))) } : {}),
+    // Story 39 (W-C1, optional; schemaVersion stays 1).
+    ...(o.breakAskAgain != null ? { breakAskAgain: list(o.breakAskAgain, `${p}.breakAskAgain`).map((v) => (isValidYmd(v) ? v : fail(p, 'breakAskAgain'))) } : {}),
     ...(o.deloadCall != null ? { deloadCall: deloadCall(o.deloadCall, `${p}.deloadCall`) } : {}),
     // Story 25 (optional; absent = a cycle from before Story 25).
     ...(o.effort != null ? { effort: oneOf(o, 'effort', ['phaseIn', 'full'] as const, p) } : {}),
@@ -176,6 +178,8 @@ export function exercise(x: unknown, path: string): SessionExercise {
     ...(o.otherMachine === true ? { otherMachine: true } : {}),
     ...(o.endedEarly === true ? { endedEarly: true } : {}),
     ...(o.continues === true ? { continues: true } : {}),
+    // Story 39 (W-B9, optional; schemaVersion stays 1).
+    ...(typeof o.partId === 'string' ? { partId: str(o, 'partId', path, 120) } : {}),
     ...(o.heavyOk === true ? { heavyOk: true } : {}),
     // Story 33 (optional; schemaVersion stays 1).
     ...(o.rirTest === true ? { rirTest: true } : {}),

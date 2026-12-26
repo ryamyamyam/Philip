@@ -176,3 +176,77 @@ describe('W-B8: confirming a break does not mark the open workout as skipped', (
     expect((await a.workoutSessions.get('open-now'))!.status).toBe('in_progress');
   });
 });
+
+describe('W-B9: two parts of one swapped slot are not the same exercise', () => {
+  it('tells them apart by their part id', async () => {
+    const { sameSessionExercise } = await import('./repo');
+    const base = { slot: 'A1' as const, exerciseId: 'made-up-b', continues: true };
+    expect(sameSessionExercise({ ...base, partId: 'p1' }, { ...base, partId: 'p2' })).toBe(false);
+    expect(sameSessionExercise({ ...base, partId: 'p1' }, { ...base, partId: 'p1' })).toBe(true);
+  });
+
+  it('still matches a pair from before Story 39, which have no ids', async () => {
+    const { sameSessionExercise } = await import('./repo');
+    const base = { slot: 'A1' as const, exerciseId: 'made-up-b', continues: true };
+    expect(sameSessionExercise(base, base)).toBe(true);
+    expect(sameSessionExercise(base, { ...base, exerciseId: 'made-up-c' })).toBe(false);
+  });
+});
+
+describe('W-C1: one further ask once a dismissed gap grows', () => {
+  const input = (over: Record<string, unknown> = {}) => ({
+    cycleStart: '2001-01-01' as const,
+    today: '2001-01-20' as const,
+    sessions: [session({ date: '2001-01-05' })],
+    trainingDays: [1, 3, 5] as const,
+    weekDays: null,
+    breaks: [],
+    ...over,
+  });
+
+  it('asks again at eight days about a gap he waved away while it was short', () => {
+    const got = gapToAsk({ ...input(), dismissedAll: ['2001-01-06'], askAgain: ['2001-01-06'] });
+    expect(got?.start).toBe('2001-01-06');
+  });
+
+  it('stays quiet once he has answered it at that length', () => {
+    expect(gapToAsk({ ...input(), dismissedAll: ['2001-01-06'], askAgain: [] })).toBeNull();
+  });
+
+  it('stays quiet while the gap is still short', () => {
+    const short = input({ today: '2001-01-09', sessions: [session({ date: '2001-01-05' })] });
+    expect(gapToAsk({ ...short, dismissedAll: ['2001-01-06'], askAgain: ['2001-01-06'] })).toBeNull();
+  });
+});
+
+describe('F-B9: a measured treadmill correction does not outlive its dial', () => {
+  it('drops it when the answer changes the scale', async () => {
+    const { parseTreadmillRead } = await import('../lib/training/treadmill');
+    const current = { name: 'A Made-Up Treadmill', scale: 'level' as const, maxLevel: 20, maxMph: 12, source: 'me' as const, calibration: { speedRatio: 1.1, measuredMph: 3.3, fromMph: 3, at: '2001-04-01' as const } };
+    const raw = { scale: 'mph', confidence: 'high', note: '' };
+    const got = parseTreadmillRead(raw, 'A Made-Up Treadmill', null, null, current);
+    expect(got?.treadmill.calibration).toBeUndefined();
+  });
+
+  it('keeps it when the same dial comes back', async () => {
+    const { parseTreadmillRead } = await import('../lib/training/treadmill');
+    const current = { name: 'A Made-Up Treadmill', scale: 'level' as const, maxLevel: 20, maxMph: 12, source: 'me' as const, calibration: { speedRatio: 1.1, measuredMph: 3.3, fromMph: 3, at: '2001-04-01' as const } };
+    const raw = { scale: 'level', maxLevel: 20, maxMph: 12, confidence: 'high', note: '' };
+    const got = parseTreadmillRead(raw, 'A Made-Up Treadmill', null, null, current);
+    expect(got?.treadmill.calibration?.speedRatio).toBe(1.1);
+  });
+});
+
+describe('F-B14: a level dial is limited by its own top level', () => {
+  it('keeps a level above the mph cap', async () => {
+    const { clampSpeed } = await import('../lib/training/cardio');
+    expect(clampSpeed(16, 40)).toBe(16);
+    expect(clampSpeed(41, 40)).toBeNull();
+  });
+
+  it('still holds mph to the ordinary limit', async () => {
+    const { clampSpeed } = await import('../lib/training/cardio');
+    expect(clampSpeed(16, null)).toBeNull();
+    expect(clampSpeed(6, null)).toBe(6);
+  });
+});

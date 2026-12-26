@@ -29,3 +29,17 @@ export function clampField(field: keyof typeof CARDIO_LIMITS, v: number | null):
   const [min, max] = CARDIO_LIMITS[field];
   return v < min || v > max ? null : v;
 }
+
+/**
+ * Story 39 (F-B14): a speed read off the dial, limited by what the dial itself goes up to.
+ *
+ * `CARDIO_LIMITS.speed` tops out at 15, which is right for mph and wrong for a machine whose speed is
+ * a level: the app accepts machines with dials up to 40, then threw away every level above 15 without
+ * a word. `topLevel` is the machine's own maximum; null means it is an mph or km/h machine and the
+ * ordinary limit applies.
+ */
+export function clampSpeed(v: number | null, topLevel: number | null): number | null {
+  if (topLevel === null) return clampField('speed', v);
+  if (v === null || !Number.isFinite(v)) return null;
+  return v < CARDIO_LIMITS.speed[0] || v > topLevel ? null : v;
+}

@@ -8,6 +8,7 @@ import type { CycleRecord, TmRecord, WorkoutSession, YMD } from './types';
 import { addDays, daysBetween, todayYmd, toYmd } from '../lib/date';
 import { blockForCycle, LIFTS, type LiftId } from '../lib/training/program';
 import { tmsForCycle } from '../lib/training/progress';
+import { PB_BREAK } from '../lib/playbook/rules';
 import { planDates, trainingDaysOrDefault } from '../lib/training/schedule';
 import { breakDays, doneSince, pb9For, shiftedDeadline, trainingDatesIn, UNDO_MS, type BreakActivity, type BreakChoice, type BreakRange, type CycleBreak } from '../lib/training/breaks';
 
@@ -246,11 +247,19 @@ export async function applyDueBreaks(database: PhilipDB = db, today: YMD = today
 }
 
 /** "No" to "Were you away?": not asked again for a gap starting that day (Story 20: every gap is remembered). */
-export async function dismissGap(from: YMD, database: PhilipDB = db): Promise<void> {
+export async function dismissGap(from: YMD, database: PhilipDB = db, today: YMD = todayYmd()): Promise<void> {
   const ctx = await current(database);
   if (!ctx) return;
   const all = [...new Set([...(ctx.cycle.breakAskDismissedAll ?? []), from])].sort();
-  await database.cycles.put({ ...ctx.cycle, breakAskDismissed: from, breakAskDismissedAll: all });
+  /**
+   * Story 39 (W-C1): a gap waved away while it was still short earns one further ask when it reaches
+   * `askAgainDays`. A "No" given once it is already long is his final answer, and takes that
+   * entitlement away again.
+   */
+  const longNow = breakDays({ start: from, end: addDays(today, -1) }) >= PB_BREAK.askAgainDays;
+  const prev = ctx.cycle.breakAskAgain ?? [];
+  const again = longNow ? prev.filter((d) => d !== from) : [...new Set([...prev, from])].sort();
+  await database.cycles.put({ ...ctx.cycle, breakAskDismissed: from, breakAskDismissedAll: all, breakAskAgain: again });
 }
 
 export const cycleStartYmd = (c: CycleRecord): YMD => toYmd(new Date(c.startedAt));

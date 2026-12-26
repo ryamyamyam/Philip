@@ -421,6 +421,11 @@ export interface CycleRecord {
   breakAskDismissed?: YMD;
   /** Story 20 (D-043): every gap start he answered "No" to (asked once per gap). */
   breakAskDismissedAll?: YMD[];
+  /**
+   * Story 39 (W-C1): gaps he has now said "No" to a second time, once they reached
+   * `PB_BREAK.askAgainDays`. Kept apart from the first "No" so the second ask happens exactly once.
+   */
+  breakAskAgain?: YMD[];
   /** Story 20 (PB-9.2): his answer to "Skip the deload?" after a break. */
   deloadCall?: DeloadCall;
   /**
@@ -492,6 +497,13 @@ export interface SessionExercise {
    * done before the swap stay on the entry before it (same slot), under the exercise they were done on.
    */
   continues?: boolean;
+  /**
+   * Story 39 (W-B9): which part of a split slot this is. Swapping back and forth within one slot
+   * (A to B to A to B) leaves parts that match on slot, exercise and `continues` alike, so an edit to
+   * one landed in both. Written when a swap splits an exercise; absent on parts logged before Story 39
+   * and on exercises that were never split, which still match the old way.
+   */
+  partId?: string;
   /** Story 23: the machine he picked with "Different machine" (`otherMachine` is set with it). */
   machineId?: string;
   /**

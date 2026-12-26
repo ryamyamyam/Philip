@@ -51,9 +51,18 @@ export function App() {
     };
     const id = window.setInterval(check, 60_000);
     document.addEventListener('visibilitychange', check);
+    /**
+     * Story 39 (F-B10): a meal logged with no connection could not be told to the Worker, so the
+     * reminder for a meal already in the log still arrived. The moment there is a connection again,
+     * those meals are sent.
+     */
+    const flush = () => void import('./features/notifications/reminders').then((m) => m.flushPendingMeals());
+    window.addEventListener('online', flush);
+    flush();
     return () => {
       window.clearInterval(id);
       document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('online', flush);
     };
   }, []);
 

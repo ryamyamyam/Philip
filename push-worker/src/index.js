@@ -82,6 +82,9 @@ export class RestTimer {
   constructor(state, env) {
     this.storage = state.storage;
     this.env = env;
+    // Story 39 (W-B4): the send goes through the object, as Reminders already does, so a test can put
+    // a push service having a bad minute in front of it.
+    this.push = sendPush;
   }
 
   /** @param {Request} request */
@@ -111,14 +114,17 @@ export class RestTimer {
   async alarm() {
     const timer = await this.storage.get('timer');
     if (!timer) return;
-    await this.storage.delete('timer');
-    const status = await sendPush(
+    const status = await this.push(
       timer.subscription,
       { type: 'rest', title: timer.title, body: timer.body, silent: !!timer.silent },
       { publicKey: this.env.VAPID_PUBLIC_KEY, privateKey: this.env.VAPID_PRIVATE_KEY, subject: this.env.VAPID_SUBJECT },
     );
-    // Gone subscriptions (404/410): nothing else to clean up; the app re-subscribes when turned on again.
+    // Story 39 (W-B4): the timer is deleted AFTER the send, not before it. Deleting first meant the
+    // retry this throw asks for found no timer and returned at once, so a 5xx from the push service
+    // silently swallowed the alert instead of sending it a moment later.
     if (status >= 500) throw new Error(`push service ${status}`); // let the runtime retry the alarm
+    // Gone subscriptions (404/410): nothing else to clean up; the app re-subscribes when turned on again.
+    await this.storage.delete('timer');
   }
 }
 

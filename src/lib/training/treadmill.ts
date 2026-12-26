@@ -178,7 +178,18 @@ export function parseTreadmillRead(
 ): TreadmillRead | null {
   const est = parseTreadmillEstimate(raw, name);
   if (!est) return null;
-  const sameMachine = !!current?.calibration && current.name.trim().toLowerCase() === name.trim().toLowerCase();
+  /**
+   * Story 39 (F-B9): the measured speed correction only survives while the dial it was measured on
+   * does. This matched on the name alone, so asking again and getting a different answer -- mph where
+   * it used to read levels, or a different top level -- kept a ratio that no longer meant anything and
+   * quietly mis-stated every speed after it.
+   */
+  const sameDial =
+    !!current &&
+    current.scale === est.treadmill.scale &&
+    current.maxLevel === est.treadmill.maxLevel &&
+    current.maxMph === est.treadmill.maxMph;
+  const sameMachine = !!current?.calibration && current.name.trim().toLowerCase() === name.trim().toLowerCase() && sameDial;
   if (sameMachine && current?.calibration) est.treadmill = { ...est.treadmill, calibration: current.calibration };
   const o = raw as Record<string, unknown>;
   let inc: NonNullable<Treadmill['incline']> = { scale: 'pct' };

@@ -373,8 +373,11 @@ export function swapInSession(session: WorkoutSession, index: number, fresh: Pla
     actual: ex.actual.filter((a) => doneOrders.has(a.order)),
     originalPrescription: ex.originalPrescription ?? ex.prescription,
   };
-  const after: SessionExercise = { ...toSessionExercise({ ...fresh, prescription: rest }), swappedFrom: ex.exerciseId, continues: true };
+  // Story 39 (W-B9): each part of a split slot gets an id of its own, so an edit cannot land in two.
+  const partId = `part-${session.id}-${index}-${ex.actual.length}-${Date.now().toString(36)}`;
+  const before2: SessionExercise = { ...before, partId: before.partId ?? `${partId}-a` };
+  const after: SessionExercise = { ...toSessionExercise({ ...fresh, prescription: rest }), swappedFrom: ex.exerciseId, continues: true, partId: `${partId}-b` };
   const exercises = [...session.exercises];
-  exercises.splice(index, 1, before, after);
+  exercises.splice(index, 1, before2, after);
   return { ...session, exercises };
 }

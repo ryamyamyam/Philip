@@ -582,8 +582,19 @@ function withFrozenOrders(session: WorkoutSession, existing: WorkoutSession | un
   return { ...session, exercises };
 }
 
-/** Story 29: one exercise of a session, whatever its position (the day can be reordered). */
-export function sameSessionExercise(a: Pick<SessionExercise, 'slot' | 'exerciseId' | 'continues'>, b: Pick<SessionExercise, 'slot' | 'exerciseId' | 'continues'>): boolean {
+/**
+ * Story 29: one exercise of a session, whatever its position (the day can be reordered).
+ *
+ * Story 39 (W-B9): a part id settles it when both sides have one. Swapping back and forth inside one
+ * slot (A to B to A to B, sets done in between) leaves two parts that agree on slot, exercise and
+ * `continues`, so editing the reps of one wrote them into both. Parts logged before this story have no
+ * id and still match the old way.
+ */
+export function sameSessionExercise(
+  a: Pick<SessionExercise, 'slot' | 'exerciseId' | 'continues' | 'partId'>,
+  b: Pick<SessionExercise, 'slot' | 'exerciseId' | 'continues' | 'partId'>,
+): boolean {
+  if (a.partId && b.partId) return a.partId === b.partId;
   return a.slot === b.slot && a.exerciseId === b.exerciseId && !!a.continues === !!b.continues;
 }
 

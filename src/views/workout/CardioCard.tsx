@@ -3,7 +3,7 @@ import type { CardioLog, Treadmill } from '../../db/types';
 import { t } from '../../i18n';
 import { t17 } from '../../i18n/s17';
 import { parseDecimal } from '../../lib/numbers';
-import { CARDIO_LIMITS, canFinishCardio, clampField } from '../../lib/training/cardio';
+import { CARDIO_LIMITS, canFinishCardio, clampField, clampSpeed } from '../../lib/training/cardio';
 import {
   CALIBRATION,
   calibrateSpeed,
@@ -70,7 +70,8 @@ export function CardioCard({
     setIncline(i);
     setSpeed(s);
     const mm = clampField('minutes', parse(m));
-    const sp = clampField('speed', parse(s));
+    // Story 39 (F-B14): a level dial is limited by the machine's own top level, not by the mph cap.
+    const sp = clampSpeed(parse(s), machine.scale === 'level' ? (machine.maxLevel ?? TREADMILL_LIMITS.maxLevel[1]) : null);
     const mph = settingToMph(sp, mach);
     const level = mach.incline?.scale === 'level';
     const raw = parse(i);

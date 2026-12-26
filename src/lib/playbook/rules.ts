@@ -311,6 +311,12 @@ export const PB_BREAK = {
    * training day was missed). Story 27 (owner 2026-12-14, OBS-999EE1): 2, was 5.
    */
   askAfterDays: 2,
+  /**
+   * Story 39 (W-C1, owner's choice): a gap he said "No" to is asked about once more when it reaches
+   * this many days, because from here the return plan starts changing the weights and a wrong answer
+   * stops being free.
+   */
+  askAgainDays: 8,
   /** Tiers by days away (From–To inclusive), first match wins. */
   tiers: [
     { id: 'deload', maxDays: 7, loadPct: 1, volume: 1, weeks: 0, tmPct: null },

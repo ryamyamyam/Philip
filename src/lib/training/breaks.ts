@@ -116,7 +116,7 @@ export interface GapInput {
  * The gap to ask about, or null: from the day after the last workout (or the cycle start) to yesterday,
  * at least PB_BREAK.askAfterDays long, with a missed training day and no break already covering it.
  */
-export function gapToAsk(i: GapInput): BreakRange | null {
+export function gapToAsk(i: GapInput & { askAgain?: readonly YMD[] | null }): BreakRange | null {
   if (!i.cycleStart) return null;
   const last = i.sessions.filter((s) => s.date < i.today).reduce<YMD | null>((m, s) => (m === null || s.date > m ? s.date : m), null);
   let from = last && last >= i.cycleStart ? addDays(last, 1) : i.cycleStart;
@@ -130,7 +130,16 @@ export function gapToAsk(i: GapInput): BreakRange | null {
   }
   const to = addDays(i.today, -1);
   if (to < from || breakDays({ start: from, end: to }) < PB_BREAK.askAfterDays) return null;
-  if (i.dismissedFrom === from || (i.dismissedAll ?? []).includes(from)) return null;
+  /**
+   * Story 39 (W-C1): a gap he dismissed is asked about once more when it reaches `askAgainDays`. A
+   * two-day gap costs nothing to get wrong; from eight days the return plan starts changing the
+   * weights, so it is worth one more ask -- and exactly one.
+   */
+  const dismissed = i.dismissedFrom === from || (i.dismissedAll ?? []).includes(from);
+  const long = breakDays({ start: from, end: to }) >= PB_BREAK.askAgainDays;
+  // `askAgain` holds the gaps he waved away while they were still short, which are the only ones worth
+  // raising a second time. A "No" given once a gap was already long is his final answer on it.
+  if (dismissed && !(long && (i.askAgain ?? []).includes(from))) return null;
   const missed = trainingDatesIn({ start: from, end: to }, i.trainingDays, i.weekDays).filter((d) => !inBreak(d, i.breaks));
   if (missed.length === 0) return null;
   if (i.breaks?.some((b) => b.start <= from && b.end >= to)) return null;

@@ -127,6 +127,8 @@ export default function WorkoutView({ plan = false }: { plan?: boolean }) {
         breaks: cycle.breaks,
         dismissedFrom: cycle.breakAskDismissed ?? null,
         dismissedAll: cycle.breakAskDismissedAll ?? [],
+        // Story 39 (W-C1): gaps waved away while short, which get one further ask at eight days.
+        askAgain: cycle.breakAskAgain ?? [],
       };
       const nowGap = state.kind === 'next' ? gapToAsk(gapInput) : null;
       // Story 20 (D-043): otherwise an earlier unexplained gap in this cycle, newest first, once per gap.

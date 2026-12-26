@@ -76,7 +76,7 @@ Still owed: **14** renders from Blender (the grid is 5 FFMI x 6 FMI = 30, `publi
 commit as the images), device verification below, the `manualChunks` vendor split for the 500 kB raw
 warning (the gzip budget is the real gate and it passes at 171.3/177).
 
-## Story 39 (0.39.1-0.39.5, D-063) - four outside reviews of 0.37.5
+## Story 39 (0.39.1-0.39.5, D-063) - "a Merge that keeps what you have, every field back from a backup, no fit that was never checked, Is this right? before a bad weigh-in, one reader for every amount you type"
 
 Built in the chat session on `story-39`, not yet merged. 0.38 is skipped: Story 38 shipped inside the
 0.37 line as 0.37.6, which left the versions a story behind, and they agree again from here.

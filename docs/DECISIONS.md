@@ -981,7 +981,7 @@ Also: the Story 36 pack was never covered by the D-023 emoji test. It is now.
 > the very story whose purpose was getting his records out of a public repo. The branch was squashed
 > before anything was pushed. Sweep bare numbers, not only ones with a unit attached.
 
-## D-063 — Story 39: four outside reviews of 0.37.5 (0.39.1 – 0.39.5)
+## D-063 — Story 39: "a Merge that keeps what you have, every field back from a backup, no fit that was never checked, Is this right? before a bad weigh-in, one reader for every amount you type" (0.39.1 – 0.39.5)
 
 Four outside checks of 0.37.5 arrived together on 2026-12-26: saving, backup, restore and import;
 food logging; goals and numbers; workouts. Eighty-five points. The owner set the story number, chose

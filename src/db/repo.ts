@@ -205,22 +205,65 @@ export async function logWeight(date: YMD, weightKg: number, database: PhilipDB 
       const p = (await database.profile.get('me')) ?? defaultProfile();
       // Story 35: the profile carries the averaged body fat, so the calculator and Philip use it.
       const avg = currentBodyFat(all);
-      const bodyFat = avg ? { bodyFatPct: avg.pct, bodyFatDate: date } : {};
+      /**
+       * Story 39 (G-A4): the date belongs to the newest reading the average actually used, not to this
+       * weigh-in. Stamping today made a body-fat reading from weeks ago look like it had just been
+       * taken, so every freshness check downstream believed it.
+       */
+      /**
+       * Story 39 (G-A5): only a weigh-in that carries a reading of its own may move the profile's body
+       * fat. A plain weigh-in used to recompute the average and overwrite a figure he had typed in
+       * Update goals minutes earlier. A real new reading still replaces it, as Story 35 intends.
+       */
+      const carriedReading = 'bodyFatPct' in bf;
+      const bodyFat = avg && (carriedReading || p.bodyFatPct == null) ? { bodyFatPct: avg.pct, bodyFatDate: avg.from[0] ?? date } : {};
       await database.profile.put({ ...p, weightKg: kg, ...bodyFat, id: 'me' });
     }
     return entry;
   });
 }
 
-/** Removes one weigh-in (Undo restores it with restoreWeight). Profile weight is left as is. */
+/**
+ * Removes one weigh-in (Undo restores it with restoreWeight).
+ *
+ * Story 39 (G-B5): the profile is worked out again from what is left. A mistyped 120 kg used to stay
+ * in the profile after its weigh-in was deleted -- the log was right and everything that reads the
+ * profile was still wrong, with nothing on screen to say so.
+ */
 export async function deleteWeight(date: YMD, database: PhilipDB = db): Promise<WeightEntry | undefined> {
-  const existing = await database.weightEntries.get(date);
-  await database.weightEntries.delete(date);
-  return existing;
+  return database.transaction('rw', [database.weightEntries, database.profile], async () => {
+    const existing = await database.weightEntries.get(date);
+    await database.weightEntries.delete(date);
+    await syncProfileFromWeights(database);
+    return existing;
+  });
 }
 
 export async function restoreWeight(entry: WeightEntry, database: PhilipDB = db): Promise<void> {
-  await database.weightEntries.put(entry);
+  await database.transaction('rw', [database.weightEntries, database.profile], async () => {
+    await database.weightEntries.put(entry);
+    await syncProfileFromWeights(database);
+  });
+}
+
+/**
+ * Story 39 (G-B5): the profile's weight, body fat and its date, read back off the weight log.
+ *
+ * Used after a weigh-in is deleted or put back, where the log is the truth and the profile has to
+ * follow it. `logWeight` keeps its own narrower rule: only a weigh-in carrying a reading may move the
+ * body fat, so a figure typed in Update goals is not overwritten by a plain weigh-in (G-A5).
+ */
+async function syncProfileFromWeights(database: PhilipDB): Promise<void> {
+  const all = await database.weightEntries.orderBy('date').toArray();
+  const newest = all[all.length - 1];
+  const p = (await database.profile.get('me')) ?? defaultProfile();
+  const avg = currentBodyFat(all);
+  await database.profile.put({
+    ...p,
+    id: 'me',
+    ...(newest ? { weightKg: newest.weightKg } : {}),
+    ...(avg ? { bodyFatPct: avg.pct, bodyFatDate: avg.from[0] ?? null } : { bodyFatDate: null }),
+  });
 }
 
 export function allWeightEntries(database: PhilipDB = db): Promise<WeightEntry[]> {

@@ -152,7 +152,13 @@ export function philipGoal(
 ): CycleGoal {
   const rate = defaultRatePct(phase, last, rates);
   const end = roundTo(weightKg * (1 + (rate / 100) * weeks), 0.5);
-  const bfLine = bfPct === null ? null : phase === 'gain' ? bfPct + 1 : phase === 'lose' ? bfPct - 1 : bfPct;
+  /**
+   * Story 39 (G-C1): the same floor a typed target is held to. `checkUserGoal` refuses anything under
+   * `BODY_FAT_TARGET.min`, but Philip's own pick was a plain minus one, so from 10.4 % he proposed
+   * 9.4 % -- a number the app would not have let the owner type.
+   */
+  const bfRaw = bfPct === null ? null : phase === 'gain' ? bfPct + 1 : phase === 'lose' ? bfPct - 1 : bfPct;
+  const bfLine = bfRaw === null ? null : Math.max(bfRaw, BODY_FAT_TARGET.min);
   return { startWeightKg: weightKg, startBfPct: bfPct, endWeightKg: end, weeklyRatePct: rate, bfLinePct: bfLine, source: 'philip' };
 }
 

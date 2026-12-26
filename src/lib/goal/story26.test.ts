@@ -76,7 +76,9 @@ describe('Story 26: measured maintenance from intake and the trend', () => {
     const f = [...food('2026-11-16', '2026-12-13', 2900).filter((x) => x.date !== '2026-12-01'), { date: '2026-12-01', calories: 100 }];
     const m = measuredMaintenance({ today: '2026-12-13', food: f, weights: line('2026-11-16', '2026-12-13', 77, 0.5), skip: (d) => d >= '2026-11-20' && d <= '2026-11-25' });
     expect(m.days).toBe(28 - 6);
-    expect(m.loggedDays).toBe(28 - 6 - 1);
+    // Story 39 (G-B3): today is out of the window, so the window ends yesterday and reaches a day
+    // before the food log starts. The forgotten day and that day are both unlogged.
+    expect(m.loggedDays).toBe(28 - 6 - 2);
     expect(m.avgKcal).toBe(2900);
   });
 });

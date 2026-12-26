@@ -46,12 +46,18 @@ export interface Maintenance {
 }
 
 export function measuredMaintenance(i: MaintenanceInput): Maintenance {
-  const earliest = addDays(i.today, -(PB_CALIBRATE.windowDays - 1));
+  /**
+   * Story 39 (G-B3): today is left out. A day half logged counted as a whole one, so measured
+   * maintenance read low all morning and climbed through the evening as he caught the log up -- and
+   * every calorie decision made off it moved with the time of day.
+   */
+  const last = addDays(i.today, -1);
+  const earliest = addDays(last, -(PB_CALIBRATE.windowDays - 1));
   const from = i.from && i.from > earliest ? i.from : earliest;
   const skip = i.skip ?? (() => false);
-  const inWin = (d: YMD) => d >= from && d <= i.today && !skip(d);
+  const inWin = (d: YMD) => d >= from && d <= last && !skip(d);
   let days = 0;
-  for (let d = from; d <= i.today; d = addDays(d, 1)) if (!skip(d)) days++;
+  for (let d = from; d <= last; d = addDays(d, 1)) if (!skip(d)) days++;
   const byDay = new Map<YMD, number>();
   for (const f of i.food) if (inWin(f.date)) byDay.set(f.date, (byDay.get(f.date) ?? 0) + f.calories);
   const logged = [...byDay.values()].filter((k) => k >= PB_CALIBRATE.forgottenDayKcal);

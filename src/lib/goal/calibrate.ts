@@ -90,7 +90,7 @@ export function plannedRatePct(i: Pick<CalibInput, 'cycle' | 'plans' | 'profile'
   return r2((line.rateKg / line.startKg) * 100);
 }
 
-function weekFacts(i: CalibInput, start: YMD, away: (d: YMD) => boolean): CalibWeek {
+function weekFacts(i: CalibInput, start: YMD, away: (d: YMD) => boolean, planFrom: YMD | null = null): CalibWeek {
   const end = addDays(start, 6);
   const inWeek = (d: YMD) => d >= start && d <= end;
   let anyAway = false;
@@ -103,7 +103,16 @@ function weekFacts(i: CalibInput, start: YMD, away: (d: YMD) => boolean): CalibW
   if (anyAway) return { ...base, ratePct: null, skip: 'away' };
   if (loggedDays < PB_CALIBRATE.weekLoggedDays) return { ...base, ratePct: null, skip: 'food' };
   if (weighIns < PB_CALIBRATE.weekWeighIns) return { ...base, ratePct: null, skip: 'weighIns' };
-  const from = addDays(end, -(PB_CALIBRATE.rateWindowDays - 1));
+  /**
+   * Story 39 (G-A6): the rate window never reaches back past the plan it is judging.
+   *
+   * The window is 21 days and a plan only has to be 14 days old to be checked, so after a switch
+   * between cutting and bulking up to a week of the old phase was averaged into the new plan's pace --
+   * a cut's last week dragged a fresh bulk's rate down and Philip offered to feed it more. With too
+   * few readings since the switch the week reports no trend, which is the honest answer.
+   */
+  const windowFrom = addDays(end, -(PB_CALIBRATE.rateWindowDays - 1));
+  const from = planFrom && planFrom > windowFrom ? planFrom : windowFrom;
   const ws = i.weights.filter((w) => w.date >= from && w.date <= end);
   const slope = trendSlope(ws, end);
   const kg = ws.length ? ws.reduce((a, w) => a + w.weightKg, 0) / ws.length : 0;
@@ -126,7 +135,7 @@ export function calibrationCheck(i: CalibInput): CalibCheck {
   if (plan.effectiveFrom > s2) return { kind: 'none', reason: 'freshPlan' };
   const cycleAway = (d: YMD) => !!i.cycle?.breaks?.some((b) => d >= b.start && d <= b.end);
   const away = (d: YMD) => cycleAway(d) || !!i.away?.(d);
-  const weeks: [CalibWeek, CalibWeek] = [weekFacts(i, s2, away), weekFacts(i, addDays(mon, -7), away)];
+  const weeks: [CalibWeek, CalibWeek] = [weekFacts(i, s2, away, plan.effectiveFrom), weekFacts(i, addDays(mon, -7), away, plan.effectiveFrom)];
   if (weeks.some((w) => w.ratePct === null)) return { kind: 'none', reason: 'weeks', weeks };
   const diffs = weeks.map((w) => (w.ratePct as number) - planned);
   const tol = PB_CALIBRATE.tolerancePct + 1e-9;

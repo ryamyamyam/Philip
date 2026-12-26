@@ -6,7 +6,7 @@ import type { WorkoutSession } from '../../db/types';
 import { useCycles, useEntriesInRange, useProfile, useTmHistory, useTrainingProgram, useWeightEntries, useWorkoutSessions } from '../../hooks/useData';
 import { t } from '../../i18n';
 import { t37, type S37Key } from '../../i18n/s37';
-import { addDays, todayYmd } from '../../lib/date';
+import { toYmd, addDays, todayYmd } from '../../lib/date';
 import { traceRecord, traceStrengthDate, traceTm, type SetDrop } from '../../lib/diagnose/trace';
 import { summariseTm, type TmSummary } from '../../lib/diagnose/tmSummary';
 import { PB_REST_ACTUAL, restByKind, sessionRest } from '../../lib/training/restActual';
@@ -289,7 +289,8 @@ function PaceLines({
   today: string;
   bodyWeightKg: number | null;
 }) {
-  const start = new Date(cycle.startedAt).toISOString().slice(0, 10);
+  // Story 39 (F-B13): the local date. In UTC+8 this read as yesterday's plan start all evening.
+  const start = toYmd(new Date(cycle.startedAt));
   const days = Math.max(0, Math.round((Date.parse(today) - Date.parse(start)) / 86_400_000));
   const trend = rollingWeight(weights, today);
   const maint = measuredMaintenance({ today, from: start, food: food ?? [], weights });

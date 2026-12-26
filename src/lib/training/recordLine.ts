@@ -196,6 +196,13 @@ export function recordLine(input: {
     if (!why) why = { kind: 'model', stepKg: r1(step), done, planned };
     // Evidence from hard sets, session by session.
     for (const d of list) {
+      /**
+       * Story 39 (G-B7): PRs land in date order, session by session. They used to be applied only up
+       * to the week's FIRST session, so when the lift came twice in one week a PR logged in between
+       * arrived a week late -- after the second session's evidence had already pulled the line down,
+       * which is how the record could fall right after he set one.
+       */
+      takePrs(d.date);
       if (!d.hard) continue;
       const e = d.hard.e1rm;
       const noise = PB_STRENGTH.noisePct / 100;

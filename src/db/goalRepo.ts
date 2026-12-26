@@ -15,13 +15,14 @@
  * was in force, and TM rows written for a cycle that is undone are superseded when it starts again.
  */
 import { db, type PhilipDB } from './db';
-import type { CycleRecord, GoalPlanItems, GoalPlanUndo, PlanChange, TargetPlan, YMD } from './types';
+import type { CycleRecord, GoalPlanItems, GoalPlanUndo, PlanChange, Profile, TargetPlan, YMD } from './types';
 import { planForDate } from '../lib/nutrition';
 import { goalWeeks } from '../lib/goal/deadline';
 import { macrosFor } from '../lib/goal/proposal';
 import { macrosWithFat } from '../lib/goal/update';
 import { overridesFor } from '../lib/goal/carbDays';
-import { referenceWeightKg } from '../lib/targets';
+import { calculateTargets, referenceWeightKg } from '../lib/targets';
+import { ageOn } from '../lib/date';
 import { trainingDaysOrDefault } from '../lib/training/schedule';
 import { blockForCycle, effortForNewCycle } from '../lib/training/program';
 import { slotKey } from '../lib/training/exercises';
@@ -117,12 +118,30 @@ export async function applyGoalPlan(id: number, items: GoalPlanItems, today: YMD
     if (items.kcal !== null || items.proteinG !== null || items.fatG != null || items.carbDays != null) {
       const kcal = items.kcal ?? before?.calories ?? null;
       const protein = items.proteinG ?? before?.proteinG ?? null;
+      const planRateKg = Math.round((Math.abs(c.endWeightKg - c.startWeightKg) / weeks) * 100) / 100;
+      const planTrainingDays = trainingDaysOrDefault(items.days ?? program.trainingDays).length;
+      /**
+       * Story 39 (G-A2): what the calculator would say for these same inputs, so the difference he
+       * approved travels with the plan. Null when the profile is too incomplete to calculate at all.
+       */
+      const calibrationKcal = kcal === null ? null : calibrationFor(profile, today, c, planRateKg, planTrainingDays, kcal);
       if (kcal !== null && protein !== null) {
         const m = items.fatG != null ? macrosWithFat(kcal, protein, items.fatG) : items.kcal === null && items.proteinG === null && before ? { calories: before.calories, proteinG: before.proteinG, fatG: before.fatG, carbsG: before.carbsG } : macrosFor(kcal, protein, c.startWeightKg, profile.heightCm);
         targetPlanId = (await database.targetPlans.add({
           effectiveFrom: today,
           ...m,
           method: 'calculated',
+          /**
+           * Story 39 (G-A2): the whole snapshot, not a third of it.
+           *
+           * `reviewWeighIn` needs sex, age, height, activity level and training days to recalculate,
+           * and gave up quietly when they were missing -- so after a plan from Update goals every
+           * weigh-in stopped moving the calories, while the screen still said the targets "still fit".
+           *
+           * `calibrationKcal` carries the gap between the calories he approved and what the calculator
+           * makes of the same inputs, so the next weigh-in keeps his number instead of snapping back to
+           * the calculator's, and an earlier weekly correction is not thrown away.
+           */
           inputsSnapshot: {
             source: 'goalPlan',
             carbDays: carbOn,
@@ -130,7 +149,14 @@ export async function applyGoalPlan(id: number, items: GoalPlanItems, today: YMD
             goal: c.phase,
             weightKg: c.startWeightKg,
             targetWeightKg: c.phase === 'maintain' ? null : c.endWeightKg,
-            weeklyRateKg: Math.round((Math.abs(c.endWeightKg - c.startWeightKg) / weeks) * 100) / 100,
+            weeklyRateKg: planRateKg,
+            sex: profile.sex,
+            ageYears: profile.birthDate ? ageOn(profile.birthDate, today) : null,
+            heightCm: profile.heightCm,
+            activityLevel: profile.activityLevel,
+            trainingDaysPerWeek: planTrainingDays,
+            bodyFatPct: profile.bodyFatPct ?? null,
+            ...(calibrationKcal !== null ? { calibrationKcal } : {}),
           },
           // Story 12 update: training days +carbs, rest days −carbs (same week), on the days in force after Apply.
           weekdayOverrides: overridesFor(m, trainingDaysOrDefault(items.days ?? program.trainingDays), profile.sex, carbOn, refKg(c.startWeightKg, profile.heightCm)),
@@ -288,4 +314,41 @@ export async function undoGoalPlan(id: number, today: YMD, database: PhilipDB = 
     for (const t of u.tmsBefore ?? []) await database.tmHistory.add({ lift: t.lift, tmKg: t.kg, effectiveCycle: pc.cycle, reason: 'undo', createdAt: now, bankKg: bankFor(tmsUndo, t.lift, pc.cycle) });
     await database.planChanges.put({ ...pc, status: 'undone' });
   });
+}
+
+/**
+ * Story 39 (G-A2): the gap between the calories he approved and what the calculator makes of the same
+ * inputs. Stored on the plan so the next weigh-in recalculates around his number rather than snapping
+ * back to the calculator's, which is how an approved plan and an earlier weekly correction were lost.
+ * Null when the profile cannot be calculated from at all.
+ */
+function calibrationFor(
+  profile: Profile,
+  today: YMD,
+  c: PlanChange['choice'],
+  weeklyRateKg: number,
+  trainingDaysPerWeek: number,
+  approvedKcal: number,
+): number | null {
+  const ageYears = profile.birthDate ? ageOn(profile.birthDate, today) : null;
+  if (!profile.sex || ageYears == null || !profile.heightCm || !profile.activityLevel) return null;
+  try {
+    const calc = calculateTargets({
+      sex: profile.sex,
+      ageYears,
+      heightCm: profile.heightCm,
+      weightKg: c.startWeightKg,
+      activityLevel: profile.activityLevel,
+      trainingDaysPerWeek,
+      goal: c.phase,
+      targetWeightKg: c.phase === 'maintain' ? null : c.endWeightKg,
+      weeklyRateKg,
+      bodyFatPct: profile.bodyFatPct ?? null,
+      trainingYears: profile.trainingYears ?? null,
+    });
+    return Math.round(approvedKcal - calc.calories);
+  } catch {
+    // An input outside the calculator's range: no calibration rather than a wrong one.
+    return null;
+  }
 }

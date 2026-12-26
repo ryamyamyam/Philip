@@ -10,9 +10,16 @@
  * reason. Switching method therefore starts a fresh average from that method alone.
  */
 import type { BodyFatSource, WeightEntry, YMD } from '../db/types';
+import { addDays } from './date';
 
 /** How many readings from one source the average spans. */
 export const BF_AVERAGE_OVER = 3;
+/**
+ * Story 39 (G-B4): how far back the average reaches. It used to take the newest three whatever their
+ * dates, so a reading from three months ago still pulled on today's number and a real change took
+ * three weigh-ins to show. Outside the window the newest reading stands on its own.
+ */
+export const BF_AVERAGE_DAYS = 28;
 
 export interface BodyFatReading {
   pct: number;
@@ -52,7 +59,10 @@ export function currentBodyFat(entries: readonly WeightEntry[]): CurrentBodyFat 
   const newest = all[all.length - 1];
   if (!newest) return null;
   const source = newest.source;
-  const same = all.filter((r) => r.source === source).slice(-BF_AVERAGE_OVER);
+  // Story 39 (G-B4): the window is measured back from the newest reading, so the average is a window
+  // on his recent readings rather than on the day he happens to open the app.
+  const from = addDays(newest.date, -BF_AVERAGE_DAYS);
+  const same = all.filter((r) => r.source === source && r.date >= from).slice(-BF_AVERAGE_OVER);
   const mean = same.reduce((sum, r) => sum + r.pct, 0) / same.length;
   return {
     pct: Math.round(mean * 10) / 10,

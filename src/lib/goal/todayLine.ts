@@ -20,6 +20,7 @@ import { combinedStrengthDate, linesFor, plannedAt, planSeries, type PlannedLine
 import { startingWeight } from '../training/cycleGoal';
 import { LIFTS, type LiftId, type Phase } from '../training/program';
 import { trendKg } from '../weightTrend';
+import { goalStartDate } from './goalStart';
 
 export type LineStatus = 'onTrack' | 'ahead' | 'aheadFast' | 'behind' | 'above' | 'holding' | 'dropping' | 'weighBf' | 'noData';
 
@@ -44,11 +45,8 @@ export function goalSpan(cycle: CycleLike): GoalSpan {
   const cycleStart = toYmd(new Date(cycle.startedAt));
   const g = cycle.goal;
   const end = g.deadline ?? addDays(cycleStart, 28);
-  let start = cycleStart;
-  if (g.deadline && g.weeks && g.weeks > 0) {
-    const s = addDays(g.deadline, -Math.round(g.weeks * 7));
-    if (s > start) start = s;
-  }
+  // Story 39 (G-A1): one answer for where a goal starts, shared with `goalEvent`.
+  const start = goalStartDate(cycle);
   return { start, end: end > start ? end : addDays(start, 1), startKg: g.startWeightKg, endKg: g.endWeightKg, startBf: g.startBfPct, bfLine: g.bfLinePct, phase: cycle.phase };
 }
 

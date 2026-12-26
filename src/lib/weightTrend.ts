@@ -34,6 +34,18 @@ export const TREND_RULES = {
   solidIn14: 4,
   /** Readings further than this from the line (kg) are down-weighted (Huber). PB-6.1: daily swings 0.5–2 kg. */
   huberKg: 0.5,
+  /**
+   * Story 39 (G-A3): a lone reading this far (kg) from the rest of the window waits for a second one
+   * before it leads the trend.
+   *
+   * Huber weighting alone could not catch this. With 80, 80.1, 80.2 and then 88, the fit simply tilts:
+   * a steep line passes close to all four, so no reading looks like an outlier and the trend came out
+   * at 87.7 kg and called itself solid. A typo and a real 8 kg week look identical to a line fit, so
+   * the question is not how far the point is from the line but whether anything else agrees with it.
+   */
+  outlierKg: 2.5,
+  /** A second reading within this many days, within `outlierKg` of it, confirms the jump. */
+  outlierConfirmDays: 4,
 } as const;
 
 export interface WeightPoint {
@@ -53,6 +65,11 @@ export interface WeightTrend {
   /** Weigh-in days in the last 14 days up to `date`. */
   n14: number;
   confidence: 'solid' | 'rough';
+  /**
+   * Story 39 (G-A3): weigh-in days left out of the fit as unconfirmed outliers. They stay in the log
+   * and on the chart; they just do not lead the trend until a second reading agrees with them.
+   */
+  ignored: YMD[];
 }
 
 /** The trend as of `date` (inclusive), or null (see file comment). */
@@ -78,9 +95,12 @@ function fitTrend(entries: readonly WeightPoint[], date: string, needRecent: boo
     d.n += 1;
     byDay.set(e.date, d);
   }
-  const pts = [...byDay.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([d, v]) => ({ d, y: v.s / v.n }));
+  const all = [...byDay.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([d, v]) => ({ d, y: v.s / v.n }));
+  const { kept: pts, ignored } = withoutLoneOutliers(all);
   const recentFrom = addDays(date, -(TREND_RULES.recentDays - 1));
-  if (pts.length < 2 || (needRecent && pts.filter((p) => p.d >= recentFrom).length < TREND_RULES.recentMin)) return null;
+  // Story 39 (G-A3): he did weigh in, so the "is this recent enough" rule counts every reading. Only
+  // the fit leaves an unconfirmed outlier out -- otherwise one typo would mean no trend at all.
+  if (pts.length < 2 || (needRecent && all.filter((p) => p.d >= recentFrom).length < TREND_RULES.recentMin)) return null;
   const last = pts[pts.length - 1]!;
   const xs = pts.map((p) => daysBetween(last.d, p.d)); // ≤ 0, latest = 0
   const base = xs.map((x) => 0.5 ** (-x / TREND_RULES.halfLifeDays));
@@ -117,7 +137,33 @@ function fitTrend(entries: readonly WeightPoint[], date: string, needRecent: boo
     asOf: last.d as YMD,
     n14,
     confidence: n14 >= TREND_RULES.solidIn14 ? 'solid' : 'rough',
+    ignored,
   };
+}
+
+/**
+ * Story 39 (G-A3): drops readings that nothing else agrees with.
+ *
+ * A reading counts as lone when it sits more than `outlierKg` from the median of the others and no
+ * other reading within `outlierConfirmDays` is within `outlierKg` of it. Two readings that agree with
+ * each other are a real change and both stay, however big the step. Never drops below two readings.
+ */
+function withoutLoneOutliers<T extends { d: string; y: number }>(pts: readonly T[]): { kept: T[]; ignored: YMD[] } {
+  if (pts.length < 3) return { kept: [...pts], ignored: [] };
+  const ignored: YMD[] = [];
+  const kept = pts.filter((p) => {
+    const others = pts.filter((o) => o !== p);
+    const ys = others.map((o) => o.y).sort((a, b) => a - b);
+    const mid = ys.length % 2 ? ys[(ys.length - 1) / 2]! : (ys[ys.length / 2 - 1]! + ys[ys.length / 2]!) / 2;
+    if (Math.abs(p.y - mid) <= TREND_RULES.outlierKg) return true;
+    const confirmed = others.some(
+      (o) => Math.abs(daysBetween(o.d, p.d)) <= TREND_RULES.outlierConfirmDays && Math.abs(o.y - p.y) <= TREND_RULES.outlierKg,
+    );
+    if (confirmed) return true;
+    ignored.push(p.d as YMD);
+    return false;
+  });
+  return kept.length >= 2 ? { kept, ignored } : { kept: [...pts], ignored: [] };
 }
 
 /** The smoothed weight on `date`, or null. */

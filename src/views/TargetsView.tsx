@@ -184,6 +184,11 @@ function convertForm(f: CalcForm, toImperial: boolean): CalcForm {
 function formFromProfile(p: Profile): CalcForm {
   const lb = p.unitPrefs.weight === 'lb';
   const w = (kg: number | null) => (kg == null ? '' : r1(lb ? kg / KG_PER_LB : kg));
+  /**
+   * Story 39 (G-B2): the weekly rate keeps two decimals. Rounded to one, a saved 0.25 kg/week opened
+   * as 0.3 and recalculated to different calories than the plan he had approved.
+   */
+  const rate2 = (kg: number | null) => (kg == null ? '' : String(Math.round((lb ? kg / KG_PER_LB : kg) * 100) / 100));
   const totalIn = p.heightCm != null ? p.heightCm / CM_PER_IN : null;
   return {
     sex: p.sex ?? '',
@@ -197,7 +202,7 @@ function formFromProfile(p: Profile): CalcForm {
     trainingDays: p.trainingDaysPerWeek != null ? String(p.trainingDaysPerWeek) : '3',
     goal: p.goal ?? '',
     targetWeight: w(p.targetWeightKg),
-    rate: p.weeklyRateKg != null && p.weeklyRateKg !== 0 ? w(Math.abs(p.weeklyRateKg)) : '',
+    rate: p.weeklyRateKg != null && p.weeklyRateKg !== 0 ? rate2(Math.abs(p.weeklyRateKg)) : '',
   };
 }
 

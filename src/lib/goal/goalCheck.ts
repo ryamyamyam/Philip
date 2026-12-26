@@ -16,6 +16,7 @@ import type { CycleRecord, WeightEntry, YMD } from '../../db/types';
 import { addDays, daysBetween, toYmd } from '../date';
 import { rollingWeight } from '../training/cycleGoal';
 import { weightTrend } from '../weightTrend';
+import { goalStartDate } from './goalStart';
 
 export const GOAL_RULES = {
   /** Days a BF reading stays usable. */
@@ -64,12 +65,18 @@ export function goalEvent(cycle: CycleLike, weights: readonly WeightEntry[], bf:
   const start = toYmd(new Date(cycle.startedAt));
   const daysIn = daysBetween(start, today);
   if (daysIn < 0) return null;
+  /**
+   * Story 39 (G-A1): the pace belongs to the goal, not to the cycle it sits in. A goal confirmed on
+   * day 21 used to have its first day's change spread over three weeks, which read as barely moving.
+   */
+  const goalStart = goalStartDate(cycle);
+  const daysAlong = Math.max(0, daysBetween(goalStart, today));
   const avgKg = rollingWeight(weights, today);
   const freshBf = bf && bf.date >= start && bf.date >= addDays(today, -(GOAL_RULES.bfFreshDays - 1)) && bf.date <= today ? bf.pct : null;
   const g = cycle.goal;
   const base = { cycle: cycle.index, avgKg, bfPct: freshBf, daysIn };
-  const weeks = daysIn / 7;
-  const ratePct = avgKg !== null && daysIn >= 7 ? Math.round((((avgKg - g.startWeightKg) / g.startWeightKg / weeks) * 100) * 100) / 100 : null;
+  const weeks = daysAlong / 7;
+  const ratePct = avgKg !== null && daysAlong >= 7 ? Math.round((((avgKg - g.startWeightKg) / g.startWeightKg / weeks) * 100) * 100) / 100 : null;
 
   if (cycle.phase === 'gain') {
     if (avgKg !== null && g.endWeightKg > g.startWeightKg && avgKg >= g.endWeightKg - 1e-9) return { ...base, kind: 'reached', reason: 'weight', ratePct };
@@ -79,7 +86,7 @@ export function goalEvent(cycle: CycleLike, weights: readonly WeightEntry[], bf:
     if (freshBf !== null && g.bfLinePct !== null && freshBf <= g.bfLinePct + 1e-9) return { ...base, kind: 'reached', reason: 'bf', ratePct };
   }
 
-  if (ratePct === null || daysIn < GOAL_RULES.paceFromDay) return null;
+  if (ratePct === null || daysAlong < GOAL_RULES.paceFromDay) return null;
   // Story 19 (PB-9.1): no off-track nudges while he is away (a logged or planned break covers today).
   if (cycle.breaks?.some((b) => today >= b.start && today <= b.end)) return null;
   const planned = g.weeklyRatePct;
@@ -90,7 +97,7 @@ export function goalEvent(cycle: CycleLike, weights: readonly WeightEntry[], bf:
   const along = ratePct * sign;
   const plannedAlong = Math.abs(planned);
   if (plannedAlong > 0 && along > plannedAlong * GOAL_RULES.tooFastFactor) return { ...base, kind: 'offtrack', reason: 'tooFast', ratePct };
-  if (daysIn >= GOAL_RULES.stalledFromDay && along < plannedAlong * GOAL_RULES.stalledShare) return { ...base, kind: 'offtrack', reason: 'stalled', ratePct };
+  if (daysAlong >= GOAL_RULES.stalledFromDay && along < plannedAlong * GOAL_RULES.stalledShare) return { ...base, kind: 'offtrack', reason: 'stalled', ratePct };
   return null;
 }
 

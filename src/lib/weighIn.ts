@@ -52,7 +52,7 @@ const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFin
 
 export function reviewWeighIn(
   plans: readonly TargetPlan[],
-  profile: Pick<Profile, 'birthDate' | 'weeklyRateKg' | 'targetWeightKg' | 'goal' | 'weightKg' | 'bodyFatPct'>,
+  profile: Pick<Profile, 'birthDate' | 'weeklyRateKg' | 'targetWeightKg' | 'goal' | 'weightKg' | 'bodyFatPct' | 'bodyFatDate'>,
   entries: readonly WeightEntry[],
   today: YMD,
 ): WeighInReview {
@@ -65,6 +65,7 @@ export function reviewWeighIn(
   if (!active || !snap) return { ...base, noPlan: true };
 
   const w = startingWeight(entries, today, profile.weightKg);
+  const bfNewerThanPlan = profile.bodyFatDate != null && profile.bodyFatDate >= active.effectiveFrom;
   if (snap.sex !== 'male' && snap.sex !== 'female') return { ...base, noPlan: false };
   if (!ACTIVITY.includes(snap.activityLevel as CalcInputs['activityLevel'])) return { ...base, noPlan: false };
   if (!w) return { ...base, noPlan: false };
@@ -78,7 +79,12 @@ export function reviewWeighIn(
     goal,
     targetWeightKg: isNum(snap.targetWeightKg) ? snap.targetWeightKg : null,
     weeklyRateKg: isNum(snap.weeklyRateKg) ? snap.weeklyRateKg : null,
-    bodyFatPct: isNum(snap.bodyFatPct) ? snap.bodyFatPct : (profile.bodyFatPct ?? null),
+    /**
+     * Story 39 (G-B6): the newer reading wins. This preferred the plan's own snapshot, so a body-fat
+     * reading taken after the plan was made never reached the calories -- he logged a new reading, the
+     * weigh-in review recalculated, and the number came back the same.
+     */
+    bodyFatPct: bfNewerThanPlan && isNum(profile.bodyFatPct) ? profile.bodyFatPct : isNum(snap.bodyFatPct) ? snap.bodyFatPct : (profile.bodyFatPct ?? null),
   };
   // A goal weight already passed (e.g. lost past the target) makes the calculator refuse: no suggestion.
   if (validateInputs(inputs).length) return { ...base, noPlan: false };

@@ -615,7 +615,20 @@ function WeighInTake({
     const { id: _id, createdAt: _c, ...back } = auto.prev;
     void _id;
     void _c;
-    await addTargetPlan({ ...back, effectiveFrom: today });
+    /**
+     * Story 39 (G-B1): the planned weight line carries over. The plan going back on top is effective
+     * today, so without its own `lineStartKg`/`lineStartDate` the line restarted here at the old
+     * weight -- undoing a refresh moved the line he was being measured against. A plan from Update
+     * goals carries no line of its own, which is how this showed up.
+     */
+    const refreshed = planForDate(plans, today);
+    const keptLine =
+      back.inputsSnapshot?.lineStartKg != null
+        ? null
+        : refreshed?.inputsSnapshot?.lineStartKg != null
+          ? { lineStartKg: refreshed.inputsSnapshot.lineStartKg, lineStartDate: refreshed.inputsSnapshot.lineStartDate }
+          : null;
+    await addTargetPlan({ ...back, effectiveFrom: today, ...(keptLine ? { inputsSnapshot: { ...back.inputsSnapshot, ...keptLine } } : {}) });
     setAuto({ ...auto, undone: true });
     toast(t27('weighIn.undone'));
   };

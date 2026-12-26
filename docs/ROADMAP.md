@@ -76,7 +76,7 @@ Still owed: **14** renders from Blender (the grid is 5 FFMI x 6 FMI = 30, `publi
 commit as the images), device verification below, the `manualChunks` vendor split for the 500 kB raw
 warning (the gzip budget is the real gate and it passes at 171.3/177).
 
-## Story 38 (0.37.6, D-062) - purged git history, cycle-aware training-max bank, import-triggered backup nudge, honest backup check, one "Back up now"
+## Story 38 (0.37.6, D-062) - "Why isn't this moving?" panel, banked training-max steps, rest tracking, backup health, body explorer
 
 Shipped 2026-12-26.
 

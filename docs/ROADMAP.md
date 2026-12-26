@@ -84,8 +84,11 @@ repointed. Part B, device verification, is still owed and nothing replaces it.
 
 0.37.6 carries four fixes from two outside reviews of 0.37.5: the training-max bank survives a plan
 revision and pays out every step it has earned, an import asks for a backup again, and the backup
-check reports a file that is missing whole sections instead of summarising it. See D-062 for what was
-declined and for the points that did not survive checking.
+check reports a file that is missing whole sections instead of summarising it. A second pass answers the
+review's three copy points: the stuck panel leads with the answer rather than the arithmetic, the bank is
+said to be safe from a miss and from a plan revision, and the body explorer marks where he actually is and
+calls itself a rough guide. See D-062 for what was declined and for the points that did not survive
+checking.
 
 Unpushed, on `story-38-fixes`. Chromium and WebKit are owed on the Mac, as always.
 

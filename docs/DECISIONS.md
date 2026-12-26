@@ -948,6 +948,29 @@ Points that did not survive checking: the `reached` wildcard in `isResolved` run
 the claim and is scoped to one cycle; `nextTm`'s hit branch ignores `missedLastCycle` too, so nothing
 regressed; and `restCutSec` is written, in `LiveSession.tsx`.
 
+### What the copy now says (0.37.6, second pass)
+
+Three review points were about what the app says rather than what it does.
+
+- **"Why isn't this moving?" opened with the arithmetic instead of the answer.** The cycle rows carried
+  every figure and the reader had to add the bank up himself. A summary now sits above them, from a pure
+  `summariseTm` (`lib/diagnose/tmSummary.ts`) over the same trace: where the training max stands and how
+  many closed cycles it has held, why the newest closed cycle did what it did, what a step costs against
+  what is banked, and how many more clean cycles cover the rest -- at `earnsIfHitKg`, a new projection on
+  `TmCycleTrace` of what one clean cycle earns from that cycle's training max. **No review date is
+  projected.** A `CycleRecord` carries `startedAt` and nothing else; there is no cycle end date anywhere
+  in the record, so the summary says the decision is made when the cycle closes and stops there.
+- **Nothing said the bank was safe.** It now does, which is only honest since the fix above: a cycle he
+  misses keeps the bank, and so does a plan revision.
+- **The explorer called every figure "Now".** Scrolled anywhere at all, a stock mannequin carried an
+  exact pair of numbers under the label "Now". It now reads "Where you are now" only at his own numbers
+  and "Trying" elsewhere, marks his own stop on both scrolls -- and only when that stop really is his,
+  because `snap` clamps and a mark on the end of the travel would point at a number he is not at --
+  repeats his current pair while he is away from it, and opens by calling itself a rough guide rather
+  than a prediction.
+
+Also: the Story 36 pack was never covered by the D-023 emoji test. It is now.
+
 > **The rule this leaves.** A test figure invented to look plausible will look plausible because it
 > is one of his real numbers. The first Story 38 test reached for training maxes and hit several, in
 > the very story whose purpose was getting his records out of a public repo. The branch was squashed

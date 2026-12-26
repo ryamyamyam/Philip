@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fresh, noHorizontalScroll, seedWeights, tab, openSettings, liftsInKg } from './helpers';
+import { openCardActions, fresh, noHorizontalScroll, seedWeights, tab, openSettings, liftsInKg } from './helpers';
 
 const main = (page: Page) => page.getByRole('main');
 
@@ -111,6 +111,7 @@ test.describe('Workout (Story 5, T-013)', () => {
     await setUpAndStart(page);
     await main(page).getByRole('button', { name: 'Start workout' }).click();
     const a1 = main(page).getByRole('region', { name: 'Bulgarian split squat' });
+    await openCardActions(a1);
     await a1.getByRole('button', { name: 'Swap' }).click();
     // Story 19 (OBS-51786D): Philip's pick and two approved swaps, then "More options".
     const options = a1.getByRole('group', { name: 'Approved swaps' }).getByRole('button').filter({ hasNotText: /More options/ });

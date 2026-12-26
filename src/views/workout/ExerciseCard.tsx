@@ -148,6 +148,8 @@ export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, 
   const [carryAsk, setCarryAsk] = useState<{ order: number; kg: number } | null>(null);
   /** A weight he already said no to on this exercise: don't ask about it again. */
   const carryNo = useRef<number | null>(null);
+  /** Story 40 (0.40.3): the secondary actions, closed until asked for. */
+  const [moreOpen, setMoreOpen] = useState(false);
   const [swapOpen, setSwapOpen] = useState(false);
   const swapRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -427,28 +429,17 @@ export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, 
         </div>
       )}
 
+      {/*
+        * Story 40 (0.40.3): the card showed swap, different machine, skip and note at once, on the one
+        * screen he reads between sets and called overwhelming. They sit behind "More" now; logging a
+        * set, ticking it and the rest timer stay primary and untouched.
+        *
+        * "Hurts" stays out here on purpose. It is the safety path (PB-7.4), and a tap to find it is a
+        * tap too many when something has just gone wrong mid-set.
+        */}
       <div className="ex-actions">
-        {menu && !ex.skipped && (ex.actual.some((a) => !a.done) || !anyDone) && (
-          <button type="button" className="btn btn-sm btn-secondary" aria-expanded={swapOpen} onClick={() => setSwapOpen((v) => !v)}>
-            {t('session.swap')}
-          </button>
-        )}
-        {slot && !ex.skipped && (
-          <button
-            type="button"
-            className="btn btn-sm btn-ghost"
-            aria-pressed={!!ex.otherMachine}
-            disabled={machineHeld}
-            onClick={() => (onMachine ? onMachine() : change((e) => ({ ...e, otherMachine: e.otherMachine ? undefined : true, heavyOk: undefined })))}
-          >
-            {t19('machine.btn')}
-          </button>
-        )}
-        <button type="button" className="btn btn-sm btn-ghost" onClick={() => change((e) => ({ ...e, skipped: !e.skipped }))}>
-          {t(ex.skipped ? 'session.unskip' : 'session.skip')}
-        </button>
-        <button type="button" className="btn btn-sm btn-ghost" aria-expanded={noteOpen} onClick={() => setNoteOpen((v) => !v)}>
-          {t('session.noteBtn')}
+        <button type="button" className="btn btn-sm btn-ghost" aria-expanded={moreOpen} onClick={() => setMoreOpen((v) => !v)}>
+          {t('session.more')}
         </button>
         {!stopped && !ex.skipped && (
           <button type="button" className="btn btn-sm btn-ghost ex-hurts" onClick={hurts}>
@@ -456,6 +447,32 @@ export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, 
           </button>
         )}
       </div>
+      {moreOpen && (
+        <div className="ex-actions">
+          {menu && !ex.skipped && (ex.actual.some((a) => !a.done) || !anyDone) && (
+            <button type="button" className="btn btn-sm btn-secondary" aria-expanded={swapOpen} onClick={() => setSwapOpen((v) => !v)}>
+              {t('session.swap')}
+            </button>
+          )}
+          {slot && !ex.skipped && (
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost"
+              aria-pressed={!!ex.otherMachine}
+              disabled={machineHeld}
+              onClick={() => (onMachine ? onMachine() : change((e) => ({ ...e, otherMachine: e.otherMachine ? undefined : true, heavyOk: undefined })))}
+            >
+              {t19('machine.btn')}
+            </button>
+          )}
+          <button type="button" className="btn btn-sm btn-ghost" onClick={() => change((e) => ({ ...e, skipped: !e.skipped }))}>
+            {t(ex.skipped ? 'session.unskip' : 'session.skip')}
+          </button>
+          <button type="button" className="btn btn-sm btn-ghost" aria-expanded={noteOpen} onClick={() => setNoteOpen((v) => !v)}>
+            {t('session.noteBtn')}
+          </button>
+        </div>
+      )}
       {slot && !ex.skipped && (
         <Suspense fallback={<SlowPart />}>
           <FeelBox

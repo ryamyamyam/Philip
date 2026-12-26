@@ -212,14 +212,6 @@ export const en = {
 
   'settings.geminiPrivacy':
     'Photos and food text you analyze are sent to Google. On the free tier, Google may use them to improve its products, and terms can change. The key is stored only in this browser — anyone with access to this device or the browser’s storage could read it. Use a key restricted to the Gemini API.',
-  'backup.reminder': 'You haven’t backed up in a while.',
-  'backup.reminderNever': 'You haven’t backed up your data yet.',
-  'backup.reminderAction': 'Back up now',
-  'backup.reminderLater': 'Later',
-  'backup.reminderTitle': 'Back up your food log',
-  'backup.reminderWhy': 'Philip keeps everything only on this iPhone. There’s no account and no cloud copy. Deleting the home-screen app, clearing Safari’s website data, or losing or replacing your phone erases your log.',
-  'backup.reminderWhere': 'A backup is one small file ({file}). You choose where to keep it from the share sheet — for example Save to Files → iCloud Drive, so it survives a lost phone.',
-  'backup.reminderRestore': 'To get your data back later, use Settings → Your data → Restore from backup.',
   'backup.error.json': 'This file isn’t valid JSON.',
   'backup.error.format': 'This isn’t a Philip backup file.',
 
@@ -305,6 +297,8 @@ export const en = {
   'home.own.done': 'Done today. Rest up.',
   // Story 9: Ask Philip (Philip's voice) and Settings › Philip's memory (plain).
   'home.phaseLabel': 'Phase:',
+  // Story 40 (0.40.3): the chip navigates to the daily targets, and nothing said so.
+  'home.phaseOpens': 'Opens your daily targets',
   'home.phase.cut': 'Cut',
   'home.phase.maintain': 'Maintain',
   'home.phase.bulk': 'Bulk',

@@ -228,3 +228,12 @@ export async function readPhilip(scope: Locator, startsWith?: string): Promise<s
   }
   return parts.join(' ').replace(/\s+/g, ' ').trim();
 }
+
+/**
+ * Story 40 (0.40.3): an exercise card's secondary actions (Swap, Different machine, Skip, Note) sit
+ * behind "More". No-op when the card is already open. "Hurts" is not behind it.
+ */
+export async function openCardActions(card: Locator) {
+  const more = card.getByRole('button', { name: 'More', exact: true });
+  if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click();
+}

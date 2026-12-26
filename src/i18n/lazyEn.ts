@@ -525,6 +525,8 @@ export const lazyStrings = {
   'session.unskip': 'Undo skip',
   'session.noteBtn': 'Note',
   'session.note': 'Note',
+  // Story 40 (0.40.3): the card's secondary actions, behind one row.
+  'session.more': 'More',
   'session.swap': 'Swap',
   'session.swapTitle': 'Approved swaps',
   'session.swapHint': 'Same job, different machine. Today only, unless you tick Keep.',

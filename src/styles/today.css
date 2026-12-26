@@ -200,26 +200,7 @@
 }
 
 /* Backup reminder pop-up (OBS-3AD584) */
-.backup-popup h2 {
-  font-size: var(--text-lg);
-}
-.backup-popup p {
-  margin: 0;
-}
-.backup-popup-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: var(--radius-full);
-  background: var(--color-brand-soft);
-  color: var(--color-action);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.backup-popup-icon svg {
-  width: 24px;
-  height: 24px;
-}
+
 
 /* Today/Meals fit one screen without scrolling (UX-4): less dead space under the content. */
 .view-fit {

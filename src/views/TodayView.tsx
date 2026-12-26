@@ -1,5 +1,4 @@
 import { useMemo } from 'react';
-import { BackupReminder } from '../components/BackupReminder';
 import { DateNav } from '../components/DateNav';
 import { ActionButton, ActionFileButton } from '../components/ActionButton';
 import { primeKeyboard } from '../lib/keyboard';
@@ -21,6 +20,8 @@ import { adherenceScore } from '../lib/adherence';
 import { phaseFor } from '../lib/remaining';
 import { useUI } from '../ui';
 import { MealCard } from './MealsView';
+
+const USUAL_SHOWN = 2;
 
 /**
  * Today (Story 3) — the first screen. Answers "what's left?", then puts logging one tap away,
@@ -44,8 +45,9 @@ export function TodayView() {
   const isToday = date === todayYmd();
   // OBS-A0308B: everyday saved meals ("my usual breakfast") for meals still empty on this day.
   const savedMeals = useSavedMeals();
+  /** Story 40 (0.40.3): at most two, so Home and Meal log stay inside 393x793 with nothing to scroll. */
   const usual = useMemo(
-    () => (entries && savedMeals ? everydayToOffer(savedMeals, new Set(MEALS.filter((m) => byMeal[m].length > 0))) : []),
+    () => (entries && savedMeals ? everydayToOffer(savedMeals, new Set(MEALS.filter((m) => byMeal[m].length > 0))).slice(0, USUAL_SHOWN) : []),
     [entries, savedMeals, byMeal],
   );
   const meal = defaultMealFor();
@@ -65,7 +67,6 @@ export function TodayView() {
     <div className="view view-fit view-today" {...swipe}>
       <DateNav />
       <div className="stack day-slide" ref={slide}>
-        <BackupReminder />
         {plans && (
           <TodayCard
             consumed={totals}

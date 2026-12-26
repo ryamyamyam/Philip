@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fresh, seedWeights, tab, openSettings, liftsInKg } from './helpers';
+import { openCardActions, fresh, seedWeights, tab, openSettings, liftsInKg } from './helpers';
 
 /** Story 6 (T-021): Philip's numbers on every exercise, swap mid-workout, Time's up banner. */
 const main = (page: Page) => page.getByRole('main');
@@ -64,6 +64,7 @@ test.describe('Session fixes (Story 6, T-021)', () => {
     // Today only: Settings › Exercise menu still shows Philip's pick for D1-A2-A.
     // Keep: swap the core slot with Keep ticked.
     const core = main(page).getByRole('region', { name: /Hanging knee raise/ });
+    await openCardActions(core);
     await core.getByRole('button', { name: 'Swap' }).click();
     await core.getByRole('checkbox', { name: 'Keep this swap for future workouts' }).check();
     await core.getByRole('button', { name: /Reverse crunch/ }).click();
@@ -72,6 +73,7 @@ test.describe('Session fixes (Story 6, T-021)', () => {
     // Story 22 (OBS-E46BD9): a logged exercise can still swap; the done sets stay logged under it.
     const rc = main(page).getByRole('region', { name: /Reverse crunch/ });
     await rc.getByRole('button', { name: 'Set 1: as ordered' }).click();
+    await openCardActions(rc);
     await rc.getByRole('button', { name: 'Swap' }).click();
     await expect(rc).toContainText('Sets done stay logged under Reverse crunch');
 

@@ -161,6 +161,8 @@ export function HomeView() {
           <button type="button" className="pm-pill home-phase" data-tour="phase-chip" onClick={() => navigate('targets')}>
             <span className="visually-hidden">{t('home.phaseLabel')} </span>
             {profile?.goal ? t(PHASE_KEY[foodPhase]) : t('home.phase.none')}
+            {/* Story 40 (0.40.3): it navigates to the daily targets, and nothing said so. */}
+            <span className="visually-hidden">. {t('home.phaseOpens')}</span>
           </button>
         }
       />

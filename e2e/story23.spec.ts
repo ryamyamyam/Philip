@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fresh, noHorizontalScroll, openSettings, seedWeights, tab, liftsInKg } from './helpers';
+import { openCardActions, fresh, noHorizontalScroll, openSettings, seedWeights, tab, liftsInKg } from './helpers';
 
 /** Story 23 (D-046): gyms, machines with calibration (PB-8.6), and "When did you leave the gym?". */
 const main = (page: Page) => page.getByRole('main');
@@ -52,6 +52,7 @@ test('gym chip; a new machine starts as an estimate, the first set calibrates it
   await curl.scrollIntoViewIfNeeded();
   const set1 = curl.getByRole('listitem').first();
   const usual = await set1.locator('.set-target').innerText();
+  await openCardActions(curl);
   await curl.getByRole('button', { name: 'Different machine' }).click();
   const picker = curl.getByTestId('machine-picker');
   await expect(picker).toContainText('Which machine?');
@@ -73,6 +74,7 @@ test('gym chip; a new machine starts as an estimate, the first set calibrates it
   if (SHOTS) await curl.screenshot({ path: `${SHOTS}/machine-calibrated.png` });
 
   // Back to the usual machine and again: the saved machine is listed with its calibration.
+  await openCardActions(curl);
   await curl.getByRole('button', { name: 'Different machine' }).click();
   await expect(picker.getByRole('button', { name: /Seated curl, back corner · calibrated \d+%/ })).toBeVisible();
   await picker.getByRole('button', { name: 'My usual machine' }).click();
@@ -84,6 +86,7 @@ test('no gyms set up: no chip, and Different machine still works (typed name)', 
   await setUp(page, false);
   await expect(page.getByTestId('gym-chip')).toHaveCount(0);
   const curl = main(page).getByRole('region', { name: 'Lying leg curl', exact: true });
+  await openCardActions(curl);
   await curl.getByRole('button', { name: 'Different machine' }).click();
   await curl.getByTestId('machine-name').fill('Hotel gym curl');
   await curl.getByRole('button', { name: 'Use this machine' }).click();
@@ -143,6 +146,7 @@ test('Story 37: a held chunk says the part is still loading, rather than leaving
   });
   await setUp(page, false);
   const curl = main(page).getByRole('region', { name: 'Lying leg curl', exact: true });
+  await openCardActions(curl);
   await curl.getByRole('button', { name: 'Different machine' }).click();
   await expect(curl.getByTestId('slow-part')).toBeVisible();
   // Once it lands the line goes and the picker is there, so the fallback never outstays the wait.

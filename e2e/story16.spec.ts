@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fresh, openSettings, pageToday, tab } from './helpers';
+import { openCardActions, fresh, openSettings, pageToday, tab } from './helpers';
 import { addDays, KG_PER_LB, strengthSeed } from './story16-seed';
 
 /**
@@ -183,12 +183,14 @@ test('AC 6, 8, 11, 12: corrected lunge, last week / this week, notes acted on, l
   await shot(page, 'story16-corrected-load', lunge);
 
   // AC 8: notes save on Enter / blur and say so.
+  await openCardActions(lunge);
   await lunge.getByRole('button', { name: 'Note', exact: true }).click();
   const lungeNote = lunge.getByRole('textbox', { name: 'Note' });
   await lungeNote.fill('Still way too heavy for me');
   await lungeNote.press('Enter');
   await expect(lunge).toContainText('Saved');
   const curl = main(page).getByRole('region', { name: 'Assisted Nordic curl', exact: true });
+  await openCardActions(curl);
   await curl.getByRole('button', { name: 'Note', exact: true }).click();
   await curl.getByRole('textbox', { name: 'Note' }).fill('Sharp pain behind my knee');
   await page.getByTestId('day-note').click();
@@ -246,6 +248,7 @@ test('Story 16: a "too heavy" note on a plausible load proposes the +2 RIR weigh
     await asOrdered.first().click();
     await expect(asOrdered).toHaveCount(left - 1);
   }
+  await openCardActions(lunge);
   await lunge.getByRole('button', { name: 'Note', exact: true }).click();
   await lunge.getByRole('textbox', { name: 'Note' }).fill('too heavy');
   await lunge.getByRole('textbox', { name: 'Note' }).press('Enter');

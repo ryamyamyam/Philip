@@ -902,7 +902,7 @@ Whole-view boundaries keep `fallback={null}`: you do not reach those by pressing
 `dist/`, so it prints green against a **stale** build when `vite build` has just failed. Read the
 build's exit code first; the size table after it proves nothing on its own.
 
-## D-062 — Story 38: "Why isn't this moving?" panel, banked training-max steps, rest tracking, backup health, body explorer (0.37.6)
+## D-062 — Story 38: "Clean history, proven on the phone" (0.37.6)
 
 **Part A, the history purge, is done and live.** An unscoped `git add -A` during Story 37 had
 committed about 21 MB of working files into a public repo, including a CSV of the owner's own

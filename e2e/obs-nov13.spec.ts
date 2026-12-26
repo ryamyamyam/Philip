@@ -41,6 +41,12 @@ test('OBS-3037F2: after a weigh-in Philip checks the targets and offers new ones
   const status = page.getByRole('region', { name: 'Weight log' }).getByRole('status');
   await form.getByLabel('Weight (kg)').fill('86');
   await form.getByRole('button', { name: 'Log weight' }).click();
+  /**
+   * Story 39 (G-A3): 86 is 3.8 kg from the 89.8 just logged, so Philip asks before it goes in -- one
+   * mistyped weigh-in used to move the trend and the calories with it. This one is meant, so: yes.
+   */
+  await expect(form.getByTestId('weight-confirm')).toContainText('Is this right?');
+  await form.getByRole('button', { name: 'Yes, save it' }).click();
   // Story 35: the box pages at two rows, so the second sentence is a tap away.
   expect(await readPhilip(take, 'New weight, new numbers.')).toContain('New weight, new numbers. Updated from today:');
   await expect(take.getByTestId('weighin-auto')).toBeVisible();

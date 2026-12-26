@@ -250,7 +250,7 @@ function LiftChart({ lift, points, date, unit, plan: rawPlan, breaks, best: rawB
         .filter(Boolean)
         .join(' ');
   return (
-    <StatPanel title={name} aside={last ? <span className="pm-pill num" aria-label={t31('rec.pillAria', { w: fmtIn(last.kg, unit) })}>{t31('rec.pill', { w: fmtIn(last.kg, unit) })}</span> : undefined}>
+    <StatPanel title={name} aside={last ? <RecordPill point={last} unit={unit} /> : undefined}>
       {values.length > 0 && first && lastDate && (
         <div className="strength-plot">
           <div className="strength-y small num" aria-hidden="true">
@@ -311,4 +311,27 @@ function anchorFor(line: PlannedLine | null, pts: readonly RecordPoint[]): { tar
   if (!line) return null;
   const last = pts.at(-1);
   return last ? { target: line.target, perWeek: line.perWeek } : null;
+}
+
+/**
+ * Story 39 (G-B14): the number on the chart is usually Philip's estimate between re-tests, and calling it
+ * a "Record" made it look like a lift he had actually done. An estimate says so; a logged or entered PR
+ * keeps the word Record and carries the set it came from -- its date, weight and reps.
+ */
+function RecordPill({ point, unit }: { point: RecordPoint; unit: 'kg' | 'lb' }) {
+  const w = fmtIn(point.kg, unit);
+  if (point.source === 'model') {
+    return (
+      <span className="pm-pill num" aria-label={t31('rec.estimateAria', { w })}>
+        {t31('rec.estimate', { w })}
+      </span>
+    );
+  }
+  const set = point.why.kind === 'logged' || point.why.kind === 'hard' ? t31('rec.pillSet', { w: fmtIn(point.why.kg, unit), reps: point.why.reps }) : '';
+  const date = fmtDate(point.date, 'short');
+  return (
+    <span className="pm-pill num" aria-label={t31('rec.pillAria', { w })} title={set ? `${date} · ${set}` : date}>
+      {t31('rec.pill', { w })}
+    </span>
+  );
 }

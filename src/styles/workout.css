@@ -397,6 +397,32 @@
   flex: 0 0 1.25em;
   text-align: center;
 }
+/**
+ * Story 39 (W-B10): a picked option used to read the same as the rest, with only a small tick to tell
+ * them apart. Same selected face the segmented controls already use -- one slate button face (D-022),
+ * with the inset frame doing the work.
+ */
+/* Story 39 (W-B11): each time-away choice carries its own consequence, stacked under its name. */
+.away-option {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  white-space: normal;
+  text-align: left;
+}
+.away-option-why {
+  font-weight: normal;
+}
+.checkin-option[aria-checked='true'] {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--cat-slate) 62%, var(--color-surface)) 0%,
+    var(--cat-slate) 48%,
+    color-mix(in srgb, var(--cat-slate) 82%, var(--color-ink)) 100%
+  );
+  color: var(--cat-slate-ink);
+  box-shadow: inset 0 0 0 var(--border-frame) var(--color-ink);
+}
 .checkin-speaker {
   color: var(--color-dialog-speaker);
   font-family: var(--font-display);

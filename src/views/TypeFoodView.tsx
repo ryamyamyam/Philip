@@ -5,7 +5,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { db } from '../db/db';
-import { useSavedMeals } from '../hooks/useData';
+import { useProfile, useSavedMeals } from '../hooks/useData';
 import { t } from '../i18n';
 import { t27 } from '../i18n/s27';
 import { todayYmd } from '../lib/date';
@@ -20,6 +20,8 @@ export default function TypeFoodView() {
   const { date, navigate } = useUI();
   const meal = defaultMealFor();
   const saved = useSavedMeals();
+  // Story 39 (F-B16): with a key the tap estimates the macros, without one it opens the review to fill in.
+  const profile = useProfile();
   const [history, setHistory] = useState<SuggestSource[] | null>(null);
   useEffect(() => {
     let live = true;
@@ -52,7 +54,18 @@ export default function TypeFoodView() {
           date={date}
           meal={meal}
           onReview={() => navigate('meals')}
-          renderBox={(onSend, busy, onPickSaved) => <SuggestBox onSend={onSend} busy={busy} autoFocus rows={4} suggest={suggest} apply={applySuggestion} onPickSaved={onPickSaved} />}
+          renderBox={(onSend, busy, onPickSaved) => (
+            <SuggestBox
+              onSend={onSend}
+              busy={busy}
+              autoFocus
+              rows={4}
+              suggest={suggest}
+              apply={applySuggestion}
+              onPickSaved={onPickSaved}
+              sendLabel={t27(profile?.geminiKey ? 'type.sendKey' : 'type.sendNoKey')}
+            />
+          )}
         />
       </section>
     </div>

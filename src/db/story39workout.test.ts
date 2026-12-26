@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { freshDb } from '../test/helpers';
-import { applyDueBreaks, logBreak, undoBreak } from './breakRepo';
+import { applyDueBreaks, logBreak, previewBreak, undoBreak } from './breakRepo';
 import { deleteWorkoutSession } from './repo';
 import { gapToAsk } from '../lib/training/breaks';
 import { workoutCardState } from '../lib/training/progress';
@@ -248,5 +248,47 @@ describe('F-B14: a level dial is limited by its own top level', () => {
     const { clampSpeed } = await import('../lib/training/cardio');
     expect(clampSpeed(16, null)).toBeNull();
     expect(clampSpeed(6, null)).toBe(6);
+  });
+});
+
+describe('W-B2: fixing an old log is not training', () => {
+  it('writes no time stamp while editing', async () => {
+    const { doneStamp } = await import('../views/workout/ExerciseCard');
+    expect(doneStamp(undefined, true, 1_700_000_000_000)).toBeUndefined();
+    expect(doneStamp({ done: false }, true, 1_700_000_000_000)).toBeUndefined();
+  });
+
+  it('still stamps a set ticked during the workout, and never moves an old stamp', async () => {
+    const { doneStamp } = await import('../views/workout/ExerciseCard');
+    expect(doneStamp(undefined, false, 1_700_000_000_000)).toBe(1_700_000_000_000);
+    // An edit to the weight of a set already ticked keeps the moment it was ticked, editing or not.
+    expect(doneStamp({ done: true, doneAt: 123 }, false, 1_700_000_000_000)).toBe(123);
+    expect(doneStamp({ done: true, doneAt: 123 }, true, 1_700_000_000_000)).toBe(123);
+  });
+});
+
+describe('W-B11: time away shows what coming back weighs', () => {
+  it('gives the first workout back its lighter top set', async () => {
+    const a = await freshDb();
+    await setUp(a);
+    // Made-up training maxes well above the 20 kg bar, so the cut shows instead of flooring on the bar.
+    for (const lift of ['squat', 'bench', 'rdl', 'ohp'] as const) {
+      await a.tmHistory.add({ lift, tmKg: 100, effectiveCycle: 1, reason: 'adjust', createdAt: 2 });
+    }
+    // 16 days off with no training: PB-9.1 cuts the load for the first workouts back.
+    const p = await previewBreak({ start: '2001-01-09', end: '2001-01-24', activity: 'none', choice: 'shift' }, a, '2001-01-09');
+    expect(p!.reentry).not.toBeNull();
+    // Heavier than the empty bar, lighter than the training max: the re-entry holds the load down.
+    expect(p!.reentryTopKg!).toBeGreaterThan(PROGRAM.bar.barKg);
+    expect(p!.reentryTopKg!).toBeLessThan(100);
+  });
+
+  it('offers no top set once he is already back, where the re-entry is behind him', async () => {
+    const a = await freshDb();
+    await setUp(a);
+    await a.workoutSessions.put(session({ id: 'back-1', date: '2001-01-26', status: 'done' }));
+    const p = await previewBreak({ start: '2001-01-05', end: '2001-01-20', activity: 'none', choice: 'shift' }, a, '2001-01-29');
+    expect(p!.back).toBeGreaterThan(0);
+    expect(p!.reentryTopKg).toBeNull();
   });
 });

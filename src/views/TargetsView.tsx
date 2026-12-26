@@ -5,7 +5,7 @@ import { NumberField } from '../components/NumberField';
 import { movementOf } from '../lib/playbook/rules';
 import { useToast } from '../components/Toast';
 import { addTargetPlan, updateProfile } from '../db/repo';
-import type { ActivityLevel, Goal, Macros, Profile, Sex, TargetPlan, Weekday } from '../db/types';
+import type { ActivityLevel, Goal, Macros, Profile, Sex, TargetPlan, Weekday, YMD } from '../db/types';
 import { useProfile, useTargetPlans } from '../hooks/useData';
 import { t, type StringKey } from '../i18n';
 import { tp } from '../i18n/playbook';
@@ -13,7 +13,7 @@ import { addDays, ageOn, isValidYmd, todayYmd } from '../lib/date';
 import { fmtDate, fmtG, fmtKcal, fmtNum } from '../lib/format';
 import { CM_PER_IN, KG_PER_LB, parseDecimal, validateNumber, type FieldError } from '../lib/numbers';
 import { caloriesFromGrams, gramsFromPercents, MACRO_KEYS, macroPercents, percentTotal, type MacroKey, type MacroPercents } from '../lib/macroSplit';
-import { planForDate } from '../lib/nutrition';
+import { planForDate, planShadowing } from '../lib/nutrition';
 import { BODY_FAT_RANGE, calculateTargets, manualTargetWarnings, resolveRate, REVIEW_CODES, validateInputs, type CalcInputs, type CalcResult, type CalcWarning } from '../lib/targets';
 import '../i18n/lazyEn';
 import { t31 } from '../i18n/s31';
@@ -158,6 +158,16 @@ const r1 = (n: number) => String(Math.round(n * 10) / 10);
 /** One month ≈ 30 days of weekly rate. */
 const WEEKS_PER_MONTH = 30 / 7;
 
+/**
+ * Story 39 (G-B8): "Saved" on its own was a half-truth when a plan with a later start date was already on
+ * file -- the new plan goes in the history but nothing he eats by changes. The plans are read before the
+ * save, so the one in charge here is the one the new plan has to get past.
+ */
+function savedToast(before: readonly TargetPlan[], from: YMD): string {
+  const over = planShadowing(before, from, todayYmd());
+  return over ? t('targets.savedLater', { date: fmtDate(over.effectiveFrom) }) : t('targets.saved');
+}
+
 /** Converts the typed (unsaved) form values when the unit system flips, so nothing typed is lost. */
 function convertForm(f: CalcForm, toImperial: boolean): CalcForm {
   const w = (s: string) => {
@@ -207,6 +217,8 @@ function formFromProfile(p: Profile): CalcForm {
 }
 
 function CalculatorForm({ profile, onAdjust }: { profile: Profile; onAdjust: (m: Macros) => void }) {
+  // Story 39 (G-B8): to tell him when a plan he saves is not the one that will run.
+  const onFile = useTargetPlans();
   const toast = useToast();
   const lb = profile.unitPrefs.weight === 'lb';
   const inches = profile.unitPrefs.height === 'in';
@@ -340,7 +352,7 @@ function CalculatorForm({ profile, onAdjust }: { profile: Profile; onAdjust: (m:
       },
       weekdayOverrides: null,
     });
-    toast(t('targets.saved'));
+    toast(savedToast(onFile ?? [], effectiveFrom));
     setResult(null);
   };
 
@@ -652,6 +664,7 @@ const pctStrings = (p: MacroPercents | null): PercentStrings => ({
 });
 
 function ManualForm({ initial }: { initial: Macros | null }) {
+  const onFile = useTargetPlans();
   const toast = useToast();
   const [v, setV] = useState<MacroStrings>(() => toStrings(initial));
   const [errors, setErrors] = useState<Partial<Record<keyof MacroStrings, FieldError>>>({});
@@ -709,7 +722,7 @@ function ManualForm({ initial }: { initial: Macros | null }) {
     }
     if (!macros || !isValidYmd(effectiveFrom)) return;
     await addTargetPlan({ effectiveFrom, ...macros, method: 'manual', inputsSnapshot: null, weekdayOverrides: null });
-    toast(t('targets.saved'));
+    toast(savedToast(onFile ?? [], effectiveFrom));
   };
 
   const setGrams = (k: keyof MacroStrings, s: string) => {

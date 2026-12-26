@@ -121,3 +121,138 @@ describe('the trend rules stay honest about themselves', () => {
     expect(TREND_RULES.outlierConfirmDays).toBeGreaterThan(0);
   });
 });
+
+describe('G-A2: Philip never says the targets fit when nothing was checked', () => {
+  const profile = { birthDate: '1971-06-15', weeklyRateKg: 0.2, targetWeightKg: 84, goal: 'gain' as const, weightKg: 80, bodyFatPct: null, bodyFatDate: null };
+  const entries = [w('2001-03-01', 80), w('2001-03-05', 80.1), w('2001-03-09', 80.2)] as WeightEntry[];
+  const plan = (snapshot: Record<string, unknown> | null) => [{
+    id: 'made-up-plan', effectiveFrom: '2001-02-20' as const, calories: 2800, proteinG: 170, fatG: 80, carbsG: 330,
+    method: 'calculated' as const, inputsSnapshot: snapshot, weekdayOverrides: null, createdAt: 1,
+  }];
+
+  it('says so when the plan saved too little to recalculate from', async () => {
+    const { reviewWeighIn } = await import('./weighIn');
+    // A plan from before Story 39: approved in Update goals, with no sex, height or activity saved.
+    const r = reviewWeighIn(plan({ goal: 'gain', weightKg: 80, targetWeightKg: 84, weeklyRateKg: 0.2 }) as never, profile, entries, '2001-03-09');
+    expect(r.noPlan).toBe(false);
+    expect(r.refresh).toBeNull();
+    expect(r.unchecked).toBe(true);
+  });
+
+  it('is content when it did check and the numbers hold', async () => {
+    const { reviewWeighIn } = await import('./weighIn');
+    const full = { sex: 'male', ageYears: 30, heightCm: 180, weightKg: 80.2, activityLevel: 'moderate', trainingDaysPerWeek: 3, goal: 'gain', targetWeightKg: 84, weeklyRateKg: 0.2 };
+    const r = reviewWeighIn(plan(full) as never, profile, entries, '2001-03-09');
+    expect(r.unchecked).toBe(false);
+  });
+});
+
+describe('G-B10: a change to the calories says why it happened', () => {
+  const profile = { birthDate: '1971-06-15', weeklyRateKg: 0.2, targetWeightKg: 90, goal: 'gain' as const, weightKg: 80, bodyFatPct: null, bodyFatDate: null };
+  const snap = (weightKg: number) => ({ sex: 'male', ageYears: 30, heightCm: 180, weightKg, activityLevel: 'moderate', trainingDaysPerWeek: 3, goal: 'gain', targetWeightKg: 90, weeklyRateKg: 0.2 });
+  const plan = (weightKg: number) => [{
+    id: 'made-up-plan', effectiveFrom: '2001-02-20' as const, calories: 2000, proteinG: 170, fatG: 80, carbsG: 150,
+    method: 'calculated' as const, inputsSnapshot: snap(weightKg), weekdayOverrides: null, createdAt: 1,
+  }];
+
+  it('blames the trend going up when the weight behind the plan was lower', async () => {
+    const { reviewWeighIn } = await import('./weighIn');
+    const entries = [w('2001-03-01', 86), w('2001-03-05', 86.1), w('2001-03-09', 86.2)] as WeightEntry[];
+    const r = reviewWeighIn(plan(70) as never, profile, entries, '2001-03-09');
+    expect(r.refresh?.why).toBe('up');
+  });
+
+  it('blames it going down when the weight behind the plan was higher', async () => {
+    const { reviewWeighIn } = await import('./weighIn');
+    const entries = [w('2001-03-01', 70), w('2001-03-05', 70.1), w('2001-03-09', 70.2)] as WeightEntry[];
+    const r = reviewWeighIn(plan(86) as never, profile, entries, '2001-03-09');
+    expect(r.refresh?.why).toBe('down');
+  });
+});
+
+describe('G-B11: the weight log says which weight it measured from', () => {
+  it('hands back the trend weight it judged, not the last weigh-in', async () => {
+    const { weightProgress, weightPlanLine } = await import('./weight');
+    // The last weigh-in is above the others but not so far that G-A3 holds it back from the trend.
+    const entries = [w('2001-03-01', 80), w('2001-03-05', 80.2), w('2001-03-09', 80.4), w('2001-03-11', 81.2)] as WeightEntry[];
+    const line = weightPlanLine(
+      [{ id: 'p', effectiveFrom: '2001-03-01', calories: 2800, proteinG: 170, fatG: 80, carbsG: 330, method: 'calculated', inputsSnapshot: { weightKg: 80, goal: 'gain', targetWeightKg: 84, weeklyRateKg: 0.2 }, weekdayOverrides: null, createdAt: 1 }] as never,
+      { weeklyRateKg: 0.2, targetWeightKg: 84, goal: 'gain' },
+      '2001-03-11',
+    );
+    const p = weightProgress(entries, line, '2001-03-11');
+    expect(p.basisIsTrend).toBe(true);
+    // The trend, not the 81.2 the headline shows for that day.
+    expect(p.basisKg!).toBeLessThan(81.2);
+    expect(p.basisKg!).toBeGreaterThan(79);
+  });
+});
+
+describe('G-B8: a plan that cannot take effect does not claim it has', () => {
+  const plan = (effectiveFrom: string, createdAt: number) => ({
+    id: `made-up-${createdAt}`, effectiveFrom, calories: 2500, proteinG: 170, fatG: 80, carbsG: 250,
+    method: 'calculated' as const, inputsSnapshot: null, weekdayOverrides: null, createdAt,
+  });
+
+  it('names the later plan that keeps running', async () => {
+    const { planShadowing } = await import('./nutrition');
+    const over = planShadowing([plan('2001-03-20', 1)] as never, '2001-03-10', '2001-03-25');
+    expect(over?.effectiveFrom).toBe('2001-03-20');
+  });
+
+  it('stays quiet when the new plan is the one in charge', async () => {
+    const { planShadowing } = await import('./nutrition');
+    expect(planShadowing([plan('2001-03-01', 1)] as never, '2001-03-20', '2001-03-25')).toBeNull();
+    expect(planShadowing([] as never, '2001-03-20', '2001-03-25')).toBeNull();
+  });
+});
+
+describe('G-B5: a deleted weigh-in can take its targets with it', () => {
+  const plan = (effectiveFrom: string, createdAt: number, method: 'calculated' | 'manual' = 'calculated') => ({
+    id: `made-up-${createdAt}`, effectiveFrom, calories: 2000 + createdAt, proteinG: 170, fatG: 80, carbsG: 200,
+    method, inputsSnapshot: null, weekdayOverrides: null, createdAt,
+  });
+
+  it('finds the plan that weigh-in started, and the one before it', async () => {
+    const { planStartedOn } = await import('./nutrition');
+    const got = planStartedOn([plan('2001-03-01', 1), plan('2001-03-09', 2)] as never, '2001-03-09');
+    expect(got?.made.effectiveFrom).toBe('2001-03-09');
+    expect(got?.before.effectiveFrom).toBe('2001-03-01');
+  });
+
+  it('leaves a plan he set by hand that day alone', async () => {
+    const { planStartedOn } = await import('./nutrition');
+    expect(planStartedOn([plan('2001-03-01', 1), plan('2001-03-09', 2, 'manual')] as never, '2001-03-09')).toBeNull();
+  });
+
+  it('offers nothing when there is no earlier plan to go back to', async () => {
+    const { planStartedOn } = await import('./nutrition');
+    expect(planStartedOn([plan('2001-03-09', 2)] as never, '2001-03-09')).toBeNull();
+  });
+});
+
+describe('G-B9: no telling off for a pace the playbook itself would set', () => {
+  const cycle = (phase: 'gain' | 'lose', weeklyRatePct: number) => ({
+    index: 1,
+    phase,
+    startedAt: Date.UTC(2001, 1, 1),
+    goal: { startWeightKg: 80, startBfPct: null, endWeightKg: phase === 'gain' ? 84 : 76, weeklyRatePct, bfLinePct: null, source: 'philip' as const, targetPlanId: null, weeks: 8, deadline: '2001-03-29' },
+  });
+  // Eight weeks of a steady gain: about 0.35 %/week, inside the playbook's bulking band.
+  const steady = [w('2001-02-01', 80), w('2001-02-08', 80.3), w('2001-02-15', 80.6), w('2001-02-22', 80.8), w('2001-03-01', 81.1), w('2001-03-05', 81.3), w('2001-03-08', 81.4)] as WeightEntry[];
+
+  it('says nothing when the pace beats a modest plan but stays inside the band', () => {
+    // The plan asked for 0.1 %/week, so the old rule called this "too fast" at 1.5x -- a pace Philip
+    // would have been happy to set himself.
+    expect(goalEvent(cycle('gain', 0.1), steady, null, '2001-03-08')).toBeNull();
+  });
+
+  it('still speaks up for a pace outside the band', () => {
+    const fast = [w('2001-02-01', 80), w('2001-02-08', 81.5), w('2001-02-15', 83), w('2001-02-22', 84.5), w('2001-03-01', 86), w('2001-03-05', 86.6), w('2001-03-08', 87.2)] as WeightEntry[];
+    // A goal weight far enough off that the run is judged on pace, not called reached.
+    const far = { ...cycle('gain', 0.3), goal: { ...cycle('gain', 0.3).goal, endWeightKg: 95 } };
+    const e = goalEvent(far, fast, null, '2001-03-08');
+    expect(e?.kind).toBe('offtrack');
+    expect(e?.reason).toBe('tooFast');
+  });
+});

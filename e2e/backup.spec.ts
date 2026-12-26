@@ -42,8 +42,13 @@ test('export, delete all, import round trip', async ({ page }, info) => {
   await page.locator('input[type=file][accept*=json]').setInputFiles(path);
   const restore = page.getByRole('alertdialog', { name: 'Restore backup' });
   await expect(restore).toContainText('1 food entries');
-  await restore.getByRole('radio', { name: 'Replace' }).click();
-  await restore.getByRole('button', { name: 'Restore' }).click();
+  /**
+   * Story 39 (S-A4): Delete all data left nothing of his own, so there is no Merge-or-Replace question
+   * to answer -- one "Restore everything" puts the file back exactly. Merging into an empty phone used
+   * to leave its profile blank and its training program untouched, which is the defect this removes.
+   */
+  await expect(restore.getByRole('radio', { name: 'Replace' })).toHaveCount(0);
+  await restore.getByRole('button', { name: 'Restore everything' }).click();
   await openMealLog(page);
   await expect(page.getByText('Banana')).toBeVisible();
 });

@@ -36,9 +36,9 @@ async function photoFromToday(page: Page, details?: string) {
   const sheet = page.getByRole('dialog', { name: 'Photo estimate' });
   if (details) {
     await sheet.getByLabel('Anything I should know?').fill(details);
-    await sheet.getByRole('button', { name: 'Add details' }).click();
+    await sheet.getByRole('button', { name: 'Estimate with my note' }).click();
   } else {
-    await sheet.getByRole('button', { name: 'Just judge it' }).click();
+    await sheet.getByRole('button', { name: 'Estimate without a note' }).click();
   }
 }
 
@@ -55,10 +55,10 @@ test('OBS-D9A254: details box after the photo; the note goes to Gemini and shows
   // Nothing is sent while the box is open, and Add details needs words.
   await page.waitForTimeout(300);
   expect(bodies).toHaveLength(0);
-  await expect(sheet.getByRole('button', { name: 'Add details' })).toBeDisabled();
+  await expect(sheet.getByRole('button', { name: 'Estimate with my note' })).toBeDisabled();
   await page.screenshot({ path: 'e2e/screenshots/393-photo-details.png' });
   await sheet.getByLabel('Anything I should know?').fill('I only ate half of the rice');
-  await sheet.getByRole('button', { name: 'Add details' }).click();
+  await sheet.getByRole('button', { name: 'Estimate with my note' }).click();
   const review = page.getByRole('dialog', { name: 'Review' });
   await expect(review.getByText('Estimate. Check the portions.')).toBeVisible();
   expect(bodies).toHaveLength(1);
@@ -67,7 +67,7 @@ test('OBS-D9A254: details box after the photo; the note goes to Gemini and shows
   await expect(review.getByText('Your details: I only ate half of the rice')).toBeAttached();
 });
 
-test('OBS-D9A254: Just judge it sends the photo without details', async ({ page }) => {
+test('OBS-D9A254: Estimate without a note sends the photo on its own', async ({ page }) => {
   const bodies: string[] = [];
   await page.route('https://generativelanguage.googleapis.com/**', (route) => {
     bodies.push(route.request().postData() ?? '');
@@ -420,7 +420,7 @@ test('Story 31: several photos of one meal: carousel, a description each, one re
   await carousel.getByRole('group', { name: 'Photo 1 of 3' }).getByLabel('About this photo (optional)').fill('I had half of the rice');
   await carousel.getByRole('group', { name: 'Photo 3 of 3' }).getByLabel('About this photo (optional)').fill('the sauce');
   await page.screenshot({ path: 'e2e/screenshots/393-photo-carousel.png' });
-  await sheet.getByRole('button', { name: 'Add details' }).click();
+  await sheet.getByRole('button', { name: 'Estimate with my note' }).click();
   await expect(page.getByRole('dialog', { name: /Review/ })).toBeVisible();
   expect(bodies).toHaveLength(1);
   const body = JSON.parse(bodies[0]!) as { contents: { parts: { inline_data?: unknown; text?: string }[] }[] };

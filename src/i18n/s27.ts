@@ -7,10 +7,13 @@ import type { Vars } from './index';
 export const s27Strings = {
   // OBS-7E4681: notifications (plain words: settings and errors)
   // Story 27: a weigh-in renews the targets by itself
-  'weighIn.auto': 'New weight, new numbers. Updated from today: {fromKcal} to {toKcal} kcal, protein {fromP} to {toP} g.',
+  'weighIn.auto': 'New weight, new numbers. Updated from today: {fromKcal} to {toKcal} kcal, protein {fromP} to {toP} g, {why}',
   'weighIn.undo': 'Undo, keep my old targets',
   'weighIn.undone': 'Old targets are back from today.',
   // Story 27: Enter yourself page
+  // Story 39 (F-B16): the arrow alone did not say whether it estimated or just moved on.
+  'type.sendKey': 'Estimate',
+  'type.sendNoKey': 'Next',
   'type.back': 'Back to the Meal log',
   'type.backShort': '‹ Meal log',
   'type.for': 'For {meal}, {date}. Type what you ate; your past foods pop up as you type.',

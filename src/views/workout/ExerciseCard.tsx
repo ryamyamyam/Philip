@@ -112,13 +112,31 @@ export interface ExerciseCardProps {
   machinePanel?: ReactNode;
   /** Story 24: superset and drop-off lines, under the title. */
   extra?: ReactNode;
+  /**
+   * Story 39 (W-B2): true while an old log is being fixed. A set ticked here was lifted days ago, so it
+   * takes no `doneAt` stamp -- today's clock on last Tuesday's set would skew the rest Philip reads back
+   * (`restActual`) and make the machine calculators treat that session as the newest.
+   */
+  editing?: boolean;
+}
+
+/**
+ * When a set ticked done is counted as having happened (ms), or undefined for no stamp.
+ * Story 23 stamps the moment he ticks it, and an already-stamped set keeps its own stamp so a later edit
+ * to the weight does not move it. Story 39 (W-B2): while an old log is being fixed the lift happened days
+ * ago, so no stamp is written at all -- today's clock on last Tuesday's set would skew the rest Philip
+ * reads back (`restActual`) and make the machine calculators treat that session as the newest.
+ */
+export function doneStamp(was: Pick<ActualSet, 'done' | 'doneAt'> | undefined, editing: boolean, now = Date.now()): number | undefined {
+  if (was?.done && was.doneAt) return was.doneAt;
+  return editing ? undefined : now;
 }
 
 /**
  * One exercise: PHILIP'S ORDERS (read-only, frozen on the session) above YOUR LIFT (the owner's own
  * numbers, empty until he types or taps "As ordered"). The two never overwrite each other.
  */
-export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, onRest, onSwap, swapPreviewKg, swapNudge, notice, onCheckin, onMissed, proposal, proposalOrder, thinking, onAccept, onDecline, onReorder, strength, onAddLoad, onMachine, machineHeld, machinePanel, extra }: ExerciseCardProps) {
+export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, onRest, onSwap, swapPreviewKg, swapNudge, notice, onCheckin, onMissed, proposal, proposalOrder, thinking, onAccept, onDecline, onReorder, strength, onAddLoad, onMachine, machineHeld, machinePanel, extra, editing }: ExerciseCardProps) {
   const s27 = useCheckinChunk();
   const longPress = useLongPress(onReorder);
   const info = infoFor(stored.exerciseId);
@@ -160,7 +178,7 @@ export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, 
   const setActual = (order: number, next: ActualSet, restAfter?: number) => {
     const was = ex.actual.find((a) => a.order === order);
     // Story 23: a set ticked done remembers when (for "When did you leave?"); unticked forgets it.
-    const at: ActualSet = next.done ? (was?.done && was.doneAt ? { ...next, doneAt: was.doneAt } : { ...next, doneAt: Date.now() }) : { ...next, doneAt: undefined };
+    const at: ActualSet = next.done ? { ...next, doneAt: doneStamp(was, !!editing) } : { ...next, doneAt: undefined };
     // Only this set changes on the stored exercise, so a quick edit to another set is never overwritten.
     const put = (e: SessionExercise) => ({ ...e, actual: e.actual.map((a) => (a.order === order ? (info.noLoad ? { ...at, kg: null } : at) : a)) });
     const updated = put(stored);

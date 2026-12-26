@@ -217,6 +217,7 @@ export default function ReviewSheet(props: Props) {
           </p>
         )}
         {props.items.length === 0 && <p className="banner">{t('photo.noItems')}</p>}
+        <p className="list-meta review-list-note">{t('review.weightLeads')}</p>
         <ul className="card card-flush review-list" aria-label={t('photo.items')}>
           {items.map((it, idx) => (
             <ItemRow

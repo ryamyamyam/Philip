@@ -781,6 +781,7 @@ export function LiveSession({
         <ExerciseCard
           key={`${ex.slot}-${ex.exerciseId}${ex.continues ? '-c' : ''}`}
           ex={ex}
+          editing={!!session.editing}
           at={{ cycle: session.cycle, week: session.week }}
           day={session.day}
           block={session.block}

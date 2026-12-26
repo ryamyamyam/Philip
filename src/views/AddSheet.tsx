@@ -113,7 +113,7 @@ export function AddPanel({
                   <span className="list-text">
                     <span className="list-title">{m.name}</span>
                     <span className="list-meta">{m.items.map((i) => i.name).join(', ')}</span>
-                    {m.everyday && <span className="list-meta everyday-tag">{t('meals.everydayTag', { meal: t(`meal.${m.everyday}`) })}</span>}
+                    {m.everyday && <span className="list-meta everyday-tag">{t('meals.everydayTag', { meal: t(`meal.${m.everyday}`).toLocaleLowerCase() })}</span>}
                     <SavedMealChip items={m.items} />
                   </span>
                   <span className="saved-meal-counter">

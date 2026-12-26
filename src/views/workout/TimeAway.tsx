@@ -9,6 +9,8 @@ import { t } from '../../i18n';
 import { ta, type AwayKey } from '../../i18n/away';
 import { addDays, daysBetween, todayYmd, toYmd } from '../../lib/date';
 import { fmtDate } from '../../lib/format';
+import { fmtIn } from './units';
+import { useTrainingProgram } from '../../hooks/useData';
 import { breakDays, gapToAsk, pastGaps, UNDO_MS, type BreakActivity, type BreakChoice, type BreakRange } from '../../lib/training/breaks';
 
 const ACTS: BreakActivity[] = ['none', 'light', 'trained'];
@@ -50,6 +52,8 @@ export function TimeAwayPanel({ cycle, initial, onClose }: { cycle: CycleRecord;
   const [activity, setActivity] = useState<BreakActivity>('none');
   const [choice, setChoice] = useState<BreakChoice>('shift');
   const [preview, setPreview] = useState<BreakPreview | null>(null);
+  // Story 39 (W-B11): his own unit for the first set back.
+  const unit = useTrainingProgram()?.weightUnit ?? 'lb';
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -122,26 +126,41 @@ export function TimeAwayPanel({ cycle, initial, onClose }: { cycle: CycleRecord;
           {preview.deadlineFrom && preview.deadlineTo && preview.deadlineFrom !== preview.deadlineTo && (
             <p className="small num">{ta('away.deadline', { from: md(preview.deadlineFrom), to: md(preview.deadlineTo) })}</p>
           )}
-          <p className="small muted">{ta('away.basis')}</p>
         </div>
       )}
       {preview && valid && !overlaps && back === 0 && (
         <>
           <p className="small num">{ta('away.days', { n: breakDays({ start, end }) })}</p>
           <p>{tierLine}</p>
-          <p className="small muted">{ta('away.basis')}</p>
+          {/**
+            * Story 39 (W-B11): what each choice costs, on the choice itself. Before, only the picked one
+            * explained itself, so seeing the other meant tapping it and reading the line that replaced it.
+            */}
           <div className="stack-sm" role="radiogroup" aria-label={ta('away.title')}>
             {(['shift', 'keep'] as const).map((c) => (
-              <button key={c} type="button" role="radio" aria-checked={choice === c} className="btn btn-sm btn-secondary menu-option" onClick={() => setChoice(c)}>
-                {ta(c === 'shift' ? 'away.shift' : 'away.keep')}
-                {c === 'shift' ? ` · ${ta('away.pick')}` : ''}
+              <button key={c} type="button" role="radio" aria-checked={choice === c} className="btn btn-sm btn-secondary menu-option away-option" onClick={() => setChoice(c)}>
+                <span className="away-option-name">
+                  {ta(c === 'shift' ? 'away.shift' : 'away.keep')}
+                  {c === 'shift' ? ` · ${ta('away.pick')}` : ''}
+                </span>
+                <span className="small away-option-why">
+                  {c === 'shift'
+                    ? ta('away.shiftWhy', { n: preview.days })
+                    : preview.skipCount
+                      ? ta('away.keepWhy', { n: preview.skipCount })
+                      : ta('away.keepNone')}
+                </span>
               </button>
             ))}
           </div>
-          <p className="small">
-            {choice === 'shift' ? ta('away.shiftWhy', { n: preview.days }) : preview.skipCount ? ta('away.keepWhy', { n: preview.skipCount }) : ta('away.keepNone')}
-          </p>
-          {preview.goalDayFrom && preview.goalDayTo && (
+          {/* Story 39 (W-B11): what the first workout back actually weighs, before he agrees to it. */}
+          {preview.reentryTopKg !== null && (
+            <p className="small num" data-testid="away-top-set">
+              {ta('away.topSet', { w: fmtIn(preview.reentryTopKg, unit) })}
+            </p>
+          )}
+          {/* Story 39 (W-B11): the cycle's last day is worth a line only when it moves. */}
+          {preview.goalDayFrom && preview.goalDayTo && preview.goalDayFrom !== preview.goalDayTo && (
             <p className="small num">{ta('away.goalDay', { from: md(preview.goalDayFrom), to: md(preview.goalDayTo) })}</p>
           )}
           {preview.deadlineFrom && preview.deadlineTo && preview.deadlineFrom !== preview.deadlineTo && (

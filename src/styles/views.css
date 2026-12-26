@@ -251,6 +251,24 @@
   min-width: var(--touch);
   padding: 0;
 }
+.food-text-send-wide {
+  width: auto;
+  min-width: var(--touch);
+  padding: 0 var(--sp-3);
+  gap: var(--sp-2);
+}
+.food-text-send-word {
+  font-size: var(--text-sm);
+}
+/* Story 39 (G-A3): the "Is this right?" check sits under the save button, framed as a warning. */
+.weight-confirm {
+  border: var(--border-frame) solid var(--color-ink);
+  background: var(--color-surface-raised);
+  padding: var(--sp-3);
+}
+.review-list-note {
+  margin: 0 0 var(--sp-1);
+}
 .food-text-send svg {
   width: 22px;
   height: 22px;

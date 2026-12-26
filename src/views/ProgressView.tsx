@@ -17,13 +17,14 @@ import type { Profile, TargetPlan, WeightEntry } from '../db/types';
 import { useProfile, useTargetPlans, useTrainingProgram, useWeightEntries } from '../hooks/useData';
 import { overridesFor } from '../lib/goal/carbDays';
 import { referenceWeightKg } from '../lib/targets';
-import { planForDate } from '../lib/nutrition';
+import { planForDate, planStartedOn } from '../lib/nutrition';
 import { trainingDaysOrDefault } from '../lib/training/schedule';
 import { t, type StringKey } from '../i18n';
 import { addDays, isValidYmd, todayYmd } from '../lib/date';
 import { fmtDate, fmtNum } from '../lib/format';
 import { KG_PER_LB, validateNumber, type FieldError } from '../lib/numbers';
-import { goalDate, weightPlanLine, weightProgress, WEIGHT_LOG_RANGE, type WeightStatus } from '../lib/weight';
+import { goalDate, latestWeight, weightPlanLine, weightProgress, WEIGHT_LOG_RANGE, type WeightStatus } from '../lib/weight';
+import { TREND_RULES } from '../lib/weightTrend';
 import { useUI } from '../ui';
 import { StrengthPanel } from './StrengthPanel';
 import { GoalHistory } from './goal/GoalHistory';
@@ -134,6 +135,12 @@ export default function ProgressView() {
             <p className={`progress-status ${STATUS_TONE[progress.status]}`} role="status">
               <strong>{t(STATUS_KEY[progress.status], { value: fmtNum(Math.abs(toUnit(progress.diffKg ?? 0)), 1), unit })}</strong>
             </p>
+            {/* Story 39 (G-B11): the weight that status was measured from, which is not the headline's. */}
+            {progress.basisKg != null && progress.diffKg != null && (
+              <p className="small muted num" data-testid="progress-basis">
+                {t(progress.basisIsTrend ? 'progress.basis.trend' : 'progress.basis.latest', { value: fmtW(progress.basisKg), unit })}
+              </p>
+            )}
             {line && (progress.actualRateKg != null || progress.expectedTodayKg != null || (reach && line.targetKg != null)) && (
               <dl className="pm-rows">
                 {progress.actualRateKg != null && (
@@ -262,6 +269,12 @@ function WeighIn({
   const [tape, setTape] = useState<Record<TapeKey, string>>(EMPTY_TAPE);
   const [scale, setScale] = useState<Record<ScaleKey, string>>(EMPTY_SCALE);
   const [extraError, setExtraError] = useState<FieldError | null>(null);
+  /**
+   * Story 39 (G-A3): a weigh-in far from the last one is asked about before it is saved. One mistyped
+   * 88 after 80, 80.1, 80.2 used to go straight in, drag the trend to 87.7 and move the calories with it.
+   * Holding the typed kg here means Yes saves exactly what he typed, without retyping.
+   */
+  const [confirmKg, setConfirmKg] = useState<number | null>(null);
   const dateId = useId();
   const sourceId = useId();
   // "Remember last": the method falls back to the newest logged one until he picks another.
@@ -270,7 +283,7 @@ function WeighIn({
     ? { min: Math.ceil(WEIGHT_LOG_RANGE.min / KG_PER_LB), max: Math.floor(WEIGHT_LOG_RANGE.max / KG_PER_LB) }
     : WEIGHT_LOG_RANGE;
 
-  const save = async () => {
+  const save = async (confirmed = false) => {
     const v = validateNumber(value, { ...range, required: true });
     if (v.error || v.value == null || !isValidYmd(date)) {
       setError(v.error ?? 'invalid');
@@ -290,6 +303,14 @@ function WeighIn({
       }
       sites[f.key] = r.value ?? null;
     }
+    // Story 39 (G-A3): ask before a jump goes in, once per typed number.
+    const kgTyped = lb ? v.value * KG_PER_LB : v.value;
+    const last = latestWeight(entries, date);
+    if (!confirmed && last && last.date !== date && Math.abs(kgTyped - last.weightKg) > TREND_RULES.outlierKg) {
+      setConfirmKg(kgTyped);
+      return;
+    }
+    setConfirmKg(null);
     // Story 36: the scale's own readings, each optional on its own.
     const reads: Partial<Record<ScaleKey, number | null>> = {};
     for (const f of SCALE_FIELDS) {
@@ -300,7 +321,7 @@ function WeighIn({
       }
       reads[f.key] = r.value ?? null;
     }
-    const saved = await logWeight(date, lb ? v.value * KG_PER_LB : v.value, undefined, {
+    const saved = await logWeight(date, kgTyped, undefined, {
       ...sites,
       ...reads,
       bodyFatPct: bf.value ?? null,
@@ -404,6 +425,26 @@ function WeighIn({
         <button type="submit" className="btn btn-primary weight-save">
           {t('progress.logWeight')}
         </button>
+        {/* Story 39 (G-A3): plain text, because a wrong number here moves the targets (D-020). */}
+        {confirmKg !== null && (
+          <div className="stack-sm weight-confirm" role="alert" data-testid="weight-confirm">
+            <p>
+              {t('progress.farOff', {
+                value: fmtNum(lb ? confirmKg / KG_PER_LB : confirmKg, 1),
+                last: fmtNum(lb ? (latestWeight(entries, date)?.weightKg ?? 0) / KG_PER_LB : (latestWeight(entries, date)?.weightKg ?? 0), 1),
+                unit,
+              })}
+            </p>
+            <div className="row-wrap">
+              <button type="button" className="btn btn-sm btn-primary" onClick={() => void save(true)}>
+                {t('progress.farOffYes')}
+              </button>
+              <button type="button" className="btn btn-sm btn-ghost" onClick={() => setConfirmKg(null)}>
+                {t('progress.farOffNo')}
+              </button>
+            </div>
+          </div>
+        )}
       </form>
     </StatPanel>
   );
@@ -517,16 +558,55 @@ function Measurements({ entries }: { entries: WeightEntry[] }) {
 
 function WeightHistory({ entries, fmtW, unit }: { entries: WeightEntry[]; fmtW: (kg: number) => string; unit: string }) {
   const toast = useToast();
+  const plans = useTargetPlans();
   const recent = [...entries].reverse().slice(0, 30);
+  /**
+   * Story 39 (G-B5): a deleted weigh-in that had moved the targets leaves them where it put them. The
+   * numbers are his to keep or drop, so this offers the old ones back rather than changing them for him.
+   * Plans are append-only, so putting them back means a new plan carrying the old numbers from today.
+   */
+  const [putBack, setPutBack] = useState<{ date: string; before: TargetPlan } | null>(null);
   const remove = async (date: string) => {
+    const made = plans ? planStartedOn(plans, date) : null;
     const removed = await deleteWeight(date);
     if (removed) toast(t('progress.deleted', { date: fmtDate(date) }), { label: t('common.undo'), run: () => void restoreWeight(removed) });
+    setPutBack(made ? { date, before: made.before } : null);
+  };
+  const restoreTargets = async () => {
+    if (!putBack) return;
+    const b = putBack.before;
+    await addTargetPlan({
+      effectiveFrom: todayYmd(),
+      calories: b.calories,
+      proteinG: b.proteinG,
+      fatG: b.fatG,
+      carbsG: b.carbsG,
+      method: b.method,
+      inputsSnapshot: b.inputsSnapshot,
+      weekdayOverrides: b.weekdayOverrides,
+    });
+    setPutBack(null);
+    toast(t('progress.targetsBack'));
   };
   return (
     <details className="pm-panel weight-history">
       <summary className="pm-panel-head">
         <span className="pm-panel-title">{t('progress.history')}</span>
       </summary>
+      {/* Safety-adjacent and about his numbers, so plain text (D-020). */}
+      {putBack && (
+        <div className="stack-sm weight-confirm" role="status" data-testid="targets-back">
+          <p>{t('progress.targetsMoved', { date: fmtDate(putBack.date), kcal: fmtNum(putBack.before.calories, 0) })}</p>
+          <div className="row-wrap">
+            <button type="button" className="btn btn-sm btn-primary" onClick={() => void restoreTargets()}>
+              {t('progress.targetsBackYes')}
+            </button>
+            <button type="button" className="btn btn-sm btn-ghost" onClick={() => setPutBack(null)}>
+              {t('progress.targetsBackNo')}
+            </button>
+          </div>
+        </div>
+      )}
       <ul className="list">
         {recent.map((e) => (
           <li key={e.date} className="list-item">
@@ -592,7 +672,7 @@ function WeighInTake({
 
   // Story 27: a weigh-in renews the targets by itself, from today (append-only), with Undo. Same safety
   // rules as before: never a plan set by hand, never one the calculator flags for review, only a real change.
-  const [auto, setAuto] = useState<{ from: TargetRefreshT['from']; to: TargetRefreshT['to']; prev: TargetPlan | null; undone: boolean } | null>(null);
+  const [auto, setAuto] = useState<{ from: TargetRefreshT['from']; to: TargetRefreshT['to']; why: TargetRefreshT['why']; prev: TargetPlan | null; undone: boolean } | null>(null);
   const applied = useRef(false);
   const apply = async (refresh: TargetRefreshT) => {
     setBusy(true);
@@ -601,7 +681,7 @@ function WeighInTake({
     const carry = prev?.inputsSnapshot?.carbDays === true && program?.carbDays !== false;
     await addTargetPlan(refreshPlan(refresh, today, carry ? overridesFor(refresh.to, trainingDaysOrDefault(program?.trainingDays), refresh.inputs.sex, true, referenceWeightKg(refresh.inputs.weightKg, refresh.inputs.heightCm)) : null));
     setBusy(false);
-    setAuto({ from: refresh.from, to: refresh.to, prev, undone: false });
+    setAuto({ from: refresh.from, to: refresh.to, why: refresh.why, prev, undone: false });
   };
   useEffect(() => {
     if (applied.current || !r || review.progress.status === 'reached') return;
@@ -644,6 +724,8 @@ function WeighInTake({
       toKcal: fmtNum(auto.to.calories, 0),
       fromP: fmtNum(auto.from.proteinG, 0),
       toP: fmtNum(auto.to.proteinG, 0),
+      // Story 39 (G-B10): the change says why it happened.
+      why: t(`weighIn.why.${auto.why}`),
     });
   else if (auto?.undone) line = t('weighIn.kept');
   else if (review.progress.status === 'reached') line = t('weighIn.reached');
@@ -657,8 +739,10 @@ function WeighInTake({
       toKcal: fmtNum(r.to.calories, 0),
       fromP: fmtNum(r.from.proteinG, 0),
       toP: fmtNum(r.to.proteinG, 0),
+      why: t(`weighIn.why.${r.why}`),
     });
   else if (review.needsReview) line = '';
+  else if (review.unchecked) line = t('weighIn.unchecked');
   else line = t('weighIn.fits');
 
   return (

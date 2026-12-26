@@ -219,7 +219,12 @@ export default function GoalSheet({ manual = false, autoAsk = false }: { manual?
   const nextIndex = nextCycleIndex(cycles, sessions);
   const ready = open?.status === 'ready' ? open.proposal : null;
   const proposal = revising || (touched && !same) ? null : ready;
-  const lineKey: GoalKey = kind === 'manual' ? 'goal.line.manual' : kind === 'reached' ? 'goal.line.reached' : (`goal.line.offtrack.${reason}` as GoalKey);
+  /**
+   * Story 39 (G-B9): the off-track line follows the phase where the two read differently. A cut moving
+   * too fast is losing muscle; the old line talked about fat gain whichever way the scale was going.
+   */
+  const phaseLine = reason === 'tooFast' && cycle.phase !== 'gain' ? (`goal.line.offtrack.tooFast.${cycle.phase}` as GoalKey) : null;
+  const lineKey: GoalKey = kind === 'manual' ? 'goal.line.manual' : kind === 'reached' ? 'goal.line.reached' : (phaseLine ?? (`goal.line.offtrack.${reason}` as GoalKey));
 
   const ask = async () => {
     if (!choice || blocked) return;

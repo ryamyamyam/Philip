@@ -105,7 +105,7 @@ test('no Philip connection: the app’s draft, tick, Looks good → final plan �
   await shot(page, '1-setup');
   await s.getByRole('button', { name: 'Generate plan' }).click();
 
-  await expect(s).toContainText('The app’s formula draft');
+  await expect(s).toContainText('Worked out by the app without the AI coach');
   await expect(s).toContainText('Goal date (estimate)');
   await expect(s).toContainText(/By .* about .* weeks/);
   await expect(s).toContainText('Protein / fat / carbs');

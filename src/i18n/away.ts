@@ -30,6 +30,8 @@ export const awayStrings = {
   'away.keepWhy': 'The {n} workouts in that time are skipped, so the cycle still ends on its old day.',
   'away.keepNone': 'No workouts fell in that time, so nothing is skipped.',
   'away.pick': 'my pick',
+  // Story 39 (W-B11): the weight of the first workout back, at the re-entry's lighter load.
+  'away.topSet': 'First workout back: top set {w}.',
   'away.goalDay': 'Last workout of the cycle: {from} to {to}',
   'away.deadline': 'Goal date: {from} to {to}',
   'away.confirm': 'Yes, confirm',

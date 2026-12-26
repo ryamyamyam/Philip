@@ -451,6 +451,10 @@ export default function UpdateGoalsSheet() {
           <div className="goal-row stack-xs upd-date">
             <span className="goal-row-label">{tg('upd.row.date')}</span>
             <strong className="num">{dateText(est, pc)}</strong>
+            {/* Story 39 (G-B12): the date on its own said nothing about which weights it is the date for. */}
+            <span className="small muted num">
+              {tg('upd.dateWeights', { from: fmtIn(pc.choice.startWeightKg, unit), to: fmtIn(pc.choice.endWeightKg, unit) })}
+            </span>
             {u && <span className="small muted">{tg(u.maintenanceSource === 'measured' ? 'upd.maintMeasured' : 'upd.maintFormula', { n: u.maintenanceKcal })}</span>}
           </div>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(true)}>
@@ -588,6 +592,12 @@ function Row({
   off: Record<string, boolean>;
   setOff: (f: (o: Record<string, boolean>) => Record<string, boolean>) => void;
 }) {
+  /**
+   * Story 39 (G-B12): "On gym days to On gym days" is not a change. A row whose before and after read the
+   * same, and that carries nothing else, is left out; one with its own detail under it (the gym-day and
+   * rest-day calories) stays, because that detail is the point of the row.
+   */
+  if (from === to && !children) return null;
   return (
     <label className="review-item goal-row">
       <input type="checkbox" checked={!off[id]} onChange={(e) => setOff((o) => ({ ...o, [id]: !e.target.checked }))} aria-label={`${tg('goal.keep')}: ${label}`} />

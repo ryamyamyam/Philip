@@ -27,6 +27,7 @@ import { addDays, todayYmd } from '../lib/date';
 import { fmtDate, fmtG, fmtKcal, fmtNum } from '../lib/format';
 import { planForDate, sumMacros, targetForDate } from '../lib/nutrition';
 import { phaseFor, remainingAll, type Phase as FoodPhase, type Remaining } from '../lib/remaining';
+import type { Phase as CyclePhase } from '../lib/training/program';
 import { KG_PER_LB } from '../lib/numbers';
 import { rollingWeight } from '../lib/training/cycleGoal';
 import { DAY_LIFT, DELOAD_WEEK, blockForCycle, effortOf, type EffortMode, type LiftId } from '../lib/training/program';
@@ -133,7 +134,7 @@ export function HomeView() {
       : backupUrgency({ lastAt: lastBackup, entries: (sessions?.length ?? 0) + (weights?.length ?? 0), importedSince: importedSince(lastImport, lastBackup) }, Date.now());
   const backupDays = daysSinceBackup(lastBackup ?? null, Date.now());
   // Story 38 (D-061): the line and the button under it both read this, so they cannot ask different things.
-  const slot = homeSlot({ goalLine: goalLineKey(goal), calibAsk, awayDays, backupAsk });
+  const slot = homeSlot({ goalLine: goalLineKey(goal, cycle?.phase), calibAsk, awayDays, backupAsk });
   const backUpNow = () => {
     void (async () => {
       const { exportBackupNow } = await import('../lib/exportBackupNow');
@@ -242,7 +243,7 @@ export function HomeView() {
               ? backupAsk === 'never'
                 ? t('home.line.backupNever')
                 : t(backupAsk === 'insist' ? 'home.line.backupInsist' : 'home.line.backupNudge', { days: backupDays ?? 0 })
-              : t(goalLineKey(goal) ?? (calibAsk ? 'home.line.calib' : null) ?? weighInLine(weights ?? [], today, card) ?? homeLine(card, rem))}
+              : t(goalLineKey(goal, cycle?.phase) ?? (calibAsk ? 'home.line.calib' : null) ?? weighInLine(weights ?? [], today, card) ?? homeLine(card, rem))}
         </DialogBar>
       </div>
     </div>
@@ -405,13 +406,19 @@ function goalAsk(g: GoalState | null): boolean {
   return !!g && !g.workoutOpen && (g.pending !== null || g.open !== null);
 }
 
-function goalLineKey(g: GoalState | null): StringKey | null {
+function goalLineKey(g: GoalState | null, phase?: CyclePhase): StringKey | null {
   if (!g || !goalAsk(g)) return null;
   if (g.open?.status === 'ready') return 'home.line.goalReady';
   if (g.open?.status === 'waiting' && !g.open.failed) return 'home.line.goalWaiting';
   if (g.pending?.kind !== 'offtrack') return 'home.line.goalReached';
   // Story 37 (C1): each reason says what it is; one shared line made an answered prompt and a new one look the same.
   const byReason: Record<string, StringKey> = { stalled: 'home.line.goalStalled', tooFast: 'home.line.goalTooFast', bfCeiling: 'home.line.goalBfCeiling' };
+  /**
+   * Story 39 (G-B9): "too fast" said the same thing whichever way the scale was going, and on a cut it
+   * talked about fat gain. A cut and a hold get their own line; a bulk keeps the original.
+   */
+  if (g.pending.reason === 'tooFast' && phase === 'lose') return 'home.line.goalTooFast.lose';
+  if (g.pending.reason === 'tooFast' && phase === 'maintain') return 'home.line.goalTooFast.maintain';
   return byReason[g.pending.reason] ?? 'home.line.goalOfftrack';
 }
 

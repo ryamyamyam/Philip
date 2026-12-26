@@ -6,8 +6,10 @@
 import { db, newId, type PhilipDB } from './db';
 import type { CycleRecord, TmRecord, WorkoutSession, YMD } from './types';
 import { addDays, daysBetween, todayYmd, toYmd } from '../lib/date';
-import { blockForCycle, LIFTS, type LiftId } from '../lib/training/program';
+import { blockForCycle, DAY_LIFT, LIFTS, workSets, type Day, type LiftId, type Week } from '../lib/training/program';
 import { tmsForCycle } from '../lib/training/progress';
+import { loadFor } from '../lib/training/plates';
+import { barAt } from '../lib/training/machines';
 import { PB_BREAK } from '../lib/playbook/rules';
 import { planDates, trainingDaysOrDefault } from '../lib/training/schedule';
 import { breakDays, doneSince, pb9For, shiftedDeadline, trainingDatesIn, UNDO_MS, type BreakActivity, type BreakChoice, type BreakRange, type CycleBreak } from '../lib/training/breaks';
@@ -31,6 +33,12 @@ export interface BreakPreview {
   goalDayFrom: YMD | null;
   goalDayTo: YMD | null;
   /**
+   * Story 39 (W-B11): the top work set of the first workout back, already cut by the re-entry's load
+   * share, so he can see what coming back costs before he agrees to it. Null when there is no re-entry
+   * or no training max to work it out from.
+   */
+  reentryTopKg: number | null;
+  /**
    * Story 20 (D-043): workouts done after the break (he was already back). When > 0 the re-entry and any
    * TM change count as done, and only "Shift everything" is offered (Keep my dates would close upcoming
    * sessions, not the missed ones).
@@ -44,7 +52,9 @@ async function current(database: PhilipDB) {
   const cycle = await database.cycles.where('index').equals(program.currentCycle).first();
   if (!cycle) return null;
   const sessions = await database.workoutSessions.toArray();
-  return { program, cycle, sessions };
+  // Story 39 (W-B11): the training maxes, to show the first workout back at its lighter weight.
+  const tms = tmsForCycle(await database.tmHistory.toArray(), program.currentCycle);
+  return { program, cycle, sessions, tms };
 }
 
 type Ctx = NonNullable<Awaited<ReturnType<typeof current>>>;
@@ -65,6 +75,22 @@ function skippedRefs(ctx: Ctx, r: BreakRange, today: YMD) {
     return notOpen(planDates({ ...base, today }).slice(0, dates.length).map((p, i) => ({ ...p, date: dates[i] ?? p.date })));
   }
   return notOpen(planDates({ ...base, today }).filter((p) => p.date >= r.start && p.date <= r.end));
+}
+
+/**
+ * Story 39 (W-B11): the heaviest work set of the next planned workout, cut by the re-entry's load share
+ * and rounded to what he can actually load. `after` is the plan as it would stand once the break is in.
+ */
+function reentryTop(ctx: Ctx, after: readonly { week: Week; day: Day }[], pb: { weeks: number; loadPct: number }, back: number): number | null {
+  if (pb.weeks === 0 || back > 0) return null;
+  const first = after[0];
+  if (!first) return null;
+  const lift = DAY_LIFT[first.day];
+  const tm = ctx.tms[lift];
+  if (!tm) return null;
+  const top = Math.max(0, ...workSets(blockForCycle(ctx.cycle.index), first.week, lift).map((s) => s.pct));
+  if (top === 0) return null;
+  return loadFor(tm * top * pb.loadPct, barAt(ctx.program.bar, null)).totalKg;
 }
 
 function previewFor(ctx: Ctx, raw: BreakInput, today: YMD): BreakPreview {
@@ -88,6 +114,7 @@ function previewFor(ctx: Ctx, raw: BreakInput, today: YMD): BreakPreview {
     deadlineFrom: deadline,
     deadlineTo: input.choice === 'shift' ? shiftedDeadline(deadline, input) : deadline,
     skipCount: skips.length,
+    reentryTopKg: reentryTop(ctx, after, pb, back),
     goalDayFrom: goalBefore,
     goalDayTo: after.at(-1)?.date ?? null,
     back,

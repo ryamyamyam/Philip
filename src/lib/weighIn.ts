@@ -33,6 +33,12 @@ export interface TargetRefresh {
   line: { lineStartKg: number; lineStartDate: YMD } | null;
   /** Story 26: running PB-2.4 calibration (kcal a day) carried from the plan it replaces. */
   calibrationKcal?: number;
+  /**
+   * Story 39 (G-B10): why the numbers moved, so the change reads as a consequence and not a surprise.
+   * 'down' and 'up' are the weight the calculation used against the weight the old plan was built on;
+   * 'bodyFat' is a newer reading with the weight unchanged; 'other' covers age and anything else.
+   */
+  why: 'down' | 'up' | 'bodyFat' | 'other';
 }
 
 export interface WeighInReview {
@@ -44,11 +50,26 @@ export interface WeighInReview {
   refresh: TargetRefresh | null;
   /** The recalculated targets were flagged for review (kept out of the one-tap update). */
   needsReview: boolean;
+  /**
+   * Story 39 (G-A2): true when there is a calculated plan but nothing could be worked out from it -- its
+   * snapshot is missing what the calculator needs, or the calculator refused. Philip must not say the
+   * targets "still fit this weight" in that case: nothing was ever compared. Plans approved before
+   * Story 39 carry a thin snapshot, so this is what they land on.
+   */
+  unchecked: boolean;
 }
 
 const GOALS: readonly Goal[] = ['lose', 'maintain', 'gain'];
 const ACTIVITY: readonly CalcInputs['activityLevel'][] = ['sedentary', 'light', 'moderate', 'active', 'veryActive'];
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/** Story 39 (G-B10): what changed between the plan on file and the numbers just worked out. */
+function whyMoved(inputs: CalcInputs, snap: Record<string, unknown>, bfNewer: boolean): NonNullable<TargetRefresh['why']> {
+  const was = snap.weightKg;
+  if (isNum(was) && Math.abs(inputs.weightKg - was) >= 0.05) return inputs.weightKg < was ? 'down' : 'up';
+  if (bfNewer && isNum(inputs.bodyFatPct)) return 'bodyFat';
+  return 'other';
+}
 
 export function reviewWeighIn(
   plans: readonly TargetPlan[],
@@ -61,14 +82,14 @@ export function reviewWeighIn(
   const active = planForDate(plans, today);
   const snap = active?.method === 'calculated' ? active.inputsSnapshot : null;
   const goal: Goal = typeof snap?.goal === 'string' && (GOALS as readonly string[]).includes(snap.goal) ? (snap.goal as Goal) : (profile.goal ?? 'maintain');
-  const base = { progress, goal, refresh: null, needsReview: false };
+  const base = { progress, goal, refresh: null, needsReview: false, unchecked: false };
   if (!active || !snap) return { ...base, noPlan: true };
 
   const w = startingWeight(entries, today, profile.weightKg);
   const bfNewerThanPlan = profile.bodyFatDate != null && profile.bodyFatDate >= active.effectiveFrom;
-  if (snap.sex !== 'male' && snap.sex !== 'female') return { ...base, noPlan: false };
-  if (!ACTIVITY.includes(snap.activityLevel as CalcInputs['activityLevel'])) return { ...base, noPlan: false };
-  if (!w) return { ...base, noPlan: false };
+  if (snap.sex !== 'male' && snap.sex !== 'female') return { ...base, noPlan: false, unchecked: true };
+  if (!ACTIVITY.includes(snap.activityLevel as CalcInputs['activityLevel'])) return { ...base, noPlan: false, unchecked: true };
+  if (!w) return { ...base, noPlan: false, unchecked: true };
   const inputs: CalcInputs = {
     sex: snap.sex as CalcInputs['sex'],
     ageYears: profile.birthDate ? ageOn(profile.birthDate, today) : (snap.ageYears as number),
@@ -87,12 +108,12 @@ export function reviewWeighIn(
     bodyFatPct: bfNewerThanPlan && isNum(profile.bodyFatPct) ? profile.bodyFatPct : isNum(snap.bodyFatPct) ? snap.bodyFatPct : (profile.bodyFatPct ?? null),
   };
   // A goal weight already passed (e.g. lost past the target) makes the calculator refuse: no suggestion.
-  if (validateInputs(inputs).length) return { ...base, noPlan: false };
+  if (validateInputs(inputs).length) return { ...base, noPlan: false, unchecked: true };
   let res: CalcResult;
   try {
     res = calculateTargets(inputs);
   } catch {
-    return { ...base, noPlan: false };
+    return { ...base, noPlan: false, unchecked: true };
   }
   // Story 26 (PB-2.4): a calibrated plan keeps what the weekly check learned on top of the formula.
   const offset = typeof snap.calibrationKcal === 'number' ? snap.calibrationKcal : 0;
@@ -115,6 +136,7 @@ export function reviewWeighIn(
       weightSource: w.source,
       line: line ? { lineStartKg: line.startKg, lineStartDate: line.startDate } : null,
       calibrationKcal: offset,
+      why: whyMoved(inputs, snap, bfNewerThanPlan),
     },
   };
 }

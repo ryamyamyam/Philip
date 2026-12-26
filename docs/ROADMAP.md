@@ -82,10 +82,9 @@ Built in the chat session on `story-39`, not yet merged. 0.38 is skipped: Story 
 0.37 line as 0.37.6, which left the versions a story behind, and they agree again from here.
 
 Eighty-five points from four outside checks of 0.37.5 -- saving and restore, food logging, goals and
-numbers, workouts. Seventy-five are built, in sub-versions by area: 0.39.1 saving, backup, restore and
-import; 0.39.2 food text and the AI reply parser; 0.39.3 goals, calories and numbers; 0.39.4 workouts,
-breaks and rest alerts; 0.39.5 wording. Ten display and wording points are still open and are listed in
-D-063.
+numbers, workouts. All eighty-five are built, in sub-versions by area: 0.39.1 saving, backup, restore
+and import; 0.39.2 food text and the AI reply parser; 0.39.3 goals, calories and numbers; 0.39.4
+workouts, breaks and rest alerts; 0.39.5 wording, labels and layout.
 
 Two structural fixes open it, both in Story 38's `BACKUP_SECTIONS` spirit: a backup round trip over
 every optional field of the stored training types, typed `Required<T>` so a new field cannot be added

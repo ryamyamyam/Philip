@@ -989,7 +989,7 @@ five sub-versions by area, and kept 0.37.7 (the two items his phone found in Sto
 its own. **0.38 is skipped** — Story 38 shipped inside the 0.37 line as 0.37.6, so the versions were a
 story behind; they agree again from 0.39.
 
-Built in the chat session on `story-39`. Seventy-five points are in; the ten still open are at the end.
+Built in the chat session on `story-39`. All eighty-five points are in.
 
 ### Two structural fixes come first
 
@@ -1045,15 +1045,42 @@ logged PRs, own exercises, gyms, machines and the calibrated treadmill with it, 
 a plan. `sw-template.js` cached any navigation response as the app shell, so a 503 became the offline
 app, while the line below it already guarded `res.ok`.
 
-### Still open (display and wording)
+### The display and wording points (0.39.5)
 
-G-A3's "Is this right?" prompt (its trend half is done), G-A2's "still fit" wording, G-B5's offer to
-put the targets back (its data half is done), G-B8, G-B9, G-B10, G-B11, G-B12, G-B14, W-B2's time
-stamp, W-B10, W-B11, F-B16, and F-B17's review-list line.
+Most are copy, but four of them turned out to have logic underneath:
+
+- **G-A2 — "still fit" was a claim, not a check.** With a thin `inputsSnapshot` the review could not
+  recalculate at all, and the one line left for that case said the targets still fit this weight.
+  `WeighInReview.unchecked` now marks the case where nothing was compared, and Philip says so and
+  points at Targets. Plans approved before this story land there, which is why the wording matters.
+- **G-B9 — too fast against what.** The nudge fired at 1.5x the *planned* pace, and Philip sets a
+  deliberately modest pace, so beating it by half earned a telling-off for a pace the app itself would
+  have been happy to set. It now also has to be outside the playbook's band for the phase. A cut and a
+  hold get their own wording too: on a cut, coming off fast costs muscle and has nothing to do with the
+  fat gain the old line talked about.
+- **G-B8 — "Saved" when nothing happened.** A plan with an earlier start date than one already on file
+  goes into the history and changes nothing he eats by. `planShadowing` names the plan still running,
+  and the toast says so rather than just "saved".
+- **W-B2 — the time stamp, not just the timer.** Ticking a set while fixing an old log wrote today's
+  clock into `doneAt` on a lift done days ago, which is what `restActual` reads to measure real rest
+  and what the machine calculators read to find the newest session. `doneStamp` writes no stamp while
+  editing, and keeps an existing one so a later edit to the weight never moves it.
+
+The rest are what they look like: the "Is this right?" prompt in front of a far-off weigh-in (G-A3),
+the reason a weigh-in moved the calories (G-B10), the trend weight the weight log judged from (G-B11),
+the offer to put the targets back after deleting the weigh-in that moved them (G-B5), the start and
+goal weight beside the date and no rows that change nothing (G-B12), "Estimated best" for the number
+Philip works out between re-tests (G-B14), a visible selected state on his options (W-B10), both
+time-away outcomes and the first workout back's top set without tapping (W-B11), a word on the
+"Enter yourself" arrow (F-B16), and "Your usual for breakfast" with the calories-follow-the-weight
+line in the review list (F-B17).
 
 ### Owed
 
-Chromium and WebKit on the Mac. **A Worker deploy for W-B4**: the rest timer was deleted before the
+A Chromium and WebKit run on the Mac: the first one found seventeen failures, all of them specs that
+named a string this story renamed, plus `backup.spec.ts` asking for a Merge-or-Replace radio that S-A4
+removes when the phone is empty, and `buttons.spec.ts`'s `ALLOW` entry keyed on the CSV button's old
+label. Those are updated here. **A Worker deploy for W-B4**: the rest timer was deleted before the
 send, so the retry its own thrown 5xx asks for found nothing and a push service having a bad minute
 swallowed the alert. `RestTimer` now sends through `this.push`, as `Reminders` already did, so a test
 can stand in for the service.

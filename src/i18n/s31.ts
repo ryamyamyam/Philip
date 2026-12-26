@@ -11,6 +11,10 @@ export const s31Strings = {
   'rec.legendLogged': 'Green: a PR you did and logged',
   'rec.legendModel': 'Grey: my estimate (training max steps, research rate, hard sets)',
   'rec.pill': 'Record {w}',
+  // Story 39 (G-B14): between re-tests the number is worked out, not lifted. Say so.
+  'rec.estimate': 'Estimated best {w}',
+  'rec.estimateAria': 'Estimated best: {w}',
+  'rec.pillSet': '{w} x {reps}',
   'rec.pillAria': 'Record: {w}',
   'rec.caption': '{lift}: record {w} ({date}), {delta} since your PR of {pr} on {prDate}.',
   'rec.captionFlat': '{lift}: record {w}, about your PR from {prDate}. The line climbs as you train.',

@@ -208,7 +208,7 @@ test('OBS-A0308B: an everyday breakfast is offered while breakfast is empty, log
   // The saved meal list shows the tag; unticking stops the offer.
   await page.getByRole('button', { name: 'Next day' }).click();
   await openAdd(page);
-  await expect(addPanel(page).getByText('Every day · Breakfast')).toBeVisible();
+  await expect(addPanel(page).getByText('Your usual for breakfast')).toBeVisible();
   // Story 27: Enter yourself is its own page; the usual-breakfast offer is on the Meal log.
   await page.getByRole('button', { name: 'Back to the Meal log' }).click();
   await usual.click();

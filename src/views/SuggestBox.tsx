@@ -17,6 +17,7 @@ export function SuggestBox({
   suggest,
   apply,
   onPickSaved,
+  sendLabel,
 }: {
   onSend: (text: string) => Promise<void> | void;
   busy?: boolean;
@@ -25,6 +26,8 @@ export function SuggestBox({
   suggest?: (text: string) => FoodSuggestion[];
   apply?: (text: string, s: FoodSuggestion) => string;
   onPickSaved?: (savedMealId: string) => void;
+  /** Story 39 (F-B16): a word beside the arrow, so the tap says what it does. */
+  sendLabel?: string;
 }) {
   const [text, setText] = useState('');
   const id = useId();
@@ -75,8 +78,14 @@ export function SuggestBox({
           }
         }}
       />
-      <button type="submit" className="btn btn-primary food-text-send" disabled={busy || !text.trim()} aria-label={t('add.textSend')}>
+      <button
+        type="submit"
+        className={`btn btn-primary food-text-send${sendLabel ? ' food-text-send-wide' : ''}`}
+        disabled={busy || !text.trim()}
+        aria-label={sendLabel ?? t('add.textSend')}
+      >
         {busy ? <span className="spinner spinner-sm" aria-hidden="true" /> : <Icon name="send" />}
+        {sendLabel && <span className="food-text-send-word">{sendLabel}</span>}
       </button>
       {suggest && list.length > 0 && (
         <ul id={listId} className="food-suggest" role="listbox" aria-label={t('add.suggestions')} data-testid="food-suggest">

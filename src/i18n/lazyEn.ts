@@ -48,6 +48,9 @@ export const lazyStrings = {
   'progress.status.onTrack': 'On track. Don’t you dare change a thing.',
   'progress.status.ahead': 'Ahead of plan by {value} {unit}. Show-off.',
   'progress.status.behind': 'Behind plan by {value} {unit}. Tighten up.',
+  // Story 39 (G-B11): which weight the line above was measured from, since it is not the last weigh-in.
+  'progress.basis.trend': 'Measured from your weight trend of {value} {unit}, not a single weigh-in.',
+  'progress.basis.latest': 'Measured from your last weigh-in of {value} {unit}.',
   'progress.status.needMore': 'Log your weight a few times this week and I’ll tell you if you’re on track.',
   'progress.status.reached': 'Goal weight reached.',
   'progress.history': 'Weight history',
@@ -124,8 +127,25 @@ export const lazyStrings = {
   'progress.row.today': 'Plan today',
   'progress.row.reach': 'Goal by',
   'progress.perWeek': '{value} {unit}/wk',
+  // Story 39 (G-B5): a deleted weigh-in had already moved the targets; the old numbers are offered back.
+  'progress.targetsMoved': 'Your weigh-in on {date} had moved your targets. Put the old ones back, at {kcal} kcal a day?',
+  'progress.targetsBackYes': 'Put them back',
+  'progress.targetsBackNo': 'Keep the new ones',
+  'progress.targetsBack': 'Old targets back, from today.',
+  // Story 39 (G-A3): a weigh-in far from the last one is confirmed before it can move the trend.
+  'progress.farOff': 'That is {value} {unit}, a long way from your last weigh-in of {last} {unit}. Is this right?',
+  'progress.farOffYes': 'Yes, save it',
+  'progress.farOffNo': 'Let me fix it',
   'weighIn.title': 'Philip’s take',
-  'weighIn.refresh': 'New weight, new numbers. Using {weight} {unit} ({source}), your day moves from {fromKcal} to {toKcal} kcal and protein from {fromP} to {toP} g.',
+  'weighIn.refresh': 'New weight, new numbers. Using {weight} {unit} ({source}), your day moves from {fromKcal} to {toKcal} kcal and protein from {fromP} to {toP} g, {why}',
+  // Story 39 (G-B10): the reason the numbers moved, tacked onto the change itself.
+  'weighIn.why.down': 'because your weight trend went down.',
+  'weighIn.why.up': 'because your weight trend went up.',
+  'weighIn.why.bodyFat': 'because of your newer body-fat reading.',
+  'weighIn.why.other': 'because the numbers behind your plan have changed.',
+  // Story 39 (G-A2): a plan whose saved inputs are too thin to recalculate from. Saying the targets
+  // "still fit this weight" here claimed a check that never ran.
+  'weighIn.unchecked': 'I can’t check these targets against today’s weight: the plan they came from didn’t save what the calculator needs. Rebuild them in Targets and every weigh-in will keep them in step.',
   'weighIn.newMacros': 'New targets: {kcal} kcal · P {p} g · F {f} g · C {c} g',
   'weighIn.apply': 'Update my targets',
   'weighIn.keep': 'Keep my targets',
@@ -230,6 +250,7 @@ export const lazyStrings = {
   // Story 39 (F-A6): the model's own total disagreeing with its items was worked out and never shown.
   'review.totalsMismatch': 'This estimate does not add up: the total it gave differs from the foods it listed. Check the numbers before saving.',
   // Story 39 (F-B12).
+  'review.weightLeads': 'Calories follow the weight.',
   'review.dropped': '{n} more foods were named than can be read at once, so the rest were left out. Add them in a second go.',
   // Story 39 (F-B3): the estimate came back after he had moved on.
   'add.textReady': 'Your food is ready.',
@@ -655,6 +676,8 @@ export const lazyStrings = {
   'targets.split.ofKcal': '{pct}% of kcal',
   'targets.apply': 'Use these targets',
   'targets.saved': 'New targets set. Past days keep their old ones.',
+  // Story 39 (G-B8): the plan went in, but a later one is still the one he eats by.
+  'targets.savedLater': 'Saved to your history. Your plan from {date} is newer, so that is the one still running.',
   'targets.history': 'Target history',
   'targets.from': 'From {date}',
   'targets.edit': 'Adjust before saving',

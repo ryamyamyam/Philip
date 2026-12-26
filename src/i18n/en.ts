@@ -347,6 +347,9 @@ export const en = {
   'home.line.goalOfftrack': 'We drifted off the plan a little. Give me a minute and I’ll steer us back.',
   'home.line.goalStalled': 'The scale has sat still for weeks. Let me move it again.',
   'home.line.goalTooFast': 'We are moving faster than planned. Let me tune it before it costs you.',
+  // Story 39 (G-B9): a cut losing too fast is losing muscle, not gaining fat.
+  'home.line.goalTooFast.lose': 'The weight is coming off faster than planned. Let me tune it before it costs you muscle.',
+  'home.line.goalTooFast.maintain': 'You are drifting off the weight you wanted to hold. Let me tune it.',
   'home.line.goalBfCeiling': 'Body fat went past the line we set. Worth adjusting now.',
   /* Story 37 (A2): how safe the record is. Eager, because Home is first-screen code. */
   // Story 37: a lazily loaded part of a screen that is slow, or never arrives.

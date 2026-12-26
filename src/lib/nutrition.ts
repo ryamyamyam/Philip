@@ -38,6 +38,32 @@ export function groupByMeal(entries: readonly FoodEntry[]): Record<Meal, FoodEnt
  * Plan in effect on a date: the latest plan whose effectiveFrom <= date.
  * Ties on effectiveFrom are broken by the most recently created plan.
  */
+/**
+ * Story 39 (G-B5): the calculated plan a weigh-in on `date` started, with the plan that was running
+ * before it, so deleting a mistyped weigh-in can offer to put the old numbers back. Only a plan the
+ * weigh-in itself produced counts: one he set by hand that day is his own and is left alone.
+ */
+export function planStartedOn(plans: readonly TargetPlan[], date: YMD): { made: TargetPlan; before: TargetPlan } | null {
+  const made = plans
+    .filter((p) => p.effectiveFrom === date && p.method === 'calculated')
+    .sort((a, b) => b.createdAt - a.createdAt)[0];
+  if (!made) return null;
+  const earlier = plans.filter((p) => p.effectiveFrom < date || (p.effectiveFrom === date && p.createdAt < made.createdAt));
+  const before = earlier.sort((a, b) => (b.effectiveFrom === a.effectiveFrom ? b.createdAt - a.createdAt : b.effectiveFrom.localeCompare(a.effectiveFrom)))[0];
+  return before ? { made, before } : null;
+}
+
+/**
+ * Story 39 (G-B8): the plan that would hide a new one starting on `from`, or null when the new plan is
+ * the one in charge. A plan already on file with a later start date keeps running, so saving a plan with
+ * an earlier start date changes nothing he can see -- and the screen still said "saved".
+ */
+export function planShadowing(plans: readonly TargetPlan[], from: YMD, today: YMD): TargetPlan | null {
+  const inCharge = planForDate(plans, today);
+  if (!inCharge) return null;
+  return inCharge.effectiveFrom > from ? inCharge : null;
+}
+
 export function planForDate(plans: readonly TargetPlan[], date: YMD): TargetPlan | null {
   let best: TargetPlan | null = null;
   for (const p of plans) {

@@ -14,7 +14,7 @@
  */
 import type { CycleRecord, WeightEntry, YMD } from '../../db/types';
 import { addDays, daysBetween, toYmd } from '../date';
-import { rollingWeight } from '../training/cycleGoal';
+import { RATE_PCT, rollingWeight } from '../training/cycleGoal';
 import { weightTrend } from '../weightTrend';
 import { goalStartDate } from './goalStart';
 
@@ -96,7 +96,15 @@ export function goalEvent(cycle: CycleLike, weights: readonly WeightEntry[], bf:
   const sign = cycle.phase === 'gain' ? 1 : -1;
   const along = ratePct * sign;
   const plannedAlong = Math.abs(planned);
-  if (plannedAlong > 0 && along > plannedAlong * GOAL_RULES.tooFastFactor) return { ...base, kind: 'offtrack', reason: 'tooFast', ratePct };
+  /**
+   * Story 39 (G-B9): too fast means faster than the playbook allows, not merely faster than the number
+   * on the plan. Philip sets a deliberately modest pace, so beating it by half used to be enough to be
+   * told off for a pace the app itself would have been happy to set.
+   */
+  const band = Math.abs(RATE_PCT[cycle.phase].max) || Math.abs(RATE_PCT[cycle.phase].min);
+  if (plannedAlong > 0 && along > plannedAlong * GOAL_RULES.tooFastFactor && along > band + 1e-9) {
+    return { ...base, kind: 'offtrack', reason: 'tooFast', ratePct };
+  }
   if (daysAlong >= GOAL_RULES.stalledFromDay && along < plannedAlong * GOAL_RULES.stalledShare) return { ...base, kind: 'offtrack', reason: 'stalled', ratePct };
   return null;
 }

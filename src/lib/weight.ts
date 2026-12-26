@@ -81,6 +81,14 @@ export interface WeightProgress {
   actualRateKg: number | null;
   /** Plan value for today (kg), or null without a plan. */
   expectedTodayKg: number | null;
+  /**
+   * Story 39 (G-B11): the weight the status above was measured from -- the smoothed trend where there is
+   * one, else the latest weigh-in. "Ahead of plan by 1.6 kg" read as a contradiction of the headline,
+   * which shows the last weigh-in, because the two are different numbers.
+   */
+  basisKg: number | null;
+  /** True when `basisKg` is the smoothed trend rather than a single weigh-in. */
+  basisIsTrend: boolean;
 }
 
 /** Within this distance of the plan line counts as on track. Body weight moves ~0.5 kg day to day. */
@@ -99,19 +107,20 @@ export function weightProgress(entries: readonly WeightEntry[], line: WeightPlan
   const latest = latestWeight(entries, today);
   const actualRateKg = weeklyTrend(entries, today);
   const expectedTodayKg = line ? expectedWeightOn(line, today) : null;
-  if (!latest || !line) return { status: 'needMore', diffKg: null, actualRateKg, expectedTodayKg };
+  if (!latest || !line) return { status: 'needMore', diffKg: null, actualRateKg, expectedTodayKg, basisKg: null, basisIsTrend: false };
   // Story 26: judged on the smoothed trend when there is one, else the latest weigh-in.
   const tr = weightTrend(entries, today);
   const nowKg = tr ? tr.kg : latest.weightKg;
   const nowDate = tr ? tr.asOf : latest.date;
   const diffKg = round1(nowKg - expectedWeightOn(line, nowDate));
   const dir = Math.sign(line.rateKg);
+  const basis = { basisKg: round1(nowKg), basisIsTrend: !!tr };
   if (line.targetKg != null && dir !== 0 && (nowKg - line.targetKg) * dir >= 0) {
-    return { status: 'reached', diffKg, actualRateKg, expectedTodayKg };
+    return { status: 'reached', diffKg, actualRateKg, expectedTodayKg, ...basis };
   }
   let status: WeightStatus;
   if (Math.abs(diffKg) <= ON_TRACK_KG) status = 'onTrack';
   else if (dir === 0) status = 'off';
   else status = diffKg * dir > 0 ? 'ahead' : 'behind';
-  return { status, diffKg, actualRateKg, expectedTodayKg };
+  return { status, diffKg, actualRateKg, expectedTodayKg, ...basis };
 }

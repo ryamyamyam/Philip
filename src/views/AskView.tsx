@@ -127,7 +127,7 @@ export default function AskView() {
               {tl('ask.chip.bulkCut')}
             </button>
           )}
-          <button type="button" className="btn btn-sm" onClick={() => openSheet({ kind: 'whyPlan' })}>
+          <button type="button" className="btn btn-sm" onClick={() => openSheet({ kind: 'why', section: 'plan' })}>
             {tl('ask.chip.why')}
           </button>
         </div>

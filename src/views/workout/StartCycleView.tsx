@@ -285,7 +285,7 @@ export function StartCycleView({
         </div>
         <p className="small muted">{t('brief.recommended', { phase: t(PHASE_KEY[recommended]) })}</p>
         {rec.why !== 'same' && <p className="small">{tg(`goal.phaseWhy.${rec.why}` as GoalKey, phaseWhyVars(profile?.sex ?? null))}</p>}
-        <button type="button" className="btn btn-sm btn-ghost" onClick={() => openSheet({ kind: 'whyPlan', phase })}>
+        <button type="button" className="btn btn-sm btn-ghost" onClick={() => openSheet({ kind: 'why', section: 'plan', phase })}>
           {tl('learn.open')}
         </button>
       </section>

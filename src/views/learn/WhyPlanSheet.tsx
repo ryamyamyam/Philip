@@ -16,7 +16,7 @@ import { BasisTag } from './BasisTag';
  * what a cut and a bulk change (and what they don't), the week, how Philip adjusts. Every rule has an
  * evidence label; research-backed ones name their sources. Static: works offline and with no AI.
  */
-export default function WhyPlanSheet({ phase: asked }: { phase?: Phase }) {
+export default function WhyPlanSheet({ phase: asked, bare = false }: { phase?: Phase; bare?: boolean }) {
   const { closeSheet } = useUI();
   const profile = useProfile();
   const program = useTrainingProgram();
@@ -34,8 +34,8 @@ export default function WhyPlanSheet({ phase: asked }: { phase?: Phase }) {
     [phase, program?.trainingDays, program?.availability?.strengthMin, profile?.sex],
   );
 
-  return (
-    <Sheet title={tl('learn.title')} onClose={closeSheet} full>
+  const body = (
+    <>
       <div className="stack why-plan">
         <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose="point-up" scale={2} className="pm-dialog-portrait" />}>
           {tl('learn.line')}
@@ -80,6 +80,12 @@ export default function WhyPlanSheet({ phase: asked }: { phase?: Phase }) {
           </ul>
         </section>
       </div>
+    </>
+  );
+  // Story 40 (0.40.2): bare = rendered inside the shared Why sheet, which owns the modal and the tabs.
+  return bare ? body : (
+    <Sheet title={tl('learn.title')} onClose={closeSheet} full>
+      {body}
     </Sheet>
   );
 }

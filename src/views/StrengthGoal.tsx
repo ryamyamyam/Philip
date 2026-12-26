@@ -43,7 +43,7 @@ export function StrengthGoal() {
       <p className="small" data-testid="strength-goal-date">
         <strong>{head}</strong>
       </p>
-      <button type="button" className="btn btn-sm" onClick={() => openSheet({ kind: 'whyStuck' })} data-testid="strength-why-stuck">
+      <button type="button" className="btn btn-sm" onClick={() => openSheet({ kind: 'why', section: 'number' })} data-testid="strength-why-stuck">
         {t37('stuck.open')}
       </button>
       <dl className="pm-rows">

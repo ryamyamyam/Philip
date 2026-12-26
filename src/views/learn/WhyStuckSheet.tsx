@@ -57,7 +57,7 @@ const dropList = (drops: readonly (SetDrop | undefined)[]): string => {
   return seen.map((d) => t37(`stuck.drop.${d}` as S37Key)).join(', ');
 };
 
-export default function WhyStuckSheet({ lift: asked }: { lift?: LiftId }) {
+export default function WhyStuckSheet({ lift: asked, bare = false }: { lift?: LiftId; bare?: boolean }) {
   const { closeSheet } = useUI();
   const [lift, setLift] = useState<LiftId>(asked ?? 'squat');
   const sessions = useWorkoutSessions();
@@ -86,8 +86,8 @@ export default function WhyStuckSheet({ lift: asked }: { lift?: LiftId }) {
 
   const kg = (v: number | null): string => (v === null ? '-' : fmtNum(v));
 
-  return (
-    <Sheet title={t37('stuck.title')} onClose={closeSheet} full>
+  const body = (
+    <>
       <div className="stack">
         <DialogBar speaker={t('coach.speaker')} portrait={<GymCharacter pose="point-down-smirk" scale={2} className="pm-dialog-portrait" />}>
           {t37('stuck.line')}
@@ -234,6 +234,12 @@ export default function WhyStuckSheet({ lift: asked }: { lift?: LiftId }) {
           )}
         </section>
       </div>
+    </>
+  );
+  // Story 40 (0.40.2): bare = rendered inside the shared Why sheet, which owns the modal and the tabs.
+  return bare ? body : (
+    <Sheet title={t37('stuck.title')} onClose={closeSheet} full>
+      {body}
     </Sheet>
   );
 }

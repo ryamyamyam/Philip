@@ -67,7 +67,9 @@ test.describe('Why isn’t this moving?', () => {
     await open.click();
 
     const sheet = page.getByRole('dialog');
-    await expect(sheet.getByRole('heading', { name: 'Why isn’t this moving?' })).toBeVisible();
+    // Story 40 (0.40.2): one Why sheet; the section is a tab, and this door opens on it.
+    await expect(sheet.getByRole('heading', { name: 'Why' })).toBeVisible();
+    await expect(sheet.getByTestId('why-tab-number')).toHaveAttribute('aria-selected', 'true');
     // Every section is there, even with nothing logged: an empty answer is still an answer.
     for (const heading of ['Your training max, cycle by cycle', 'Every point on the chart, and what put it there', 'What your lifting has told the chart']) {
       await expect(sheet.getByRole('heading', { name: heading })).toBeVisible();
@@ -94,6 +96,9 @@ test.describe('keeping the record', () => {
 
   test('a file can be read back, and says so plainly before there is one', async ({ page }) => {
     await fresh(page, { at: 'home' });
+    // Story 40 (0.40.1): the checks sit behind the diagnostics switch now.
+    await setExtras(page, true);
+    await page.reload();
     await tab(page, 'Settings').click();
     await expandSettings(page);
     await main(page).getByTestId('verify-backup').click();

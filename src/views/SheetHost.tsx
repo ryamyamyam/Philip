@@ -11,8 +11,8 @@ import { lazyRetry } from '../lib/lazyRetry';
 const SuggestSheet = lazyRetry(() => import('./SuggestSheet'));
 const GoalSheet = lazyRetry(() => import('./goal/GoalSheet'));
 const UpdateGoalsSheet = lazyRetry(() => import('./goal/UpdateGoalsSheet'));
-const WhyPlanSheet = lazyRetry(() => import('./learn/WhyPlanSheet'));
-const WhyStuckSheet = lazyRetry(() => import('./learn/WhyStuckSheet'));
+// Story 40 (0.40.2): both why-bodies travel in one chunk, behind one sheet.
+const WhySheet = lazyRetry(() => import('./learn/WhySheet'));
 const PlaybookSheet = lazyRetry(() => import('./playbook/PlaybookSheet'));
 const ExportSheet = lazyRetry(() => import('./workout/ExportSheet'));
 const CalibrateSheet = lazyRetry(() => import('./goal/CalibrateSheet'));
@@ -50,16 +50,14 @@ export function SheetHost({ sheet }: { sheet: SheetState }) {
           {sheet.manual === true ? <UpdateGoalsSheet /> : <GoalSheet />}
         </Suspense>
       );
-    case 'whyPlan':
+    case 'why':
       return (
         <Suspense fallback={null}>
-          <WhyPlanSheet {...(sheet.phase ? { phase: sheet.phase } : {})} />
-        </Suspense>
-      );
-    case 'whyStuck':
-      return (
-        <Suspense fallback={null}>
-          <WhyStuckSheet {...(sheet.lift ? { lift: sheet.lift } : {})} />
+          <WhySheet
+            {...(sheet.section ? { section: sheet.section } : {})}
+            {...(sheet.phase ? { phase: sheet.phase } : {})}
+            {...(sheet.lift ? { lift: sheet.lift } : {})}
+          />
         </Suspense>
       );
     case 'playbook':

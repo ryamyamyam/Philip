@@ -75,7 +75,7 @@ export function PlanView({
       </Suspense>
       <section className="card stack-sm plan-learn" aria-label={tl('learn.title')}>
         <p className="small">{tl('learn.cardLine')}</p>
-        <button type="button" className="btn btn-block" onClick={() => openSheet({ kind: 'whyPlan' })}>
+        <button type="button" className="btn btn-block" onClick={() => openSheet({ kind: 'why', section: 'plan' })}>
           {tl('learn.open')}
         </button>
       </section>

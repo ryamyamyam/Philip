@@ -777,6 +777,8 @@ export const lazyStrings = {
   'session.slot.A2': 'A2 superset',
   'session.slot.B': 'B',
   'session.slot.extra': 'Extra',
+  // Story 40 (0.40.2): the one Why sheet, whose tabs are the two sections' own titles.
+  'why.title': 'Why',
   'why.extra': 'Extra work for a muscle you put on Grow more. Your time had room for it.',
 } as const;
 

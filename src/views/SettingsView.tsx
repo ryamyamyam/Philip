@@ -750,7 +750,7 @@ function WhyStuckLink() {
   return (
     <section className="stack-sm settings-sub" aria-labelledby="stuck-h">
       <h3 id="stuck-h">{t37('stuck.title')}</h3>
-      <button type="button" className="btn btn-sm" onClick={() => openSheet({ kind: 'whyStuck' })} data-testid="open-why-stuck">
+      <button type="button" className="btn btn-sm" onClick={() => openSheet({ kind: 'why', section: 'number' })} data-testid="open-why-stuck">
         {t37('stuck.open')}
       </button>
     </section>

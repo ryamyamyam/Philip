@@ -33,10 +33,12 @@ export type SheetState =
   | { kind: 'suggest'; date: YMD }
   /** Story 11: goal reached / off the plan → next goal → Philip's plan. */
   | { kind: 'goal'; /** Story 12: the owner asked for a fresh plan (Update goals, was Re-plan with Philip). */ manual?: boolean; /** 0.12.3: ask Philip as soon as the sheet opens (from a weigh-in). */ autoAsk?: boolean }
-  /** Story 14 (OBS-92D8DB): "Why this plan", optionally for a phase picked on screen (the briefing). */
-  | { kind: 'whyPlan'; phase?: 'lose' | 'maintain' | 'gain' }
-  /** Story 37 (D-060): "Why isn't this moving?" — the trace behind a stuck number, for one Big 4 lift. */
-  | { kind: 'whyStuck'; lift?: LiftId }
+  /**
+   * Story 40 (0.40.2): one door for "why" -- Story 14's "Why this plan" and Story 37's "Why isn't this
+   * moving?" are the same question at two depths, and were two sheets reached from six places.
+   * `section` picks the tab it opens on; `phase` and `lift` are each section's own argument.
+   */
+  | { kind: 'why'; section?: 'plan' | 'number'; phase?: 'lose' | 'maintain' | 'gain'; lift?: LiftId }
   /** Story 16: today's plan under Philip's Playbook (shown once on 0.16.1; reopened from Settings). */
   | { kind: 'playbook'; /** Story 17: the 0.17.1 maintenance re-check (PB-2.2) instead. */ update?: 'tdee' }
   /** Story 18: export workouts as CSV (range preset by where it opened). */

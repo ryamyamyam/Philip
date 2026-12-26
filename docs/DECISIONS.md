@@ -1075,9 +1075,9 @@ time-away outcomes and the first workout back's top set without tapping (W-B11),
 "Enter yourself" arrow (F-B16), and "Your usual for breakfast" with the calories-follow-the-weight
 line in the review list (F-B17).
 
-### Owed
+### The browser runs, and what three rounds of them cost
 
-A Chromium and WebKit run on the Mac: the first one found seventeen failures, all of them specs that
+Three rounds on the Mac. The first found seventeen failures, all of them specs that
 named a string this story renamed, plus `backup.spec.ts` asking for a Merge-or-Replace radio that S-A4
 removes when the phone is empty, and `buttons.spec.ts`'s `ALLOW` entry keyed on the CSV button's old
 label. Those are updated here.
@@ -1094,10 +1094,24 @@ longer draws because its minutes do not change.
 That is the second time in this story a guard written as "only on a different day" turned out to excuse
 the very case the point was about. The first was W-B8's open session.
 
-**A Worker deploy for W-B4**: the rest timer was deleted before the
-send, so the retry its own thrown 5xx asks for found nothing and a push service having a bad minute
+The third left one, and it was mine again: the comment I had just written claiming the old
+"no incline walk in the final plan" assertion still held. It did not, and I had not run it. The final
+plan is the whole plan, not a list of changes, so the unchanged cardio is still in it; unticking that
+row used to drop the line from the wording, while the end state was identical either way, because
+applying 15 min over 15 min does nothing. After that, green: Chromium 201 and WebKit 195, with the
+7 WebKit skips it always has.
+
+**W-B4's Worker is deployed** (`philip-push`, version `a88e643e`). The rest timer was deleted before
+the send, so the retry its own thrown 5xx asks for found nothing and a push service having a bad minute
 swallowed the alert. `RestTimer` now sends through `this.push`, as `Reminders` already did, so a test
 can stand in for the service.
+
+> **The second rule this leaves.** Of the twenty-three e2e failures across three rounds, twenty-two
+> were specs this story had made stale and one was a real defect in a fix from the same story. The
+> defect was in a guard written as "only on a different day", which excused the very case the point was
+> about -- the second time in one story that shape slipped through (W-B8's open session was the first).
+> Twice more, a *comment* asserted a behaviour that had not been run. Code gets tested; the sentence
+> above it does not, and that is where a wrong claim now survives.
 
 > **The rule this leaves.** A spec written from the outside describes the symptom, not the cause. Five
 > of these eighty-five named a fix that was wrong, and two of those would have broken behaviour an

@@ -87,6 +87,13 @@ export interface TmCycleTrace {
   earnedKg: number;
   bankKg: number;
   share: 'full' | 'half';
+  /**
+   * Story 38: what one cycle hit clean would earn from this cycle's training max (PB-4.15), before the
+   * bank. A projection of the rule, not a record of anything: it answers "how much does a good cycle
+   * move this" without the reader working the percentage out himself. Half that when a deciding set is
+   * ground out (`stepShare`).
+   */
+  earnsIfHitKg: number;
   reason: TmReason | null;
   /** What `tmHistory` actually recorded for the next cycle, and why. */
   appliedKg: number | null;
@@ -223,6 +230,7 @@ export function traceTm(input: TmTraceInput): TmCycleTrace[] {
       earnedKg: step?.earnedKg ?? 0,
       bankKg: step?.bankKg ?? bankBefore,
       share,
+      earnsIfHitKg: fromKg === null ? 0 : nextTmBanked(fromKg, lift, c.phase, 'hit', false, 'full', 0).earnedKg,
       appliedKg: applied?.tmKg ?? null,
       appliedReason: applied?.reason ?? null,
       mismatch: !!step && !!applied && Math.abs(applied.tmKg - step.tmKg) > 1e-6,

@@ -82,6 +82,8 @@ describe('a training max that should step, and one that should not', () => {
     expect(row.outcome).toBe('hit');
     // Story 37: 2.5 % of 140 earned, capped under the old flat increment, stepping by PB_PROGRESS.minStepKg.
     expect(row.earnedKg).toBe(3.5);
+    // Story 38: what one clean cycle earns from here, for the summary above the rows. A hit cycle earns it.
+    expect(row.earnsIfHitKg).toBe(row.earnedKg);
     expect(row.wouldStepToKg).toBe(142.5);
     expect(row.bankKg).toBe(1);
     expect(row.share).toBe('full');

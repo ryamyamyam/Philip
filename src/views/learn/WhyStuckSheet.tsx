@@ -8,6 +8,7 @@ import { t } from '../../i18n';
 import { t37, type S37Key } from '../../i18n/s37';
 import { addDays, todayYmd } from '../../lib/date';
 import { traceRecord, traceStrengthDate, traceTm, type SetDrop } from '../../lib/diagnose/trace';
+import { summariseTm, type TmSummary } from '../../lib/diagnose/tmSummary';
 import { PB_REST_ACTUAL, restByKind, sessionRest } from '../../lib/training/restActual';
 import { GOAL_RULES } from '../../lib/goal/goalCheck';
 import { measuredMaintenance } from '../../lib/goal/maintenance';
@@ -73,6 +74,7 @@ export default function WhyStuckSheet({ lift: asked }: { lift?: LiftId }) {
     () => (sessions && cycles && tmHistory ? traceTm({ sessions, cycles, tmHistory, lift }) : []),
     [sessions, cycles, tmHistory, lift],
   );
+  const sum = useMemo(() => summariseTm(tm), [tm]);
   const rec = useMemo(
     () => (sessions && tmHistory ? traceRecord({ lift, sessions, tmHistory, program: program ?? null, profile: profile ?? null, today }) : null),
     [sessions, tmHistory, program, profile, lift, today],
@@ -112,6 +114,7 @@ export default function WhyStuckSheet({ lift: asked }: { lift?: LiftId }) {
         <section className="card stack-sm" aria-labelledby="stuck-tm">
           <h3 id="stuck-tm">{t37('stuck.tm.title')}</h3>
           {tm.length === 0 && <p className="small muted">{t37('stuck.tm.none')}</p>}
+          {sum && <TmSummaryLines sum={sum} />}
           {tm.map((row) => (
             <div key={row.cycle} className="stack-xs" data-testid={`stuck-tm-${row.cycle}`}>
               <p className="num">
@@ -232,6 +235,43 @@ export default function WhyStuckSheet({ lift: asked }: { lift?: LiftId }) {
         </section>
       </div>
     </Sheet>
+  );
+}
+
+/**
+ * Story 38: the short answer, above the rows. The reviewer could work all of this out of the rows below,
+ * which is the complaint: why it stayed, what earns the next increase and when it is next looked at should
+ * not need adding up. Every figure comes from `summariseTm`, which reads the same trace the rows do.
+ */
+function TmSummaryLines({ sum }: { sum: TmSummary }) {
+  const kg = (v: number | null): string => (v === null ? '-' : fmtNum(v));
+  return (
+    <div className="stack-xs" data-testid="stuck-tm-sum">
+      <p className="small num">
+        {sum.lastClosedCycle === null
+          ? t37('stuck.tm.sum.new', { kg: kg(sum.currentKg) })
+          : sum.held
+            ? sum.heldCycles > 1
+              ? t37('stuck.tm.sum.holdN', { kg: kg(sum.currentKg), n: sum.heldCycles })
+              : t37('stuck.tm.sum.hold', { kg: kg(sum.currentKg) })
+            : t37('stuck.tm.sum.step', { kg: kg(sum.currentKg), n: sum.lastClosedCycle })}
+      </p>
+      {sum.held && sum.outcome && <p className="small">{t37(`stuck.tm.sum.why.${sum.outcome}` as S37Key)}</p>}
+      <p className="small num">
+        {t37('stuck.tm.sum.need', { need: fmtNum(sum.needKg, 1), bank: fmtNum(sum.bankKg, 1), left: fmtNum(sum.remainingKg, 1) })}
+      </p>
+      <p className="small num">
+        {sum.cyclesToStep === null || sum.earnPerCycleKg === null
+          ? t37('stuck.tm.sum.unknown')
+          : sum.cyclesToStep === 1
+            ? t37('stuck.tm.sum.one', { earn: fmtNum(sum.earnPerCycleKg, 1) })
+            : t37('stuck.tm.sum.many', { n: sum.cyclesToStep, earn: fmtNum(sum.earnPerCycleKg, 1) })}
+      </p>
+      <p className="small">{t37('stuck.tm.sum.safe')}</p>
+      <p className="small muted">
+        {sum.openCycle === null ? t37('stuck.tm.sum.reviewNone') : t37('stuck.tm.sum.review', { n: sum.openCycle })}
+      </p>
+    </div>
   );
 }
 

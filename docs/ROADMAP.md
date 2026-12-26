@@ -76,6 +76,25 @@ Still owed: **14** renders from Blender (the grid is 5 FFMI x 6 FMI = 30, `publi
 commit as the images), device verification below, the `manualChunks` vendor split for the 500 kB raw
 warning (the gzip budget is the real gate and it passes at 171.3/177).
 
+## Story 39 (0.39.1-0.39.5, D-063) - four outside reviews of 0.37.5
+
+Built in the chat session on `story-39`, not yet merged. 0.38 is skipped: Story 38 shipped inside the
+0.37 line as 0.37.6, which left the versions a story behind, and they agree again from here.
+
+Eighty-five points from four outside checks of 0.37.5 -- saving and restore, food logging, goals and
+numbers, workouts. Seventy-five are built, in sub-versions by area: 0.39.1 saving, backup, restore and
+import; 0.39.2 food text and the AI reply parser; 0.39.3 goals, calories and numbers; 0.39.4 workouts,
+breaks and rest alerts; 0.39.5 wording. Ten display and wording points are still open and are listed in
+D-063.
+
+Two structural fixes open it, both in Story 38's `BACKUP_SECTIONS` spirit: a backup round trip over
+every optional field of the stored training types, typed `Required<T>` so a new field cannot be added
+without the reader naming it, and one pinned list of what a Replace clears from `meta`. The round trip
+caught four new fields during the story itself.
+
+Every point was tested against the code before it was believed, and five of them were wrong as written:
+see D-063. W-B4 needs a Worker deploy. Chromium and WebKit are owed on the Mac.
+
 ## Story 38 (0.37.6, D-062) - "Clean history, proven on the phone"
 
 Shipped 2026-12-26.

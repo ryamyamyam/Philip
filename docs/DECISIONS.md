@@ -980,3 +980,85 @@ Also: the Story 36 pack was never covered by the D-023 emoji test. It is now.
 > is one of his real numbers. The first Story 38 test reached for training maxes and hit several, in
 > the very story whose purpose was getting his records out of a public repo. The branch was squashed
 > before anything was pushed. Sweep bare numbers, not only ones with a unit attached.
+
+## D-063 — Story 39: four outside reviews of 0.37.5 (0.39.1 – 0.39.5)
+
+Four outside checks of 0.37.5 arrived together on 2026-12-26: saving, backup, restore and import;
+food logging; goals and numbers; workouts. Eighty-five points. The owner set the story number, chose
+five sub-versions by area, and kept 0.37.7 (the two items his phone found in Story 38) as a story of
+its own. **0.38 is skipped** — Story 38 shipped inside the 0.37 line as 0.37.6, so the versions were a
+story behind; they agree again from 0.39.
+
+Built in the chat session on `story-39`. Seventy-five points are in; the ten still open are at the end.
+
+### Two structural fixes come first
+
+Story 38 pinned the backup's *sections* to what `createBackup` writes. This story pins its *fields*:
+
+- **A round trip over every optional field of the stored training types** (`story39roundtrip.test.ts`).
+  Every fixture is typed `Required<T>`, so adding an optional field to `TmRecord`, `ActualSet`,
+  `SessionExercise`, `WorkoutSession`, `CycleRecord`, `CycleBreak`, `FocusSetting`, `TrainingProgram`
+  or the rest stops the file compiling until the fixture names it — and the round trip then fails until
+  the reader names it too. It earned this four times inside the story itself: `WorkoutSession.editedAt`,
+  `CycleBreak.pendingTmPct`, the two new `undo` fields and `SessionExercise.partId` each broke the
+  build before a reader could silently drop them. That is the S-A3 defect caught four times in the
+  story that fixed its first two instances.
+- **One list of what a Replace clears from `meta`**, with a test asserting every `META` key sits on
+  exactly one of clears / keeps / its own restorer, so a new key forces the decision.
+
+### What the reviews got wrong
+
+Every point was checked against the code before it was believed. Five did not survive as written:
+
+- **G-A3 cannot be fixed by weighting.** Huber reweighting was already there and could never have
+  caught this: with 80, 80.1, 80.2 and then 88, a steep line passes close to all four points, so no
+  reading looks like an outlier and the trend came out at 87.7 kg calling itself solid. Distance from
+  the line is the wrong question; agreement is the right one. A reading more than `outlierKg` (2.5) from
+  the median of the rest now waits `outlierConfirmDays` (4) for a second reading within 2.5 kg of it.
+  Two readings that agree are a real change, however large. The recency rule still counts every
+  reading, so a typo can never leave him with no trend at all.
+- **G-A5 as written would have broken Story 35.** "Keep the newer value" means a typed figure beats a
+  real measurement. The rule built is narrower: only a weigh-in carrying a reading of its own may move
+  the profile's body fat. A plain weigh-in no longer overwrites a figure typed in Update goals; a real
+  new reading still wins, which is what Story 35 intends and what its spec asserts.
+- **F-A6 reproduces, but not as described.** "1,250" was read as 1.25, not 1. `parseAmount` (new,
+  `lib/amount.ts`) is now the one reader for both the typed text box and the model's reply: a comma
+  between digits is a thousands separator when exactly three digits follow and a decimal point
+  otherwise, a slash is a fraction, and "1,5 kg" still works.
+- **W-C1's obvious implementation is wrong**, and three existing specs said so. Re-asking about any
+  dismissed gap at eight days re-asked immediately and broke all three. They were right: one "No" on
+  an already-long gap is his final answer. The entitlement to a second ask is recorded when a *short*
+  gap is dismissed, and spent when it is used.
+- **S-A1 is one regex nobody updated.** The focus-slot reader eight lines away already accepted
+  C1–C6; only `customExercise` named A1, A2 and B, so one own exercise in a Focus slot failed the whole
+  import with "bad row". Both lists are now built from `BASE_SLOTS` and `EXTRA_SLOTS`.
+
+### What the data-loss points actually were
+
+A Merge onto a phone with no program took the Replace branch and cleared five tables — the exact state
+Reset program leaves behind. `bankKg` (PB-4.15) and `restCutSec` (PB-5.9) were written into every
+backup and dropped by every restore since Story 37. A first run writes a profile row, so "is there a
+profile?" was always yes and a Merge onto a new phone left it blank. "Remove imported readings" deleted
+a day he had weighed in on again and put the import's old reading back over it. A Replace left the
+import receipt, the goal prompts, a rest timer and the calibration rows behind. Reset program took the
+logged PRs, own exercises, gyms, machines and the calibrated treadmill with it, none of which describe
+a plan. `sw-template.js` cached any navigation response as the app shell, so a 503 became the offline
+app, while the line below it already guarded `res.ok`.
+
+### Still open (display and wording)
+
+G-A3's "Is this right?" prompt (its trend half is done), G-A2's "still fit" wording, G-B5's offer to
+put the targets back (its data half is done), G-B8, G-B9, G-B10, G-B11, G-B12, G-B14, W-B2's time
+stamp, W-B10, W-B11, F-B16, and F-B17's review-list line.
+
+### Owed
+
+Chromium and WebKit on the Mac. **A Worker deploy for W-B4**: the rest timer was deleted before the
+send, so the retry its own thrown 5xx asks for found nothing and a push service having a bad minute
+swallowed the alert. `RestTimer` now sends through `this.push`, as `Reminders` already did, so a test
+can stand in for the service.
+
+> **The rule this leaves.** A spec written from the outside describes the symptom, not the cause. Five
+> of these eighty-five named a fix that was wrong, and two of those would have broken behaviour an
+> existing test was protecting. Check the point against the code before writing the fix, and when an
+> existing spec disagrees with a new one, find out which is right before changing either.

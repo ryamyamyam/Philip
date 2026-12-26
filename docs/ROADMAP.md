@@ -76,11 +76,11 @@ Still owed: **14** renders from Blender (the grid is 5 FFMI x 6 FMI = 30, `publi
 commit as the images), device verification below, the `manualChunks` vendor split for the 500 kB raw
 warning (the gzip budget is the real gate and it passes at 171.3/177).
 
-## Story 38 (0.37.6, D-062) - history purged; review fixes built, not shipped
+## Story 38 (0.37.6, D-062) - shipped 2026-12-26
 
 "Clean history, proven on the phone." Part A done and live: the repo was rewritten to drop about
 21 MB of working files, including his training-history CSV, and the commit hashes the docs cite were
-repointed. Part B, device verification, is still owed and nothing replaces it.
+repointed. Part B, device verification, ran on his phone on 2026-12-26: see below.
 
 0.37.6 carries four fixes from two outside reviews of 0.37.5: the training-max bank survives a plan
 revision and pays out every step it has earned, an import asks for a backup again, and the backup
@@ -90,12 +90,37 @@ said to be safe from a miss and from a plan revision, and the body explorer mark
 calls itself a rough guide. See D-062 for what was declined and for the points that did not survive
 checking.
 
-Unpushed, on `story-38-fixes`. Chromium and WebKit are owed on the Mac, as always.
+Merged to `main` as `40bd1db` and pushed 2026-12-26, deployed. On the Mac before the merge:
+Chromium 202/202, WebKit 195 passed with 7 skipped, all deliberate.
+
+## Device verification - Story 38 (0.37.6, 2026-12-26)
+
+14 of 17 checks confirmed on his phone. Passed: version 0.37.6; the backup export through the iOS
+share sheet, and a dismissed sheet records nothing; the file check shows counts and dates and now
+survives a force-quit, saying it is from the last export; both export labels read correctly; Home's
+line and its button agree; the explorer marks his position and calls itself a rough guide; the stuck
+panel leads with a short answer per lift; offline after first load; swipe to delete with undo; swipe
+to copy to today. **The Different machine race is fixed** - a tap the instant the screen appears
+opens the picker rather than silently flagging `otherMachine`.
+
+**VoiceOver card names are covered by automation, not by hand.** `e2e/calendar.spec.ts:36` selects a
+card by its accessible name and passes on `webkit-iphone`, which only resolves if the `aria-label` is
+there. Checking it by hand on the device is optional, not the proof.
+
+**Still owed:** the backup nudge and its button, which are unreachable right after a backup and need
+an import since the last export or seven days; and the rest he cuts short, which needs a real session
+because the report only appears at Finish.
+
+**Found on the device, deferred to 0.37.7 (owner, 2026-12-26):** the machine picker opens below the
+fold - `ExerciseCard.tsx:140` scrolls it into view only when `swapNudge && swapOpen`, so opening it
+from Different machine takes a path with no nudge and nothing scrolls. And `exportHistoryCsv` catches
+every share failure bare and falls through to a download, so a real failure is indistinguishable from
+success, while `exportBackupNow` already separates a cancel from a failure.
 
 ## Device verification — Story 37 (after deploy)
 
 - Version reads **0.37.5**.
-- Settings › App › Extra features has **"Why isn't this moving?"**; with it on, Settings › Philip & AI shows the button, and Progress › Goals' strength-date line does too.
+- Settings › Units, help & feedback › Extra features has **"Why isn't this moving?"**; with it on, Settings › Philip & AI shows the button, and Progress › Goals' strength-date line does too.
 - The panel opens and, per lift, names the training-max decision for each cycle, the earnings and the bank ("1.5 of 2.5 kg banked"), every chart point's reason, the evidence line ("in N finished sessions, not one set has set or moved a chart point"), the strength date and the pace numbers.
 - **Rest section** shows the real rest between sets against the ordered rest, and the median session span.
 - **A cycle's close:** each lift steps, holds with a bank or holds on a miss, and the briefing says why for each.

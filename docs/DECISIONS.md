@@ -913,7 +913,12 @@ old objects rather than deleting them, so GitHub Support can purge them on reque
 The old working clone keeps the pre-purge history and must never push: its push URL is set to
 DISABLED on purpose.
 
-**Part B, device verification, is still owed.** Nothing below replaces it.
+**Part B, device verification, ran 2026-12-26: 14 of 17 confirmed**, including the Different machine
+race, which opens the picker instead of silently flagging the session. Two checks need conditions that
+did not exist on the day (a backup nudge cannot appear straight after a backup; the rest report only
+appears at Finish), and the VoiceOver card names turned out to be covered by `e2e/calendar.spec.ts:36`
+on `webkit-iphone`, which selects a card by its accessible name. Details and the two defects deferred
+to 0.37.7 are in docs/ROADMAP.md.
 
 ### What the review found
 

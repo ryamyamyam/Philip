@@ -113,12 +113,20 @@ test('OBS-3AD584: backup reminder is a dismissable pop-up that explains why and 
   await expect(page.getByRole('dialog', { name: 'Back up your food log' })).toHaveCount(0); // snoozed
 });
 
-test('OBS-3AD584: "Back up now" goes to the backup section in Settings', async ({ page }) => {
+// Story 38: it used to carry him to Settings to find the button himself, which left two controls
+// reading "Back up now" and doing different things. It makes the file now.
+test('OBS-3AD584: "Back up now" makes the backup', async ({ page }) => {
   for (let i = 1; i <= 5; i++) {
     await addManualFood(page, { name: `Food ${i}`, calories: '100', protein: '5', fat: '2', carbs: '10' });
   }
   await openMealLog(page);
   await page.reload();
-  await page.getByRole('dialog', { name: 'Back up your food log' }).getByRole('button', { name: 'Back up now' }).click();
-  await expect(page.getByRole('button', { name: 'Export backup' })).toBeInViewport();
+  await page.evaluate(() => {
+    // Force the download path (Web Share isn't available in headless browsers).
+    Object.defineProperty(navigator, 'canShare', { value: undefined, configurable: true });
+  });
+  const pop = page.getByRole('dialog', { name: 'Back up your food log' });
+  const [download] = await Promise.all([page.waitForEvent('download'), pop.getByRole('button', { name: 'Back up now' }).click()]);
+  expect(download.suggestedFilename()).toContain('.json');
+  await expect(pop).toHaveCount(0);
 });

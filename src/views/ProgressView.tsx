@@ -245,6 +245,16 @@ const EMPTY_SCALE: Record<ScaleKey, string> = { musclePct: '', bmrKcal: '', body
 /** Story 36: a body age or a visceral level is a bare number; the other two carry a unit. */
 const SCALE_UNIT: Record<ScaleKey, string> = { musclePct: ' %', bmrKcal: ' kcal', bodyAge: '', visceralLevel: '' };
 
+/**
+ * Story 39 (G-A3): the weigh-in this one should be checked against, when the new number is far enough
+ * from it to be worth a question (kg), else null. Measured against the newest weigh-in on or before the
+ * date, today's own included, because the value being replaced is the right thing to compare with.
+ */
+export function farOffFrom(entries: readonly WeightEntry[], date: string, kg: number): WeightEntry | null {
+  const last = latestWeight(entries, date as never);
+  return last && Math.abs(kg - last.weightKg) > TREND_RULES.outlierKg ? last : null;
+}
+
 function WeighIn({
   lb,
   unit,
@@ -303,10 +313,14 @@ function WeighIn({
       }
       sites[f.key] = r.value ?? null;
     }
-    // Story 39 (G-A3): ask before a jump goes in, once per typed number.
+    /**
+     * Story 39 (G-A3): ask before a jump goes in, once per typed number. Measured against the newest
+     * weigh-in on or before this date, today's own included: retyping today's 89.8 as 86 moves the trend
+     * exactly as far as a wrong number on a new day does, and the value being replaced is the right thing
+     * to measure against. A weigh-in no further than `outlierKg` from it goes straight in, as before.
+     */
     const kgTyped = lb ? v.value * KG_PER_LB : v.value;
-    const last = latestWeight(entries, date);
-    if (!confirmed && last && last.date !== date && Math.abs(kgTyped - last.weightKg) > TREND_RULES.outlierKg) {
+    if (!confirmed && farOffFrom(entries, date, kgTyped) !== null) {
       setConfirmKg(kgTyped);
       return;
     }

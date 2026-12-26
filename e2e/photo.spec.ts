@@ -280,7 +280,7 @@ test('text → Gemini → review; more text appends; edit/remove; save logs to t
   await setKey(page);
   await openAdd(page);
   await page.getByRole('textbox', { name: 'Describe what you ate' }).fill('2 eggs, 150 g rice');
-  await page.getByRole('button', { name: 'Send' }).click();
+  await page.getByRole('button', { name: 'Estimate' }).click();
   const review = page.getByRole('dialog', { name: 'Review' });
   await expect(review.getByRole('listitem', { name: 'Eggs' })).toBeVisible();
   await pickMeal(page, 'Lunch');
@@ -337,7 +337,7 @@ test('no Gemini key: text becomes local rows, matched foods are prefilled, empty
   await addManualFood(page, { name: 'Egg', grams: '50', calories: '72', protein: '6.3', fat: '4.8', carbs: '0.4', meal: 'Breakfast' });
   await openAdd(page);
   await page.getByRole('textbox', { name: 'Describe what you ate' }).fill('2 eggs, 150 g rice');
-  await page.getByRole('button', { name: 'Send' }).click();
+  await page.getByRole('button', { name: 'Next' }).click();
   const review = page.getByRole('dialog', { name: 'Review' });
   await pickMeal(page, 'Dinner');
   await expect(review.getByText(/No Gemini key/)).toBeVisible();
@@ -366,7 +366,7 @@ test('Gemini error on text falls back to local rows with the reason', async ({ p
   await setKey(page);
   await openAdd(page);
   await page.getByRole('textbox', { name: 'Describe what you ate' }).fill('banana');
-  await page.getByRole('button', { name: 'Send' }).click();
+  await page.getByRole('button', { name: 'Estimate' }).click();
   const review = page.getByRole('dialog', { name: 'Review' });
   await expect(review.getByText(/Gemini is having trouble right now.*split it into rows/)).toBeVisible();
   await expect(review.getByRole('listitem', { name: 'banana' }).getByLabel('Calories (kcal)')).toHaveValue('');

@@ -113,7 +113,12 @@ test('no Philip connection: the app’s draft, tick, Looks good → final plan �
   await noHorizontalScroll(page);
   await shot(page, '2-draft');
 
-  await s.getByRole('checkbox', { name: /Incline walk|Cardio/ }).uncheck();
+  /**
+   * Story 39 (G-B12): a row that changes nothing is not offered at all, so there is no cardio row here
+   * to untick -- its minutes are the same before and after. The assertion below still holds: nothing
+   * about the incline walk reaches the final plan.
+   */
+  await expect(s.getByRole('checkbox', { name: /Incline walk|Cardio/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Looks good' }).click();
   await expect(s).toContainText('Final plan');
   await expect(s).toContainText('kcal a day');

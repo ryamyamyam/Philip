@@ -256,3 +256,26 @@ describe('G-B9: no telling off for a pace the playbook itself would set', () => 
     expect(e?.reason).toBe('tooFast');
   });
 });
+
+describe('G-A3: a far-off weigh-in is asked about before it is saved', () => {
+  const e = (date: string, weightKg: number): WeightEntry => ({ date, weightKg, createdAt: 1, updatedAt: 1 });
+  const steady = [e('2001-03-01', 80), e('2001-03-05', 80.1), e('2001-03-09', 80.2)];
+
+  it('asks when the number is further than the outlier threshold from the last weigh-in', async () => {
+    const { farOffFrom } = await import('../views/ProgressView');
+    expect(farOffFrom(steady, '2001-03-12', 88)?.weightKg).toBe(80.2);
+  });
+
+  it('lets an ordinary week-to-week change straight through', async () => {
+    const { farOffFrom } = await import('../views/ProgressView');
+    expect(farOffFrom(steady, '2001-03-12', 80.6)).toBeNull();
+    expect(farOffFrom([], '2001-03-12', 88)).toBeNull();
+  });
+
+  it('checks a correction to the same day against the value it replaces', async () => {
+    const { farOffFrom } = await import('../views/ProgressView');
+    // 89.8 typed today, then retyped as 86: that moves the trend as far as a wrong number on a new day.
+    expect(farOffFrom([e('2001-03-12', 89.8)], '2001-03-12', 86)?.weightKg).toBe(89.8);
+    expect(farOffFrom([e('2001-03-12', 89.8)], '2001-03-12', 89.6)).toBeNull();
+  });
+});

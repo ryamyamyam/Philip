@@ -8,14 +8,13 @@ import { useLastBackupAt, useMeta, useProfile, useTargetPlans } from '../hooks/u
 import { t } from '../i18n';
 import {
   BackupError,
-  backupFileName,
-  createBackup,
   deleteAllData,
   parseBackup,
   restoreBackup,
   type ParsedBackup,
   type RestoreMode,
 } from '../lib/backup';
+import { exportBackupNow } from '../lib/exportBackupNow';
 import { fmtDateTime, fmtG, fmtKcal } from '../lib/format';
 import { todayYmd } from '../lib/date';
 import { planForDate } from '../lib/nutrition';
@@ -155,6 +154,8 @@ function DataSection() {
   const [includeKey, setIncludeKey] = useState(false);
   // Story 37 (Part A): the last file's own contents, read back, and a retry when the browser refused.
   const [checked, setChecked] = useState<BackupContents | 'bad' | 'none' | null>(null);
+  // Story 38: what the last export held, recorded when it was written, so a reload does not lose the check.
+  const storedCheck = useMeta<BackupContents>(META.lastBackupCheck);
   const [lastJson, setLastJson] = useState<string | null>(null);
   const [retry, setRetry] = useState<PersistState | null>(null);
   const [pending, setPending] = useState<ParsedBackup | null>(null);
@@ -163,33 +164,11 @@ function DataSection() {
 
   const exportBackup = async () => {
     setError(null);
-    const backup = await createBackup(db, { includeApiKey: includeKey });
-    const json = JSON.stringify(backup, null, 2);
+    // Story 38: the making of the file lives in `exportBackupNow`, so Home's warning can do it too.
+    const { json, status } = await exportBackupNow({ includeApiKey: includeKey, shareTitle: t('backup.shareTitle') });
     setLastJson(json);
     setChecked(null);
-    const name = backupFileName();
-    const file = new File([json], name, { type: 'application/json' });
-    let done = false;
-    if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file], title: t('backup.shareTitle') });
-        done = true;
-      } catch (e) {
-        if (e instanceof DOMException && e.name === 'AbortError') return; // user cancelled
-        // fall through to download
-      }
-    }
-    if (!done) {
-      const url = URL.createObjectURL(file);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = name;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    }
-    await setMeta(META.lastBackupAt, Date.now());
+    if (status === 'cancelled') return;
     toast(t('backup.exported'));
   };
 
@@ -261,8 +240,9 @@ function DataSection() {
       <button type="button" className="btn btn-primary btn-block" onClick={() => void exportBackup()}>
         <Icon name="download" /> {t('settings.export')}
       </button>
+      <p className="small muted">{t37('data.backupNote')}</p>
       {/* Story 37 (Part A): read the file back, so he can see the history is really in it. */}
-      <button type="button" className="btn btn-sm" data-testid="verify-backup" onClick={() => setChecked(lastJson === null ? 'none' : (() => { const r = readBackup(lastJson); return 'error' in r ? 'bad' : r; })())}>
+      <button type="button" className="btn btn-sm" data-testid="verify-backup" onClick={() => setChecked(lastJson !== null ? (() => { const r = readBackup(lastJson); return 'error' in r ? 'bad' : r; })() : (storedCheck ?? 'none'))}>
         {t37('data.verify')}
       </button>
       {checked === 'none' && <p className="small muted">{t37('data.verifyNone')}</p>}
@@ -278,6 +258,10 @@ function DataSection() {
               schema: checked.schemaVersion ?? '-',
             })}
           </p>
+          {checked.missing.length > 0 && (
+            <p className="small field-error" role="alert">{t37('data.verifyMissing', { sections: checked.missing.join(', ') })}</p>
+          )}
+          {lastJson === null && <p className="small muted">{t37('data.verifyStale')}</p>}
           {checked.newerFields.length > 0 && <p className="small muted">{t37('data.verifiedFields', { fields: checked.newerFields.join(', ') })}</p>}
         </>
       )}

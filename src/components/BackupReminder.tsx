@@ -3,8 +3,6 @@ import { db } from '../db/db';
 import { getMeta, META, setMeta } from '../db/repo';
 import { t } from '../i18n';
 import { backupFileName } from '../lib/backupName';
-import { useUI } from '../ui';
-import { openSettingsGroup } from '../lib/settingsGroups';
 import { Icon } from './Icon';
 
 const REMIND_AFTER_MS = 7 * 86_400_000;
@@ -30,7 +28,6 @@ let dismissedThisSession = false;
  * Explains why a backup matters and where the file goes. "Later" snoozes for 3 days.
  */
 export function BackupReminder() {
-  const { navigate } = useUI();
   const [dismissed, setDismissed] = useState(dismissedThisSession);
   const titleId = useId();
   const primaryRef = useRef<HTMLButtonElement>(null);
@@ -94,17 +91,14 @@ export function BackupReminder() {
             type="button"
             className="btn btn-primary"
             onClick={() => {
-              close();
-              openSettingsGroup('settings-data');
-              navigate('settings');
-              // OBS-46BCAD: Settings loads lazily and the data group opens on arrival; scroll once it's there.
-              const scroll = (tries: number) => {
-                const el = document.getElementById('settings-data');
-                if (el instanceof HTMLDetailsElement) el.open = true;
-                if (el) window.requestAnimationFrame(() => el.scrollIntoView({ block: 'start' }));
-                else if (tries > 0) window.setTimeout(() => scroll(tries - 1), 50);
-              };
-              window.setTimeout(() => scroll(20), 50);
+              // Story 38: it says "Back up now", so it backs up. It used to carry him to Settings to find
+              // the button himself, which left two controls with the same words doing different things.
+              void (async () => {
+                const { exportBackupNow } = await import('../lib/exportBackupNow');
+                const { status } = await exportBackupNow();
+                // A dismissed share sheet means no file was made, so the pop-up stays for another go.
+                if (status === 'done') close();
+              })();
             }}
           >
             {t('backup.reminderAction')}

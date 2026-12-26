@@ -184,14 +184,16 @@ export default function GoalSheet({ manual = false, autoAsk = false }: { manual?
     if (mode !== 'keep' || !cycle || nowKg === null || bf === null) return null;
     const lever = keepGoalLever({ weightKg: nowKg, bodyFatPct: bf, endWeightKg: cycle.goal.endWeightKg, phase: cycle.phase });
     const kg = fmtIn(cycle.goal.endWeightKg, unit);
-    const date = cycle.goal.deadline ? fmtDate(cycle.goal.deadline, 'short') : fmtDate(addDays(today, 28), 'short');
+    // Story 38: the same horizon the choice above works from, so the date in the sentence is the date saved.
+    const left = cycle.goal.deadline ? Math.max(7, daysBetween(today, cycle.goal.deadline)) : Math.max(7, 28 - daysIn);
+    const date = fmtDate(cycle.goal.deadline ?? addDays(today, left), 'short');
     if (lever.kind === 'impossible') return t37('keep.impossible', { kg });
     if (lever.kind === 'refused') return t37('keep.refused', { kg, date, needed: lever.neededPct, floor: lever.floorPct });
     const was = cycle.goal.bfLinePct;
     return was !== null && Math.abs(was - lever.bfLinePct) < 0.05
       ? t37('keep.same', { kg, date, to: lever.bfLinePct })
       : t37('keep.moves', { kg, date, to: lever.bfLinePct, from: was ?? lever.fromPct });
-  }, [mode, cycle, nowKg, bf, unit, today]);
+  }, [mode, cycle, nowKg, bf, unit, today, daysIn]);
   const restart = kind === 'reached' || mode !== 'keep';
   // OBS-0327E3: the open request only counts while it is for the goal on screen.
   const same = sameRequest(open, choice ? stripIssues(choice) : null, restart);

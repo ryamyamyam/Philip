@@ -4,9 +4,19 @@
  */
 import type { YMD } from '../db/types';
 
+/**
+ * Story 38: the sections `createBackup` always writes. Counting the arrays a file happens to contain
+ * cannot tell a whole export from a truncated one, so a file short of any of these is reported as
+ * incomplete rather than summarised as if it were fine. `story38read.test.ts` pins this to what
+ * `createBackup` actually produces, so the two cannot drift apart.
+ */
+export const BACKUP_SECTIONS = ['profile', 'targetPlans', 'foodEntries', 'savedFoods', 'weightEntries', 'savedMeals', 'training'] as const;
+
 export interface BackupContents {
   schemaVersion: number | null;
   tables: { name: string; rows: number }[];
+  /** Sections `createBackup` always writes that this file does not have at all. Empty means complete. */
+  missing: string[];
   /** Earliest and latest date found anywhere in the file. */
   from: YMD | null;
   to: YMD | null;
@@ -51,9 +61,12 @@ export function readBackup(text: string): BackupContents | { error: 'unreadable'
     walk(v, 0);
   }
   dates.sort();
+  // A present-but-null `profile` is a real export of an app with no profile yet; only an absent key is missing.
+  const missing = BACKUP_SECTIONS.filter((k) => !(k in data));
   return {
     schemaVersion: typeof root.schemaVersion === 'number' ? root.schemaVersion : null,
     tables: tables.sort((a, b) => b.rows - a.rows),
+    missing,
     from: dates[0] ?? null,
     to: dates[dates.length - 1] ?? null,
     newerFields: [...found].sort(),

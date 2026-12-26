@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useExtras } from '../features/extras/flags';
-import { backupUrgency, daysSinceBackup, type BackupUrgency } from '../lib/backupHealth';
+import { backupUrgency, daysSinceBackup, importedSince, type BackupUrgency } from '../lib/backupHealth';
+import { homeSlot } from '../lib/homeSlot';
 import { DialogBar } from '../components/DialogBar';
 import { GymCharacter } from '../components/GymCharacter';
 import { Icon } from '../components/Icon';
@@ -19,6 +20,7 @@ import {
   useWeightEntries,
   useWorkoutSessions,
   useLastBackupAt,
+  useLastImportAt,
 } from '../hooks/useData';
 import { t, type StringKey } from '../i18n';
 import { addDays, todayYmd } from '../lib/date';
@@ -75,6 +77,7 @@ export function HomeView() {
   const calib = useMeta<object>(META.calibrationOffer);
   // Story 37 (A2): how safe the record is. Nothing blocks on it; it only takes the line when nothing else needs it.
   const lastBackup = useLastBackupAt();
+  const lastImport = useLastImportAt();
   const today = todayYmd();
   const profile = useProfile();
   const plans = useTargetPlans();
@@ -127,8 +130,16 @@ export function HomeView() {
   const backupAsk: BackupUrgency =
     lastBackup === undefined || goalAsk(goal) || calibAsk || card?.kind === 'resume'
       ? 'fine'
-      : backupUrgency({ lastAt: lastBackup, entries: (sessions?.length ?? 0) + (weights?.length ?? 0) }, Date.now());
+      : backupUrgency({ lastAt: lastBackup, entries: (sessions?.length ?? 0) + (weights?.length ?? 0), importedSince: importedSince(lastImport, lastBackup) }, Date.now());
   const backupDays = daysSinceBackup(lastBackup ?? null, Date.now());
+  // Story 38 (D-061): the line and the button under it both read this, so they cannot ask different things.
+  const slot = homeSlot({ goalLine: goalLineKey(goal), calibAsk, awayDays, backupAsk });
+  const backUpNow = () => {
+    void (async () => {
+      const { exportBackupNow } = await import('../lib/exportBackupNow');
+      await exportBackupNow();
+    })();
+  };
 
   const goToMeals = () => {
     setDate(today);
@@ -214,24 +225,24 @@ export function HomeView() {
           portrait={<GymCharacter pose="cross-smug" scale={2} className="pm-dialog-portrait" />}
           className="home-dialog"
           action={
-            goalAsk(goal)
+            slot === 'goal'
               ? { label: t(goal?.pending?.kind === 'offtrack' && goal.open?.status !== 'ready' ? 'home.goalActionOff' : 'home.goalAction'), onClick: () => openSheet({ kind: 'goal' }) }
-              : calibAsk
+              : slot === 'calibrate'
                 ? { label: t('home.calibAction'), onClick: () => openSheet({ kind: 'calibrate' }) }
-                : awayDays !== null
+                : slot === 'away'
                   ? { label: t('home.awayAction'), onClick: () => navigate('workout') }
-                  : backupAsk !== 'fine'
-                    ? { label: t('settings.export'), onClick: () => navigate('settings') }
+                  : slot === 'backup'
+                    ? { label: t('home.backupAction'), onClick: backUpNow }
                     : { label: t('home.ask'), onClick: () => navigate('ask') }
           }
         >
-          {goalLineKey(goal) || calibAsk || awayDays === null
-            ? goalLineKey(goal) === null && !calibAsk && awayDays === null && backupAsk !== 'fine'
+          {slot === 'away'
+            ? t('home.line.away', { n: awayDays ?? 0 })
+            : slot === 'backup'
               ? backupAsk === 'never'
                 ? t('home.line.backupNever')
                 : t(backupAsk === 'insist' ? 'home.line.backupInsist' : 'home.line.backupNudge', { days: backupDays ?? 0 })
-              : t(goalLineKey(goal) ?? (calibAsk ? 'home.line.calib' : null) ?? weighInLine(weights ?? [], today, card) ?? homeLine(card, rem))
-            : t('home.line.away', { n: awayDays })}
+              : t(goalLineKey(goal) ?? (calibAsk ? 'home.line.calib' : null) ?? weighInLine(weights ?? [], today, card) ?? homeLine(card, rem))}
         </DialogBar>
       </div>
     </div>

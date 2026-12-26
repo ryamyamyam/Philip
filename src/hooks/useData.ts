@@ -47,6 +47,10 @@ export function useLastBackupAt(): number | null | undefined {
   return useLiveQuery(async () => (await getMeta<number>(META.lastBackupAt)) ?? null, []);
 }
 
+export function useLastImportAt(): number | null | undefined {
+  return useLiveQuery(async () => (await getMeta<number>(META.lastImportAt)) ?? null, []);
+}
+
 export function useMeta<T>(key: string): T | null | undefined {
   return useLiveQuery(async () => (await getMeta<T>(key)) ?? null, [key]);
 }

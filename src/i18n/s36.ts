@@ -27,6 +27,14 @@ export const s36Strings = {
   'ex.weight': 'Weight',
   'ex.bf': 'Body fat',
   'ex.lean': 'Lean mass {kg}, fat {fat}.',
+  // Story 38: the explorer showed exact-looking numbers on a stock mannequin and called every figure
+  // "Now", whatever had been scrolled to. It now says which of the two you are looking at, marks where
+  // you actually are on both scrolls, and calls itself a rough guide rather than a forecast.
+  'ex.guide': 'A rough guide, not a prediction. The figure is built from a set of standard builds at your height, so read it as a direction, not a forecast of your own.',
+  'ex.atNow': 'Where you are now · {kg} kg · {bf} %',
+  'ex.trying': 'Trying · {kg} kg · {bf} %',
+  'ex.yours': 'You are at {kg} and {bf} % now.',
+  'ex.mark': ' · now',
   'ex.how': 'A model of the two numbers at your height, not a photograph and not a promise. Where a body carries its mass is individual, and no formula knows that.',
   'ex.clamped': 'Past this the figure stops changing: it is drawn from a set of builds, and these numbers sit outside them.',
   'ex.use': 'Use these as my goal',

@@ -392,6 +392,19 @@ export const META = {
    * coming back does not lose it. `{ sessionId, endsAt, durSec, index }` or null. Device-only, not in backups.
    */
   restTimer: 'restTimer',
+  /**
+   * Story 38: when history last arrived from outside -- a body-data import, a past-training CSV, or a
+   * restore (ms). PB_BACKUP.afterImport asks for a backup after one, however recent the last export, so
+   * imported history is never the only copy. A restore writes it after the restored meta lands, so it
+   * reads as now rather than as whatever the file carried.
+   */
+  lastImportAt: 'lastImportAt',
+  /**
+   * Story 38: what the last export turned out to contain, read back from the file at the moment it was
+   * written (`BackupContents`). The check used to live in React state alone, so reloading the app lost
+   * the ability to see it. Device-only, not in backups: it describes a file on this phone.
+   */
+  lastBackupCheck: 'lastBackupCheck',
 } as const;
 
 /* ---------------- Training (Story 5, T-012) ---------------- */

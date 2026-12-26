@@ -40,6 +40,13 @@ export function backupUrgency(s: BackupState, now: number): BackupUrgency {
   return 'fine';
 }
 
+/**
+ * PB_BACKUP.afterImport: history arrived since the last export, so the file on disk is already short of
+ * what the phone holds. Unknown values read as no import, which is the quiet answer.
+ */
+export const importedSince = (lastImportAt: number | null | undefined, lastBackupAt: number | null | undefined): boolean =>
+  typeof lastImportAt === 'number' && (typeof lastBackupAt !== 'number' || lastImportAt > lastBackupAt);
+
 /** Whole days since the last backup, or null when there has never been one. */
 export const daysSinceBackup = (lastAt: number | null, now: number): number | null =>
   lastAt === null ? null : Math.max(0, Math.floor((now - lastAt) / 86_400_000));

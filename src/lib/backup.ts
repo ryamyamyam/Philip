@@ -17,6 +17,7 @@
  */
 import type { PhilipDB } from '../db/db';
 import { defaultProfile } from '../db/db';
+import { META } from '../db/repo';
 import {
   MEALS,
   BODY_FAT_SOURCES,
@@ -418,6 +419,14 @@ const planKey = (p: TargetPlan) =>
  */
 export async function restoreBackup(database: PhilipDB, backup: BackupFile, mode: RestoreMode): Promise<RestoreSummary> {
   const { data } = backup;
+  const summary = await restoreInner(database, data, mode);
+  // Story 38: a restore brings history in from outside, and the restored `meta` carries the FILE's own
+  // import and backup stamps. Written after the transaction, this reads as now (PB_BACKUP.afterImport).
+  await database.meta.put({ key: META.lastImportAt, value: Date.now() });
+  return summary;
+}
+
+async function restoreInner(database: PhilipDB, data: BackupFile['data'], mode: RestoreMode): Promise<RestoreSummary> {
   return database.transaction('rw', [database.profile, database.targetPlans, database.foodEntries, database.savedFoods, database.weightEntries, database.savedMeals, database.meta, database.trainingProgram, database.tmHistory, database.cycles, database.workoutSessions, database.slotChoices, database.coachNotes, database.coachMessages, database.planChanges], async () => {
     if (mode === 'replace') {
       const localKey = (await database.profile.get('me'))?.geminiKey ?? null;

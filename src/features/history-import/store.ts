@@ -4,6 +4,7 @@
  */
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/db';
+import { META } from '../../db/repo';
 import type { ImportedHistory } from '../../db/types';
 import type { LiftId } from '../../lib/training/program';
 
@@ -16,6 +17,8 @@ export async function loadHistory(): Promise<ImportedHistory | null> {
 
 export async function saveHistory(h: ImportedHistory): Promise<void> {
   await db.meta.put({ key: HISTORY_KEY, value: h });
+  // Story 38: history arrived from outside, so the last export no longer holds all of it (PB_BACKUP.afterImport).
+  await db.meta.put({ key: META.lastImportAt, value: Date.now() });
 }
 
 export async function removeHistory(): Promise<void> {

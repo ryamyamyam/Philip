@@ -29,9 +29,15 @@ export interface Progression {
  * coming back hit) get the usual step; the others repeat their TM (reason 'cycle'). Appended, never edited.
  */
 /** Story 37: the bank the newest row for this lift carries (rows written before Story 37 carry none). */
-export function bankFor(tmHistory: readonly TmRecord[], lift: LiftId): number {
-  const newest = [...tmHistory].filter((r) => r.lift === lift).sort((a, b) => a.createdAt - b.createdAt).pop();
-  return newest?.bankKg ?? 0;
+export function bankFor(tmHistory: readonly TmRecord[], lift: LiftId, cycle: number): number {
+  // Story 38: bounded by `effectiveCycle` and tie-broken on `id`, exactly as `tmsForCycle` reads the weight.
+  // Read by `createdAt` alone, the bank could come from a later cycle than the training max beside it.
+  let best: TmRecord | undefined;
+  for (const r of tmHistory) {
+    if (r.lift !== lift || r.effectiveCycle > cycle) continue;
+    if (!best || r.createdAt > best.createdAt || (r.createdAt === best.createdAt && (r.id ?? 0) > (best.id ?? 0))) best = r;
+  }
+  return best?.bankKg ?? 0;
 }
 
 /** The cycle's deciding main-lift sets for one lift, for `stepShare`. */
@@ -75,7 +81,7 @@ export function progressionFor(tmHistory: readonly TmRecord[], sessions: readonl
     const outcome: CycleOutcome | 'skip' = !steps ? 'skip' : last.deloadCall?.choice === 'skip' ? 'hit' : now[lift];
     // Story 37: the cycle's own deciding sets set the share, and the newest row carries the bank.
     const share = stepShare(decidingSets(sessions, last.index, lift));
-    const bank = bankFor(tmHistory, lift);
+    const bank = bankFor(tmHistory, lift, index - 1);
     const next =
       outcome !== 'skip'
         ? nextTmBanked(tm, lift, last.phase, outcome, prev[lift] === 'miss', share, bank)

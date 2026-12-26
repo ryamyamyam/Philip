@@ -217,6 +217,13 @@ function Explorer({ heightCm, startKg, startBf, readings, unit, onUse }: { heigh
   const bRange = bodyFatRange();
   const [kg, setKg] = useState(() => snap(startKg, wRange));
   const [bf, setBf] = useState(() => snap(startBf, bRange));
+  // Story 38: where he actually is, marked on both scrolls -- but only when his own numbers fall inside
+  // the scroll. `snap` clamps, and a mark sitting on the end of the travel would point at a number that
+  // is not his.
+  const inRange = (v: number, r: ExploreRange) => v >= r.min - 1e-9 && v <= r.max + 1e-9;
+  const atKg = inRange(startKg, wRange) ? snap(startKg, wRange) : null;
+  const atBf = inRange(startBf, bRange) ? snap(startBf, bRange) : null;
+  const here = atKg !== null && atBf !== null && kg === atKg && bf === atBf;
   const n: BodyNumbers = { heightCm, weightKg: kg, bodyFatPct: bf };
   const ix = bodyIndexes(n, readings);
   const span = (b: readonly number[]): [number, number] => [b[0] ?? 0, b[b.length - 1] ?? 0];
@@ -226,18 +233,26 @@ function Explorer({ heightCm, startKg, startBf, readings, unit, onUse }: { heigh
   const lean = Math.round(kg * (1 - bf / 100) * 10) / 10;
   return (
     <div className="stack-sm">
+      <p className="small muted" data-testid="explore-guide">
+        {t36('ex.guide')}
+      </p>
       <Figure
         n={n}
         r={readings}
         rings={false}
-        label={t36('fig.now', { kg: fmtNum(kg, 1), bf: fmtNum(bf, 1) })}
+        label={t36(here ? 'ex.atNow' : 'ex.trying', { kg: fmtNum(kg, 1), bf: fmtNum(bf, 1) })}
         tone="var(--color-surface)"
       />
       <div style={{ display: 'flex', gap: 'var(--space-3)' }}>
-        <Scroll label={t36('ex.weight')} value={kg} range={wRange} onChange={setKg} format={(v) => fmtIn(v, unit)} testid="explore-weight" />
-        <Scroll label={t36('ex.bf')} value={bf} range={bRange} onChange={setBf} format={(v) => `${fmtNum(v, 1)} %`} testid="explore-bf" />
+        <Scroll label={t36('ex.weight')} value={kg} range={wRange} onChange={setKg} format={(v) => fmtIn(v, unit)} markAt={atKg} testid="explore-weight" />
+        <Scroll label={t36('ex.bf')} value={bf} range={bRange} onChange={setBf} format={(v) => `${fmtNum(v, 1)} %`} markAt={atBf} testid="explore-bf" />
       </div>
       <p className="small num">{t36('ex.lean', { kg: fmtIn(lean, unit), fat: fmtIn(Math.round((kg - lean) * 10) / 10, unit) })}</p>
+      {!here && atKg !== null && atBf !== null && (
+        <p className="small num muted" data-testid="explore-yours">
+          {t36('ex.yours', { kg: fmtIn(atKg, unit), bf: fmtNum(atBf, 1) })}
+        </p>
+      )}
       {clamped && <p className="small muted">{t36('ex.clamped')}</p>}
       <button type="button" className="btn btn-sm" data-testid="explore-use" onClick={() => onUse(kg, bf)}>
         {t36('ex.use')}
@@ -248,7 +263,7 @@ function Explorer({ heightCm, startKg, startBf, readings, unit, onUse }: { heigh
 }
 
 /** A snap scroll of numbers. Inline styles only: the stylesheet is at its budget. */
-function Scroll({ label, value, range, onChange, format, testid }: { label: string; value: number; range: ExploreRange; onChange: (v: number) => void; format: (v: number) => string; testid: string }) {
+function Scroll({ label, value, range, onChange, format, markAt, testid }: { label: string; value: number; range: ExploreRange; onChange: (v: number) => void; format: (v: number) => string; markAt?: number | null; testid: string }) {
   const id = useId();
   const all = values(range);
   return (
@@ -267,7 +282,7 @@ function Scroll({ label, value, range, onChange, format, testid }: { label: stri
       >
         {all.map((v) => (
           <option key={v} value={String(v)} style={{ scrollSnapAlign: 'center', minHeight: 44 }}>
-            {format(v)}
+            {v === markAt ? `${format(v)}${t36('ex.mark')}` : format(v)}
           </option>
         ))}
       </select>

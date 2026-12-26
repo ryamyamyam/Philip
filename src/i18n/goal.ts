@@ -170,7 +170,8 @@ export const goalStrings = {
   'upd.noteNoAi': 'I can’t answer your note right now. Paste it through Claude below, or go back to the last plan.',
   'upd.backToPlan': 'Back to the last plan',
   'upd.review': 'The plan',
-  'upd.source.engine': 'The app’s formula draft (no Philip connection)',
+  // Story 39 (G-B13): the owner's wording.
+  'upd.source.engine': 'Worked out by the app without the AI coach',
   'upd.row.date': 'Goal date (estimate)',
   'upd.dateLine': 'By {date} · about {weeks} weeks · {rate}% a week',
   'upd.dateNone': 'Not reachable at these calories. Ask for an earlier or a slower plan in Others.',

@@ -97,7 +97,8 @@ export const en = {
   'meals.timesLogged': '×{count}',
   'meals.timesLoggedLabel': 'logged {count} times',
   'meals.everyday': 'My usual {meal}. Offer it every day.',
-  'meals.everydayTag': 'Every day · {meal}',
+  // Story 39 (F-B17): "Every day" read as if the app would log it by itself.
+  'meals.everydayTag': 'Your usual for {meal}',
   'meals.usualTitle': 'Your usual',
   'meals.usualLog': 'Log my usual {meal}: {name}',
   'meals.usualHint': 'Same as always? Tap it, tweak the grams, done.',

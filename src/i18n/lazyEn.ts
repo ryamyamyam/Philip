@@ -103,7 +103,9 @@ export const lazyStrings = {
   'settings.qaArchived': 'Archived',
   'settings.danger': 'Danger zone',
   'settings.deleteAll': 'Delete all data',
-  'settings.deleteAllBody': 'This permanently deletes every food entry, weight entry, target, saved food, and setting on this device. Export a backup first. Type DELETE to confirm.',
+  // Story 39 (S-B6): it never mentioned the workouts or the training program, which is most of what
+  // he would lose, and it cannot reach a backup file he has already saved elsewhere.
+  'settings.deleteAllBody': 'This permanently deletes everything on this device: every food entry, weigh-in, target, saved food and saved meal, and your whole training history -- the program, its cycles, your training maxes, every logged workout and your own exercises, gyms and machines. Backup files you have already saved outside the app are not deleted. Export a backup first. Type DELETE to confirm.',
   'settings.deleteAllConfirmWord': 'DELETE',
   'settings.deleteAllDone': 'All data deleted',
   'settings.version': 'Version {version}',
@@ -216,8 +218,10 @@ export const lazyStrings = {
   'photo.detailsLabel': 'Anything I should know?',
   'photo.detailsPlaceholder': 'Optional. "I only ate half of the rice."',
   'photo.detailsHint': 'Tell me what the photo can’t: what you left, sauces, swaps.',
-  'photo.addDetails': 'Add details',
-  'photo.skipDetails': 'Just judge it',
+  // Story 39 (F-B15): "Add details" never said the photo goes to be estimated. Both buttons now say
+  // what happens, and the only difference between them.
+  'photo.addDetails': 'Estimate with my note',
+  'photo.skipDetails': 'Estimate without a note',
   'photo.detailsUsed': 'Your details: {details}',
   'targets.sex.male': 'Male',
   'targets.sex.female': 'Female',
@@ -353,7 +357,8 @@ export const lazyStrings = {
   'checkin.open': 'Tell Philip',
   'checkin.title': 'Set {n}: how did it go?',
   'checkin.how': 'How did it feel?',
-  'checkin.noteLabel': 'Tell Philip (optional)',
+  // Story 39 (W-B12).
+  'checkin.noteLabel': 'Anything else? (optional)',
   'checkin.send': 'Send',
   'checkin.thinking': 'Philip is thinking…',
   'checkin.geminiFallbackLine': 'Here is what I would change for the rest of today.',
@@ -455,6 +460,9 @@ export const lazyStrings = {
   'session.timesUpAgoNext': 'Time’s up {s} s ago. Next: {name}, set {n}.',
   'session.timesUpDismiss': 'OK',
   'session.timesUpNextBody': 'Next: {name}, set {n}.',
+  // Story 39 (W-B13): what the rest is for, on the bar he is looking at.
+  'session.restNextLoad': 'Next: set {n}, {weight} x {reps}',
+  'session.restNext': 'Next: set {n}',
   'session.rir': 'Leave {rir} in the tank',
   'session.rest': 'rest {t}',
   'session.restOnly': 'Rest {t}',

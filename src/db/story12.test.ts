@@ -160,7 +160,9 @@ describe('goal date (deadline)', () => {
     expect(suggestDeadline('gain', 75, 78, '2026-11-13')).toEqual({ weeks: 14, date: '2027-02-19' });
     expect(suggestDeadline('gain', 75, 75.5, '2026-11-13').weeks).toBe(4);
     expect(suggestDeadline('lose', 80, 76, '2026-11-13').weeks).toBe(10); // 5% at 0.5%/week (Story 16, PB-2.3)
-    expect(suggestDeadline('lose', 80, 50, '2026-11-13').weeks).toBe(26);
+    // Story 39 (G-A7): the real number of weeks, not a 26-week cap. 37.5 % at 0.5 %/week is 75 weeks;
+    // capping it dated a goal the calories that came with it could never reach.
+    expect(suggestDeadline('lose', 80, 50, '2026-11-13').weeks).toBe(75);
     expect(suggestDeadline('maintain', 75, 75, '2026-11-13').weeks).toBe(4);
   });
 

@@ -123,13 +123,19 @@ export interface StoredRest {
 const REST_BACK_MS = 60_000;
 
 /** The ticking rest countdown. Owns its 1 s clock so the session cards don't re-render each second. */
-export function RestBar({ ends, dur, onSkip }: { ends: number; dur: number; onSkip: () => void }) {
+/**
+ * Story 39 (W-B13): the bar says what is coming, not only how long is left. The push 10 s before the
+ * end already named the next set; the bar he is actually looking at did not, so he had to scroll back
+ * to the card to see what he was resting for.
+ */
+export function RestBar({ ends, dur, onSkip, next }: { ends: number; dur: number; onSkip: () => void; next?: string | null }) {
   const now = useNow(1000);
   const left = Math.min(dur, Math.ceil((ends - now) / 1000));
   if (left <= 0) return null;
   return (
     <div className="rest-bar" role="timer" aria-label={t('session.restLabel')}>
       <span className="pm-display num">{t('session.restLeft', { t: fmtRest(left) })}</span>
+      {next ? <span className="small muted num rest-bar-next">{next}</span> : null}
       <button type="button" className="btn btn-sm" onClick={onSkip}>
         {t('session.restSkip')}
       </button>
@@ -857,7 +863,7 @@ export function LiveSession({
           onCancel={() => setDiscarding(false)}
         />
       )}
-      {restEnds !== null && <RestBar ends={restEnds} dur={restDur} onSkip={() => stopRest(true)} />}
+      {restEnds !== null && <RestBar ends={restEnds} dur={restDur} onSkip={() => stopRest(true)} next={nextSetLine(session, program.weightUnit)} />}
       {timesUp && (
         <div className="rest-bar is-up" role="alert">
           <span className="pm-display">
@@ -889,6 +895,24 @@ export function nextSetLabel(session: WorkoutSession): { name: string; n: number
     if (ex.skipped || ex.actual.some((a) => a.pain)) continue;
     const a = ex.actual.find((x) => !x.done);
     if (a) return { name: t(`exercise.${ex.exerciseId}` as StringKey), n: a.order + 1 };
+  }
+  return null;
+}
+
+/**
+ * Story 39 (W-B13): the next set in one line for the rest bar -- "Next: set 4, 254 lb x 5". The weight
+ * and reps come from the order, so it says what he is about to lift and not only which set it is.
+ */
+export function nextSetLine(session: WorkoutSession, unit: PlateUnit): string | null {
+  for (const ex of session.exercises) {
+    if (ex.skipped || ex.actual.some((a) => a.pain)) continue;
+    const a = ex.actual.find((x) => !x.done);
+    if (!a) continue;
+    const p = ex.prescription.find((x) => x.order === a.order);
+    const kg = p?.kg ?? a.kg;
+    return kg != null
+      ? t('session.restNextLoad', { n: a.order + 1, weight: fmtIn(kg, unit), reps: p?.repMax ?? p?.repMin ?? 0 })
+      : t('session.restNext', { n: a.order + 1 });
   }
   return null;
 }

@@ -16,9 +16,17 @@ export const DEADLINE_RULES = {
   /** Soonest and latest goal date, in days from today (coaching defaults). */
   minDays: 14,
   maxDays: 182,
-  /** Philip's suggestion is never shorter or longer than this many weeks. */
+  /** Philip's suggestion is never shorter than this many weeks. */
   suggestMinWeeks: CYCLE_WEEKS,
-  suggestMaxWeeks: 26,
+  /**
+   * Story 39 (G-A7): how far ahead a date Philip works out himself may fall.
+   *
+   * The suggestion used to stop at 26 weeks. 110 kg to 80 kg is 27 % of body weight, which at the
+   * band's 0.75 % a week takes 36 weeks -- so the app dated it 26 weeks out while setting the calories
+   * for 0.75 %, and the date could not be reached by the plan it came with. A date he picks himself is
+   * still held to `maxDays`; this is only the ceiling on Philip's own arithmetic.
+   */
+  suggestMaxDays: 730,
 } as const;
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -30,9 +38,9 @@ export const goalWeeks = (g: { weeks?: number | undefined }): number => g.weeks 
 export const weeksUntil = (today: YMD, deadline: YMD): number => r2(daysBetween(today, deadline) / 7);
 
 /** Keeps a picked date inside the allowed window. */
-export function clampDeadline(today: YMD, deadline: YMD): YMD {
+export function clampDeadline(today: YMD, deadline: YMD, maxDays: number = DEADLINE_RULES.maxDays): YMD {
   const lo = addDays(today, DEADLINE_RULES.minDays);
-  const hi = addDays(today, DEADLINE_RULES.maxDays);
+  const hi = addDays(today, maxDays);
   return deadline < lo ? lo : deadline > hi ? hi : deadline;
 }
 
@@ -43,14 +51,16 @@ export function suggestDeadline(phase: Phase, startKg: number, endKg: number, to
   const wrongWay = (phase === 'gain' && endKg < startKg) || (phase === 'lose' && endKg > startKg);
   let weeks: number = CYCLE_WEEKS;
   if (phase !== 'maintain' && !wrongWay && rate > 0 && startKg > 0) {
-    weeks = Math.min(DEADLINE_RULES.suggestMaxWeeks, Math.max(DEADLINE_RULES.suggestMinWeeks, Math.ceil(pct / rate)));
+    // Story 39 (G-A7): the weeks the pace really needs, so the date and the calories agree.
+    weeks = Math.min(DEADLINE_RULES.suggestMaxDays / 7, Math.max(DEADLINE_RULES.suggestMinWeeks, Math.ceil(pct / rate)));
   }
   return { weeks, date: addDays(today, weeks * 7) };
 }
 
 /** The same goal with a date: the weeks and the weekly pace follow from it. */
-export function withDeadline<T extends GoalChoice>(c: T, today: YMD, deadline: YMD): T {
-  const date = clampDeadline(today, deadline);
+export function withDeadline<T extends GoalChoice>(c: T, today: YMD, deadline: YMD, maxDays?: number): T {
+  // Story 39 (G-A7): a date Philip worked out himself can sit past the picked-date window.
+  const date = clampDeadline(today, deadline, maxDays);
   const weeks = Math.max(0.5, weeksUntil(today, date));
   const weeklyRatePct = r2(((c.endWeightKg - c.startWeightKg) / c.startWeightKg / weeks) * 100);
   return { ...c, weeks, deadline: date, weeklyRatePct };

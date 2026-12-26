@@ -180,6 +180,16 @@
   background: var(--color-danger-soft);
   color: var(--color-danger);
 }
+/* Story 39 (W-B13): what the rest is for, between the countdown and Skip. */
+.rest-bar-next {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .rest-bar {
   position: fixed;
   left: calc(var(--safe-left) + var(--space-3));

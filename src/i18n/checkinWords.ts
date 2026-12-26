@@ -12,7 +12,9 @@ export const checkinWordStrings = {
   'opt.holdLight': 'Stay at {w}, aim for {n} reps',
   'opt.swapEasier': 'Swap to an easier exercise',
   'heavy.ask': 'How many reps did you get?',
-  'heavy.send': 'Tell Philip',
+  // Story 39 (W-B12): this button saves the reps he just typed; the form's other two said the same
+  // thing as each other and as this one.
+  'heavy.send': 'Save reps',
   'miss.light': 'That is already the lightest weight. We keep it and trim the reps, or switch to something kinder.',
   // OBS-42E6EF: every note gets an answer at once
   'note.load': 'Got it: {w} it is. I will log that and set the sets left to match.',

@@ -23,9 +23,11 @@ export const s37Strings = {
   'data.verifyNone': 'Export a backup first, then check it here.',
   'data.verifyMissing': 'That file is incomplete. It has no {sections}. Export again and check the new file before you rely on it.',
   'data.verifyStale': 'From your last export. Export again to check a fresh file.',
-  'data.backupNote': 'This is the file that puts everything back.',
-  'data.csv': 'Export the whole history as CSV',
-  'data.csvNote': 'Weigh-ins, body readings and every set, in plain CSV. Readable without Philip, whatever happens to the app. It is for reading, not for putting anything back.',
+  'data.backupNote': 'This is the file that puts everything back. Keep it somewhere other than this phone, and remember that anyone who opens it can read everything in it.',
+  // Story 39 (S-B8): it said "the whole history", and food, targets and imported past training are
+  // not in it. Named for what it holds, and plainly not a backup.
+  'data.csv': 'Export weigh-ins and workouts (CSV)',
+  'data.csvNote': 'This is not a backup. Weigh-ins with their body readings and every set you logged, in plain CSV: readable without Philip, whatever happens to the app. Food, targets and imported past training are not in it, and nothing can be put back from it.',
   /* C2: keeping the goal moves the body-fat target */
   'keep.moves': 'Holding {kg} by {date} means the body fat line goes to {to} % (it was {from} %). That is the ceiling: every kilo of muscle you add lands you under it.',
   'keep.same': 'Holding {kg} by {date} still fits your body fat line of {to} %.',

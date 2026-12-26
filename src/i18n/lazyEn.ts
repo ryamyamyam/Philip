@@ -234,7 +234,16 @@ export const lazyStrings = {
   'backup.modeReplaceHint': 'Delete all current data on this device, then restore the backup exactly.',
   'backup.replaceWarning': 'Replace will delete {entries} food entries currently on this device.',
   'backup.confirmRestore': 'Restore',
-  'backup.restored': 'Backup restored: {entries} food entries.',
+  'backup.restored': 'Backup restored: {entries} food entries, {workouts} workouts, {weights} weigh-ins.',
+  // Story 39 (S-B7): the dialog counted food, plans and saved foods only, so a file's whole training
+  // history and weight log were invisible at the moment he decides whether to trust it.
+  'backup.fileTraining': '{workouts} workouts and {weights} weigh-ins, {from} to {to}.',
+  'backup.fileTrainingNone': 'No workouts or weigh-ins in this file.',
+  // Story 39 (S-A4): nothing of his own on this phone, so there is nothing to merge with and no choice to make.
+  'backup.restoreAll': 'Restore everything',
+  'backup.restoreAllHint': 'This phone has nothing of its own yet, so everything in the backup is restored as it was.',
+  // Story 39 (S-B11).
+  'backup.openSkipped': 'A workout left open in the backup was not brought in, because one is already open here.',
   'backup.duplicates': '{count} duplicate IDs inside the backup were skipped.',
   'install.body': 'In Safari, tap Share, then “Add to Home Screen”.',
   'plan.phase': 'This cycle: {phase}',

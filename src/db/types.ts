@@ -120,6 +120,38 @@ export interface SavedFood extends Macros {
 }
 
 /** One body-weight reading per local date (DB v2). Logging again for a date overwrites it. */
+/**
+ * Story 39 (S-B1): the body-import receipt, kept in `meta` under `bodyImport` and now carried in the
+ * backup. Which days an import wrote, the weigh-ins it wrote over (so Remove can put them back), and
+ * the bulk and cut blocks his headers marked -- a stored weigh-in carries no phase, so the blocks exist
+ * only here and a restore without them lost them.
+ */
+export interface BodyImportReceipt {
+  at: number;
+  dates: YMD[];
+  replaced?: WeightEntry[];
+  blocks: BodyImportBlock[];
+  /**
+   * Story 39 (S-A5): the `updatedAt` each day was written with, so a day he weighed in on again
+   * afterwards can be told from one the import still owns. Receipts written before Story 39 have none;
+   * there the import's own `at` is the best line available.
+   */
+  wrote?: { date: YMD; updatedAt: number }[];
+}
+
+/** One bulk or cut span a paste's headers marked. */
+export interface BodyImportBlock {
+  phase: 'gain' | 'lose' | null;
+  from: YMD;
+  to: YMD;
+  weeks: number;
+  kg: number;
+  kgPerWeek: number;
+  bodyFat: number | null;
+  muscle: number | null;
+  rows: number;
+}
+
 export interface WeightEntry {
   date: YMD;
   weightKg: number;
@@ -504,6 +536,12 @@ export interface WorkoutSession {
    * timer, and saving keeps the original `finishedAt`. Absent on every other session.
    */
   editing?: boolean;
+  /**
+   * Story 39 (S-B10): when a finished log was last corrected. `finishedAt` keeps the value of the first
+   * finish, so a merge that compared only that dropped a correction made on another phone without a
+   * word. Stamped by `updateWorkoutSession` on any change to an already finished session.
+   */
+  editedAt?: number;
   /** Story 16 §3.4: the owner's note for the whole session (optional) and when it was saved. */
   note?: string;
   noteSavedAt?: number;

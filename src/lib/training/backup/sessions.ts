@@ -18,6 +18,9 @@ export function tmRecord(x: unknown, i: number): TmRecord {
     effectiveCycle: num(o, 'effectiveCycle', p, 0, 10000),
     reason: oneOf(o, 'reason', ['setup', 'cycle', 'miss', 'pain', 'retest', 'adjust', 'undo', 'unrated'], p),
     createdAt: num(o, 'createdAt', p),
+    // Story 39 (S-A3): PB-4.15's banked share of a step. Added in Story 37 and dropped by every restore
+    // since, so a restored phone re-earned progress it had already banked.
+    ...(o.bankKg != null ? { bankKg: num(o, 'bankKg', p, 0, 1000) } : {}),
   };
 }
 
@@ -149,6 +152,8 @@ export function actual(x: unknown, path: string): ActualSet {
     ...(o.doneAt != null ? { doneAt: num(o, 'doneAt', path, 0) } : {}),
     // Story 25 (PB-4.12, optional): reps he had left, 0–5 (5 = five or more).
     ...(o.rir != null ? { rir: Math.round(num(o, 'rir', path, 0, 5)) } : {}),
+    // Story 39 (S-A3): PB-5.9's rest he cut short. Added in 0.37.5 and dropped by every restore since.
+    ...(o.restCutSec != null ? { restCutSec: num(o, 'restCutSec', path, 0, 3600) } : {}),
   };
 }
 
@@ -206,6 +211,8 @@ export function session(x: unknown, i: number): WorkoutSession {
     ...(o.cardio != null ? { cardio: cardio(o.cardio, `${p}.cardio`) } : {}),
     ...(o.coach != null ? { coach: coach(o.coach, `${p}.coach`) } : {}),
     ...(o.editing === true ? { editing: true } : {}),
+    // Story 39 (S-B10, optional; schemaVersion stays 1).
+    ...(o.editedAt != null ? { editedAt: num(o, 'editedAt', p, 0) } : {}),
     // Story 16 §3.4 (optional).
     ...(o.note != null ? { note: str(o, 'note', p, 1000) } : {}),
     ...(o.noteSavedAt != null ? { noteSavedAt: num(o, 'noteSavedAt', p, 0) } : {}),

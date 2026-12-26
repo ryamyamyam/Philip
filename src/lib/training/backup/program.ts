@@ -3,8 +3,9 @@ import { CUSTOM_KINDS, cleanCustomName, type CustomExercise } from '../custom';
 import type { DeloadCall } from '../deload';
 import { MUSCLES, type FocusLevel, type FocusSetting, type FocusSlot, type Muscle } from '../focusSlots';
 import { migrateFocus } from '../focusMigrate';
-import { EXTRA_SLOTS } from '../exercises';
+import { BASE_SLOTS, EXTRA_SLOTS } from '../exercises';
 import type { AccessoryOverride, LoggedPr, CardioLog, CoachChange, CoachThread, IsoWeekday, ReviewApplied, TrainingProgram, Treadmill } from '../../../db/types';
+import type { ProgramKeep } from '../../../db/repo';
 import { isValidYmd } from '../../date';
 import type { Gym, Machine } from '../../../db/types';
 import { PB_LOADS } from '../../playbook/rules';
@@ -153,6 +154,13 @@ export function deloadCall(x: unknown, path: string): DeloadCall {
 }
 
 /** Story 19 (OBS-51786D): one of the owner's own exercises (optional field; schemaVersion stays 1). */
+/**
+ * Story 39 (S-A1): the slots an own exercise can sit in, built from the same lists the menu is built
+ * from, so a row the app writes can never be a row the reader refuses. This check named A1, A2 and B
+ * only, so one own exercise in a Focus slot (C1-C6) failed the whole file with "bad row" on import.
+ */
+const CUSTOM_ROW = new RegExp(`^D[1-4]-(${[...BASE_SLOTS, ...EXTRA_SLOTS].join('|')})$`);
+
 export function customExercise(x: unknown, path: string): CustomExercise {
   const o = obj(x, path);
   const id = o.id;
@@ -160,7 +168,7 @@ export function customExercise(x: unknown, path: string): CustomExercise {
   const row = o.row;
   if (typeof id !== 'string' || !/^custom-\d+$/.test(id)) fail(path, 'bad id');
   if (!name) fail(path, 'bad name');
-  if (typeof row !== 'string' || !/^D[1-4]-(A1|A2|B)$/.test(row)) fail(path, 'bad row');
+  if (typeof row !== 'string' || !CUSTOM_ROW.test(row)) fail(path, 'bad row');
   return { id, name, kind: oneOf(o, 'kind', CUSTOM_KINDS, path), row, createdAt: num(o, 'createdAt', path) };
 }
 
@@ -355,5 +363,24 @@ export function reviewApplied(x: unknown, path: string): ReviewApplied {
           }),
         }
       : {}),
+  };
+}
+
+/**
+ * Story 39 (S-A7): the stash a Reset program leaves for the next setup. The same records the program
+ * row carries, validated by the same readers, so a backup taken between a reset and the setup after it
+ * restores them exactly as the program itself would.
+ */
+export function programKeep(x: unknown): ProgramKeep {
+  const p = 'programKeep';
+  const o = obj(x, p);
+  return {
+    ...(o.loggedPrs != null ? { loggedPrs: list(o.loggedPrs, `${p}.loggedPrs`).map((v, i) => loggedPr(v, `${p}.loggedPrs[${i}]`)) } : {}),
+    ...(o.customExercises != null ? { customExercises: list(o.customExercises, `${p}.customExercises`).map((v, i) => customExercise(v, `${p}.customExercises[${i}]`)) } : {}),
+    ...(o.gyms != null ? { gyms: list(o.gyms, `${p}.gyms`).map((v, i) => gym(v, `${p}.gyms[${i}]`)) } : {}),
+    ...(typeof o.gymId === 'string' ? { gymId: str(o, 'gymId', p, 100) } : {}),
+    ...(o.machines != null ? { machines: list(o.machines, `${p}.machines`).map((v, i) => machine(v, `${p}.machines[${i}]`)) } : {}),
+    ...(o.machineLast != null ? { machineLast: machineLast(o.machineLast, `${p}.machineLast`) } : {}),
+    ...(o.treadmill != null ? { treadmill: treadmill(o.treadmill, `${p}.treadmill`) } : {}),
   };
 }

@@ -43,7 +43,8 @@ describe('backup round trip', () => {
     const text = JSON.stringify(await createBackup(a));
     // Merge into itself: nothing should change
     const s1 = await restoreBackup(a, parseBackup(text).file, 'merge');
-    expect(s1).toEqual({ entriesAdded: 0, entriesUpdated: 0, plansAdded: 0, savedAdded: 0, weightsAdded: 0, mealsAdded: 0, sessionsAdded: 0 });
+    // Story 39: the summary also reports the open session a merge left out (S-B11) and the weigh-in span (S-B7).
+    expect(s1).toEqual({ entriesAdded: 0, entriesUpdated: 0, plansAdded: 0, savedAdded: 0, weightsAdded: 0, mealsAdded: 0, sessionsAdded: 0, openSkipped: 0, weightsFrom: null, weightsTo: null });
     expect(await a.foodEntries.count()).toBe(2);
     expect(await a.targetPlans.count()).toBe(1);
 

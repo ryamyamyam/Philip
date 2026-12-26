@@ -22,6 +22,11 @@ export interface BackupContents {
   to: YMD | null;
   /** Fields added since schemaVersion froze at 1, found in the file. */
   newerFields: string[];
+  /**
+   * Story 39 (S-A1): why import would refuse this file, when it would. Set by `checkBackup`, which runs
+   * the real parser; `readBackup` alone cannot know. Absent means the parser accepted it.
+   */
+  refused?: string;
 }
 
 const TRACKED_FIELDS = ['bodyFatPct', 'bodyFatSource', 'chestCm', 'upperArmCm', 'thighCm', 'musclePct', 'visceralLevel', 'bodyAge', 'bmr', 'bankKg', 'doneAt', 'rir'] as const;

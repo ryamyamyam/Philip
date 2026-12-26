@@ -159,3 +159,18 @@ export async function scheduleRest(cfg: PushConfig, sub: StoredSubscription, end
   if (soon - Date.now() >= 5_000) return scheduleRestAlert(cfg, sub, soon, t23r('rest.soon'), next ? t23r('rest.soonBody', { name: next.name, n: next.n }) : '', silent);
   return scheduleRestAlert(cfg, sub, ends, endTitle, endBody, silent);
 }
+
+/**
+ * Story 39 (S-B5): tell the Worker to forget this device's reminders, before the subscription that
+ * names it is deleted. Delete all data used to clear `restAlertSub` and leave the Durable Object
+ * holding its schedule, so meal and workout reminders kept arriving with nothing left in Settings to
+ * switch them off. Never throws and never blocks the delete: `call` already swallows an offline fetch.
+ */
+export async function stopRemindersForThisDevice(): Promise<void> {
+  try {
+    const sub = await getMeta<StoredSubscription>(SUB_KEY);
+    if (sub) await stopReminders(sub);
+  } catch {
+    /* the delete must finish either way */
+  }
+}

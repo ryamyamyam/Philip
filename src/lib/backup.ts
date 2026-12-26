@@ -40,13 +40,17 @@ import {
 import { BODY_FAT_RANGE } from './targets';
 import { isValidYmd } from './date';
 import {
+  BODY_IMPORT_META_KEY,
   emptyTraining,
   exportTraining,
+  HISTORY_META_KEY,
   parseTraining,
   restoreTraining,
   TrainingBackupError,
   type TrainingBackup,
 } from './training/trainingBackup';
+import { readBackup, type BackupContents } from './backupRead';
+import { markPlaybookFresh } from '../db/playbookRepo';
 
 export const BACKUP_FORMAT = 'philip-backup';
 export const BACKUP_SCHEMA_VERSION = 1;
@@ -392,7 +396,79 @@ export function parseBackup(text: string): ParsedBackup {
   };
 }
 
+/**
+ * Story 39 (S-A1): what "Check the last file" reports. `readBackup` counts sections and rows, which
+ * cannot tell whether import would accept the file -- one own exercise in a Focus slot used to fail the
+ * whole import with "bad row" while the check called the same file healthy. Running the real parser is
+ * the only honest answer, so the check runs it and reports the reason import would give.
+ */
+export function checkBackup(text: string): BackupContents | { error: 'unreadable' } {
+  const read = readBackup(text);
+  if ('error' in read) return read;
+  try {
+    parseBackup(text);
+    return read;
+  } catch (e) {
+    return { ...read, refused: e instanceof BackupError ? e.detail || e.code : 'invalid' };
+  }
+}
+
+/**
+ * Story 39 (S-A4): does this phone hold anything of its own?
+ *
+ * A first run writes a profile row, so "is there a profile?" was always yes and a Merge onto a new
+ * phone quietly kept its empty one. Real data means something he put there: food, a weigh-in, a
+ * workout, a target plan or a training program.
+ */
+export async function hasOwnData(database: PhilipDB): Promise<boolean> {
+  const counts = await Promise.all([
+    database.foodEntries.count(),
+    database.weightEntries.count(),
+    database.workoutSessions.count(),
+    database.targetPlans.count(),
+    database.savedMeals.count(),
+  ]);
+  if (counts.some((n) => n > 0)) return true;
+  return !!(await database.trainingProgram.get('me'));
+}
+
 /* ---------------- Restore ---------------- */
+
+/**
+ * Story 39 (S-A6): what a Replace clears from `meta`, and what it must not.
+ *
+ * A Replace used to leave every `meta` row alone, so a restored phone kept the import receipt from
+ * before the restore -- and "Remove imported readings" then deleted restored days -- along with a
+ * stale calibration offer, answered goal prompts and a rest timer for a session that no longer exists.
+ * Clearing all of `meta` is the other wrong answer: the push subscription, this device's own settings
+ * and the one-time update records describe the phone, not the file.
+ *
+ * `story39restore.test.ts` pins both lists to the `META` union, so a new key cannot be added without
+ * someone deciding which side of the restore it falls on.
+ */
+export const RESTORE_CLEARS = [META.goalPrompts, META.restTimer, META.calibrationOffer, META.calibrationState] as const;
+
+/** Rows a Replace keeps: this device's settings, its push subscription and the one-time updates. */
+export const RESTORE_KEEPS = [
+  META.lastBackupAt,
+  META.backupReminderSnoozedAt,
+  META.storagePersisted,
+  META.bootTimes,
+  META.tutorialSeenAt,
+  META.tutorialStep,
+  META.tutorialFocus,
+  META.restSound,
+  META.restAlertSub,
+  META.coachShareBody,
+  META.coachCloudToken,
+  META.playbookUpdate,
+  META.tdeeUpdate,
+  META.lastImportAt,
+  META.lastBackupCheck,
+] as const;
+
+/** Rows a Replace replaces through their own restorer instead of clearing blind. */
+export const RESTORE_OWN = [HISTORY_META_KEY, BODY_IMPORT_META_KEY, META.programKeep] as const;
 
 export type RestoreMode = 'merge' | 'replace';
 
@@ -405,7 +481,31 @@ export interface RestoreSummary {
   mealsAdded: number;
   /** Workout sessions added (Story 5). */
   sessionsAdded: number;
+  /** Story 39 (S-B11): open sessions in the file left out because this phone already has one open. */
+  openSkipped: number;
+  /** Story 39 (S-B7): weigh-ins added, and the span the file covers, so the dialog can say more than food. */
+  weightsFrom: string | null;
+  weightsTo: string | null;
 }
+
+/**
+ * Story 39 (S-A4): the file's answer for every profile field this phone has none for. Only null and
+ * undefined count as blank, so a real 0 or false on this phone is kept.
+ */
+function fillBlanks(local: Profile, from: Profile): Profile {
+  const out: Profile = { ...local };
+  for (const k of Object.keys(from) as (keyof Profile)[]) {
+    if (k === 'id') continue;
+    if (out[k] === null || out[k] === undefined) (out as unknown as Record<string, unknown>)[k] = from[k];
+  }
+  return out;
+}
+
+/** Story 39 (S-B7): the span of weigh-ins a file carries, so the dialog can name dates and not just food. */
+const weightSpan = (ws: readonly WeightEntry[]): { weightsFrom: string | null; weightsTo: string | null } => {
+  const dates = ws.map((w) => w.date).sort();
+  return { weightsFrom: dates[0] ?? null, weightsTo: dates[dates.length - 1] ?? null };
+};
 
 const planKey = (p: TargetPlan) =>
   [p.effectiveFrom, p.createdAt, p.calories, p.proteinG, p.fatG, p.carbsG, p.method].join('|');
@@ -437,6 +537,7 @@ async function restoreInner(database: PhilipDB, data: BackupFile['data'], mode: 
         database.savedFoods.clear(),
         database.weightEntries.clear(),
         database.savedMeals.clear(),
+        ...RESTORE_CLEARS.map((k) => database.meta.delete(k)),
       ]);
       const profile = data.profile ?? defaultProfile();
       await database.profile.put({ ...profile, geminiKey: profile.geminiKey ?? localKey });
@@ -446,7 +547,7 @@ async function restoreInner(database: PhilipDB, data: BackupFile['data'], mode: 
       await database.weightEntries.bulkAdd(data.weightEntries);
       await database.savedMeals.bulkAdd(data.savedMeals);
       // A backup without a training block (pre-Story 5) leaves training empty.
-      const sessionsAdded = await restoreTraining(database, data.training ?? emptyTraining(), 'replace');
+      const restored = await restoreTraining(database, data.training ?? emptyTraining(), 'replace');
       return {
         entriesAdded: data.foodEntries.length,
         entriesUpdated: 0,
@@ -454,7 +555,9 @@ async function restoreInner(database: PhilipDB, data: BackupFile['data'], mode: 
         savedAdded: data.savedFoods.length,
         weightsAdded: data.weightEntries.length,
         mealsAdded: data.savedMeals.length,
-        sessionsAdded,
+        sessionsAdded: restored.added,
+        openSkipped: restored.openSkipped,
+        ...weightSpan(data.weightEntries),
       };
     }
 
@@ -518,11 +621,19 @@ async function restoreInner(database: PhilipDB, data: BackupFile['data'], mode: 
     }
     await database.savedMeals.bulkPut(mealWrites);
 
-    if (!(await database.profile.get('me')) && data.profile) await database.profile.put(data.profile);
+    /**
+     * Story 39 (S-A4): a first run already writes a profile row, so "is there a profile?" was always
+     * yes and a Merge onto a new phone left every field of it empty. A field this phone has an answer
+     * for is kept; a field still blank takes the file's.
+     */
+    if (data.profile) {
+      const local = await database.profile.get('me');
+      await database.profile.put(local ? fillBlanks(local, data.profile) : data.profile);
+    }
 
-    const sessionsAdded = data.training ? await restoreTraining(database, data.training, 'merge') : 0;
+    const restored = data.training ? await restoreTraining(database, data.training, 'merge') : { added: 0, openSkipped: 0 };
 
-    return { entriesAdded, entriesUpdated, plansAdded: newPlans.length, savedAdded, weightsAdded, mealsAdded, sessionsAdded };
+    return { entriesAdded, entriesUpdated, plansAdded: newPlans.length, savedAdded, weightsAdded, mealsAdded, sessionsAdded: restored.added, openSkipped: restored.openSkipped, ...weightSpan(data.weightEntries) };
   });
 }
 
@@ -547,5 +658,12 @@ export async function deleteAllData(database: PhilipDB): Promise<void> {
       database.planChanges.clear(),
     ]);
     await database.profile.put(defaultProfile());
+    /**
+     * Story 39 (S-B4): a new install marks both one-time updates `fresh` so their sheets never show.
+     * Delete all data cleared the records instead, so the next restore brought target plans back and
+     * the Story 16 playbook re-check and the Story 17 maintenance re-check counted as due all over again.
+     */
+    await markPlaybookFresh(database, 'playbook');
+    await markPlaybookFresh(database, 'tdee');
   });
 }

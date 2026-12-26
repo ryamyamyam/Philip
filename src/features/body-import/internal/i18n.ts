@@ -16,6 +16,10 @@ export const bodyStrings = {
   previewReplace: 'Replace the readings on those days instead.',
   previewAssumed: '{n} row has five numbers instead of six, so its last value was read by size and its body age left empty. Check {dates} after importing.',
   previewSkipped: '{n} lines looked like readings and could not be read. They are skipped.',
+  // Story 39 (S-B3): the range the paste is about to write, so a paste read in the wrong unit shows.
+  previewRange: 'Lightest {low} kg, heaviest {high} kg.',
+  // Story 39 (S-B3): the last line for a date wins, which it used to do without saying so.
+  previewDuplicates: '{n} dates appear on more than one line, so the last line for each wins: {dates}.',
   previewBlocks: 'Blocks found: {list}.',
   confirm: 'Yes, import',
   cancel: 'Cancel',

@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { useToast } from '../../components/Toast';
-import { fmtDate } from '../../lib/format';
+import { fmtDate, fmtNum } from '../../lib/format';
 import { todayYmd } from '../../lib/date';
 import { parseBodyText, type BodyParse } from './parseBody';
 import { clashingDates, importRows, removeImport, useBodyImport } from './store';
@@ -105,6 +105,13 @@ export default function ImportBody() {
               )}
               {assumed.length > 0 && (
                 <p className="num">{tb('previewAssumed', { n: assumed.length, dates: assumed.map((r) => fmtDate(r.date, 'short')).join(', ') })}</p>
+              )}
+              {/* Story 39 (S-B3): the weight range and any repeated date, before anything is written. */}
+              {found.lowKg != null && found.highKg != null && (
+                <p className="num">{tb('previewRange', { low: fmtNum(found.lowKg), high: fmtNum(found.highKg) })}</p>
+              )}
+              {found.duplicates.length > 0 && (
+                <p className="num">{tb('previewDuplicates', { n: found.duplicates.length, dates: found.duplicates.map((d) => fmtDate(d, 'short')).join(', ') })}</p>
               )}
               {found.skipped > 0 && <p className="num">{tb('previewSkipped', { n: found.skipped })}</p>}
             </>

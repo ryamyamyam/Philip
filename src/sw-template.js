@@ -34,8 +34,12 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put('./', copy));
+          // Story 39 (F-B8): only a real page becomes the offline app. An error page or a 503 from the
+          // host used to be cached as the shell, so the next cold start opened that instead of Philip.
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put('./', copy));
+          }
           return res;
         })
         .catch(() => caches.match('./', { ignoreVary: true }).then((r) => r || Response.error())),

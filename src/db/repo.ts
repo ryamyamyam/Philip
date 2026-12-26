@@ -405,6 +405,12 @@ export const META = {
    * the ability to see it. Device-only, not in backups: it describes a file on this phone.
    */
   lastBackupCheck: 'lastBackupCheck',
+  /**
+   * Story 39 (S-A7): what a Reset program put aside -- logged PRs, own exercises, gyms, machines and the
+   * treadmill -- for the next setup to put back. Absent except between a reset and the setup after it.
+   * Carried in the backup's training block, so a backup made in that window keeps them too.
+   */
+  programKeep: 'programKeep',
 } as const;
 
 /* ---------------- Training (Story 5, T-012) ---------------- */
@@ -433,7 +439,11 @@ export async function setUpTraining(
   const now = Date.now();
   await database.transaction('rw', [database.trainingProgram, database.tmHistory, database.meta], async () => {
     const existing = await database.trainingProgram.get('me');
+    // Story 39 (S-A7): whatever the last Reset program set aside comes back on the new row. Explicit
+    // fields below win, so the setup he has just done is never overwritten by the stash.
+    const kept = ((await database.meta.get(META.programKeep))?.value as ProgramKeep | undefined) ?? {};
     await database.trainingProgram.put({
+      ...kept,
       id: 'me',
       startedAt: existing?.startedAt ?? now,
       bar: input.bar,
@@ -451,6 +461,7 @@ export async function setUpTraining(
     }
     // Item 11: the extras row (features/extras EXTRAS_KEY), only when this device has none yet.
     if (!(await database.meta.get('extras'))) await database.meta.put({ key: 'extras', value: { strengthBoard: true } });
+    await database.meta.delete(META.programKeep);
   });
 }
 
@@ -523,6 +534,9 @@ export async function updateWorkoutSession(id: string, change: (s: WorkoutSessio
     const existing = await database.workoutSessions.get(id);
     if (!existing) return null;
     const next = withFrozenOrders(change(existing), existing);
+    // Story 39 (S-B10): a change to a finished log is a correction, and the merge needs to see it. The
+    // first finish keeps `finishedAt`, so the stamp goes somewhere the merge can compare.
+    if (existing.finishedAt != null) next.editedAt = Date.now();
     await database.workoutSessions.put(next);
     return next;
   });
@@ -561,15 +575,35 @@ export async function slotChoiceMap(database: PhilipDB = db): Promise<Record<str
   return Object.fromEntries((await database.slotChoices.toArray()).map((c) => [c.slotKey, c.exerciseId]));
 }
 
+/**
+ * Story 39 (S-A7): what a Reset program keeps.
+ *
+ * The dialog names the training maxes, the cycles and the swaps -- but the PRs he logged, his own
+ * exercises, his gyms, their machines and the treadmill he calibrated all sat on the same row and went
+ * with it. None of those describe a program's plan, and re-entering them is work he has already done.
+ * They are set aside under `META.programKeep` and the next setup puts them back.
+ */
+export const PROGRAM_KEEP_FIELDS = ['loggedPrs', 'customExercises', 'gyms', 'gymId', 'machines', 'machineLast', 'treadmill'] as const;
+export type ProgramKeep = Partial<Pick<TrainingProgram, (typeof PROGRAM_KEEP_FIELDS)[number]>>;
+
+export function programKeepFrom(p: TrainingProgram): ProgramKeep {
+  const keep: ProgramKeep = {};
+  for (const k of PROGRAM_KEEP_FIELDS) if (p[k] !== undefined) (keep as Record<string, unknown>)[k] = p[k];
+  return keep;
+}
+
 /** Reset program: removes the program, TMs, cycles and swaps; session logs are kept (spec §7). */
 export async function resetTrainingProgram(database: PhilipDB = db): Promise<void> {
-  await database.transaction('rw', [database.trainingProgram, database.tmHistory, database.cycles, database.slotChoices], async () => {
+  await database.transaction('rw', [database.trainingProgram, database.tmHistory, database.cycles, database.slotChoices, database.meta], async () => {
+    const program = await database.trainingProgram.get('me');
+    const keep = program ? programKeepFrom(program) : {};
     await Promise.all([
       database.trainingProgram.clear(),
       database.tmHistory.clear(),
       database.cycles.clear(),
       database.slotChoices.clear(),
     ]);
+    if (Object.keys(keep).length > 0) await database.meta.put({ key: META.programKeep, value: keep });
   });
 }
 

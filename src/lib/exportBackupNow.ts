@@ -7,8 +7,7 @@
  */
 import { db } from '../db/db';
 import { META, setMeta } from '../db/repo';
-import { backupFileName, createBackup } from './backup';
-import { readBackup } from './backupRead';
+import { backupFileName, checkBackup, createBackup } from './backup';
 
 export interface ExportResult {
   json: string;
@@ -46,7 +45,9 @@ export async function exportBackupNow(opts: { includeApiKey?: boolean; shareTitl
 
   await setMeta(META.lastBackupAt, Date.now());
   // Story 38: record what the file turned out to hold, so the check survives a reload.
-  const read = readBackup(json);
+  // Story 39 (S-A1): the stored check runs the real import too, so Home cannot call a file healthy
+  // that import would refuse.
+  const read = checkBackup(json);
   await setMeta(META.lastBackupCheck, 'error' in read ? null : read);
   return { json, status: 'done' };
 }

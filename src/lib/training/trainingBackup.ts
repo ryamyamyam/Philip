@@ -6,6 +6,6 @@
  * Story 30 (D-053): the code lives in `./backup/` (io, check, program, sessions, parse); this file keeps
  * the public API in place for its importers.
  */
-export { emptyTraining, exportTraining, restoreTraining, TRAINING_TABLES, type TrainingBackup } from './backup/io';
+export { BODY_IMPORT_META_KEY, emptyTraining, exportTraining, HISTORY_META_KEY, restoreTraining, TRAINING_TABLES, type RestoredTraining, type TrainingBackup } from './backup/io';
 export { TrainingBackupError } from './backup/check';
 export { parseTraining } from './backup/parse';

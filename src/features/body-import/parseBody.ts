@@ -17,6 +17,7 @@
  */
 import { BMR_KCAL, BODY_AGE, MUSCLE_PCT, VISCERAL_LEVEL, type YMD } from '../../db/types';
 import { BODY_FAT_RANGE } from '../../lib/targets';
+import { KG_PER_LB } from '../../lib/numbers';
 
 export type ImportPhase = 'gain' | 'lose' | null;
 
@@ -39,9 +40,26 @@ export interface BodyParse {
   skipped: number;
   /** Lines that were plainly not readings (notes, headers). */
   notes: number;
+  /**
+   * Story 39 (S-B3): the lightest and heaviest weight read, so the preview shows the range it is about
+   * to write. A paste in pounds read as kilograms used to pass every range check silently; seeing the
+   * numbers is how he catches a mis-read paste before it becomes a weigh-in.
+   */
+  lowKg: number | null;
+  highKg: number | null;
+  /**
+   * Story 39 (S-B3): dates that appeared on more than one line. The last line wins, as a correction
+   * written underneath would, but it used to win without a word.
+   */
+  duplicates: YMD[];
 }
 
 const WEIGHT_KG = { min: 20, max: 400 } as const;
+/**
+ * Story 39 (S-B3): a line that says its weight is in pounds. 165 lb is 165 kg to a reader that does not
+ * look, and both sit inside the weight range, so nothing caught it.
+ */
+const IN_POUNDS = /\b(?:lbs?|pounds?)\b|磅/i;
 /** A five-number row's last value is a body age from here up, a visceral level below it. */
 export const BODY_AGE_FLOOR = 20;
 
@@ -148,7 +166,8 @@ export function parseBodyText(text: string, today: YMD): BodyParse {
       }
     }
 
-    const weightKg = got.weightKg;
+    // Story 39 (S-B3): pounds become kilograms before the range check, which both units pass.
+    const weightKg = got.weightKg === undefined ? undefined : IN_POUNDS.test(line) ? got.weightKg * KG_PER_LB : got.weightKg;
     if (weightKg === undefined || !inRange(weightKg, WEIGHT_KG)) {
       skipped++;
       continue;
@@ -165,9 +184,23 @@ export function parseBodyText(text: string, today: YMD): BodyParse {
   }
 
   // Same date twice in one paste: the later line wins, as a correction written underneath would.
+  // Story 39 (S-B3): it is still the later line, but the preview now says which dates it happened to.
   const byDate = new Map<YMD, BodyRow>();
-  for (const r of rows) byDate.set(r.date, r);
-  return { rows: [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date)), skipped, notes };
+  const duplicates: YMD[] = [];
+  for (const r of rows) {
+    if (byDate.has(r.date) && !duplicates.includes(r.date)) duplicates.push(r.date);
+    byDate.set(r.date, r);
+  }
+  const out = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+  const kgs = out.map((r) => r.weightKg);
+  return {
+    rows: out,
+    skipped,
+    notes,
+    lowKg: kgs.length ? Math.min(...kgs) : null,
+    highKg: kgs.length ? Math.max(...kgs) : null,
+    duplicates: duplicates.sort(),
+  };
 }
 
 export interface BodyBlock {

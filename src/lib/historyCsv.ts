@@ -6,6 +6,7 @@
  * one file — weigh-ins with their body readings, then every logged set — so one file is the whole record.
  */
 import type { WeightEntry, WorkoutSession } from '../db/types';
+import { toYmd } from './date';
 
 const cell = (v: unknown): string => {
   if (v === null || v === undefined) return '';
@@ -69,4 +70,6 @@ export function historyCsv({ weights, sessions }: HistoryCsvInput): string {
   return `${lines.join('\n')}\n`;
 }
 
-export const historyCsvName = (now: Date = new Date()): string => `philip-history-${now.toISOString().slice(0, 10)}.csv`;
+// Story 39 (S-B12): the local date, like `backupFileName`. `toISOString` named the file with yesterday's
+// date all evening in UTC+8, so two exports on the same evening collided with the day before's.
+export const historyCsvName = (now: Date = new Date()): string => `philip-history-${toYmd(now)}.csv`;

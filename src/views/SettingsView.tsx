@@ -8,12 +8,15 @@ import { useLastBackupAt, useMeta, useProfile, useTargetPlans } from '../hooks/u
 import { t } from '../i18n';
 import {
   BackupError,
+  checkBackup,
   deleteAllData,
+  hasOwnData,
   parseBackup,
   restoreBackup,
   type ParsedBackup,
   type RestoreMode,
 } from '../lib/backup';
+import { stopRemindersForThisDevice } from '../features/notifications/reminders';
 import { exportBackupNow } from '../lib/exportBackupNow';
 import { fmtDateTime, fmtG, fmtKcal } from '../lib/format';
 import { todayYmd } from '../lib/date';
@@ -26,7 +29,7 @@ import { TrainingSettings } from './TrainingSettings';
 import { MemorySettings } from './MemorySettings';
 import { CloudSettings } from './goal/CloudSettings';
 import { formatMb, isStandalone, requestPersistentStorage, storageUsedBytes, type PersistState } from '../lib/pwa';
-import { readBackup, type BackupContents } from '../lib/backupRead';
+import { type BackupContents } from '../lib/backupRead';
 import { bootTotal, medianTotal, readBootRows, slowestStage } from '../lib/bootTime';
 import { historyCsv, historyCsvName } from '../lib/historyCsv';
 import { AnalysisError } from '../services/foodAnalysis';
@@ -242,11 +245,15 @@ function DataSection() {
       </button>
       <p className="small muted">{t37('data.backupNote')}</p>
       {/* Story 37 (Part A): read the file back, so he can see the history is really in it. */}
-      <button type="button" className="btn btn-sm" data-testid="verify-backup" onClick={() => setChecked(lastJson !== null ? (() => { const r = readBackup(lastJson); return 'error' in r ? 'bad' : r; })() : (storedCheck ?? 'none'))}>
+      <button type="button" className="btn btn-sm" data-testid="verify-backup" onClick={() => setChecked(lastJson !== null ? (() => { const r = checkBackup(lastJson); return 'error' in r ? 'bad' : r; })() : (storedCheck ?? 'none'))}>
         {t37('data.verify')}
       </button>
       {checked === 'none' && <p className="small muted">{t37('data.verifyNone')}</p>}
       {checked === 'bad' && <p className="small field-error" role="alert">{t37('data.verifyBad')}</p>}
+      {/* Story 39 (S-A1): a readable file import would still refuse is not a healthy backup. */}
+      {checked !== null && checked !== 'bad' && checked !== 'none' && checked.refused && (
+        <p className="small field-error" role="alert">{t37('data.verifyRefused', { reason: checked.refused })}</p>
+      )}
       {checked !== null && checked !== 'bad' && checked !== 'none' && (
         <>
           <p className="small num" data-testid="verify-result">
@@ -310,19 +317,32 @@ function RestoreDialog({ parsed, onClose, onError }: { parsed: ParsedBackup; onC
   const toast = useToast();
   const [mode, setMode] = useState<RestoreMode>('merge');
   const [localCount, setLocalCount] = useState<number | null>(null);
+  /**
+   * Story 39 (S-A4): null while it is being worked out, so the choice never flickers. `false` means this
+   * phone holds nothing of its own, and then there is no Merge-or-Replace question worth asking: merging
+   * into an empty phone used to leave the profile blank and the program untouched.
+   */
+  const [own, setOwn] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const d = parsed.file.data;
   useEffect(() => {
     void db.foodEntries.count().then(setLocalCount);
+    void hasOwnData(db).then(setOwn);
   }, []);
+  const workouts = d.training?.sessions.length ?? 0;
+  const weights = d.weightEntries.length;
+  const dates = [...d.weightEntries.map((w) => w.date), ...(d.training?.sessions ?? []).map((s) => s.date)].sort();
+  const fresh = own === false;
   const exportedMs = Date.parse(parsed.file.exportedAt);
   const exported = Number.isFinite(exportedMs) ? fmtDateTime(exportedMs) : '?';
 
   const run = async () => {
     setBusy(true);
     try {
-      const s = await restoreBackup(db, parsed.file, mode);
-      toast(t('backup.restored', { entries: s.entriesAdded + s.entriesUpdated }));
+      // Story 39 (S-A4): nothing of his own here, so "Restore everything" puts the file back as it was.
+      const s = await restoreBackup(db, parsed.file, fresh ? 'replace' : mode);
+      toast(t('backup.restored', { entries: s.entriesAdded + s.entriesUpdated, workouts: s.sessionsAdded, weights: s.weightsAdded }));
+      if (s.openSkipped > 0) toast(t('backup.openSkipped'));
       onClose();
     } catch {
       onError(t('backup.error.write'));
@@ -333,27 +353,38 @@ function RestoreDialog({ parsed, onClose, onError }: { parsed: ParsedBackup; onC
   return (
     <ConfirmDialog
       title={t('backup.restoreTitle')}
-      confirmLabel={t('backup.confirmRestore')}
-      destructive={mode === 'replace'}
+      confirmLabel={fresh ? t('backup.restoreAll') : t('backup.confirmRestore')}
+      destructive={!fresh && mode === 'replace'}
       confirmDisabled={busy}
       onCancel={onClose}
       onConfirm={() => void run()}
       body={
         <>
           <p>{t('backup.fileSummary', { date: exported, entries: d.foodEntries.length, plans: d.targetPlans.length, foods: d.savedFoods.length })}</p>
-          {parsed.duplicatesSkipped > 0 && <p>{t('backup.duplicates', { count: parsed.duplicatesSkipped })}</p>}
+          {/* Story 39 (S-B7): the workouts and weigh-ins, with the span they cover. */}
           <p>
-            <strong>{t('backup.mode')}</strong>
+            {workouts + weights > 0
+              ? t('backup.fileTraining', { workouts, weights, from: dates[0] ?? '?', to: dates[dates.length - 1] ?? '?' })
+              : t('backup.fileTrainingNone')}
           </p>
-          <div className="segmented" role="radiogroup" aria-label={t('backup.mode')}>
-            {(['merge', 'replace'] as const).map((m) => (
-              <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => setMode(m)}>
-                {m === 'merge' ? t('backup.modeMerge') : t('backup.modeReplace')}
-              </button>
-            ))}
-          </div>
-          <p>{mode === 'merge' ? t('backup.modeMergeHint') : t('backup.modeReplaceHint')}</p>
-          {mode === 'replace' && localCount != null && localCount > 0 && (
+          {parsed.duplicatesSkipped > 0 && <p>{t('backup.duplicates', { count: parsed.duplicatesSkipped })}</p>}
+          {fresh && <p>{t('backup.restoreAllHint')}</p>}
+          {!fresh && (
+            <>
+              <p>
+                <strong>{t('backup.mode')}</strong>
+              </p>
+              <div className="segmented" role="radiogroup" aria-label={t('backup.mode')}>
+                {(['merge', 'replace'] as const).map((m) => (
+                  <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => setMode(m)}>
+                    {m === 'merge' ? t('backup.modeMerge') : t('backup.modeReplace')}
+                  </button>
+                ))}
+              </div>
+              <p>{mode === 'merge' ? t('backup.modeMergeHint') : t('backup.modeReplaceHint')}</p>
+            </>
+          )}
+          {!fresh && mode === 'replace' && localCount != null && localCount > 0 && (
             <div className="banner banner-danger">
               <Icon name="warning" />
               <span>{t('backup.replaceWarning', { entries: localCount })}</span>
@@ -600,6 +631,9 @@ function DangerSection() {
             setTyped('');
           }}
           onConfirm={async () => {
+            // Story 39 (S-B5): the Worker is told to forget this device first, while the subscription
+            // naming it still exists. Offline this returns without doing anything and the delete goes on.
+            await stopRemindersForThisDevice();
             await deleteAllData(db);
             setOpen(false);
             setTyped('');

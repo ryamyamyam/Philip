@@ -1,8 +1,8 @@
 /** Story 30 (D-053): parseTraining, the entry that validates a backup's training block (moved out of trainingBackup.ts). */
 import { type TrainingBackup, emptyTraining } from './io';
 import { obj, list } from './check';
-import { history } from './history';
-import { program } from './program';
+import { bodyImport, history } from './history';
+import { program, programKeep } from './program';
 import { tmRecord, cycle, session, choice, machinePhotoRow, planChange, coachNote, coachMessage } from './sessions';
 
 /** Validates the raw `training` block (absent → empty). Throws TrainingBackupError. */
@@ -23,5 +23,9 @@ export function parseTraining(raw: unknown): TrainingBackup {
     ...(o.machinePhotos != null ? { machinePhotos: list(o.machinePhotos, 'machinePhotos').map(machinePhotoRow) } : {}),
     // Story 32 (optional; schemaVersion stays 1).
     ...(o.history != null ? { history: history(o.history) } : {}),
+    // Story 39 (S-B1, optional; schemaVersion stays 1).
+    ...(o.bodyImport != null ? { bodyImport: bodyImport(o.bodyImport) } : {}),
+    // Story 39 (S-A7, optional; schemaVersion stays 1).
+    ...(o.programKeep != null ? { programKeep: programKeep(o.programKeep) } : {}),
   };
 }

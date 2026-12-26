@@ -18,6 +18,8 @@ export const s37Strings = {
   'data.verified': '{rows} rows across {tables} tables, {from} to {to}. Backup format {schema}.',
   'data.verifiedFields': 'Includes: {fields}.',
   'data.verifyBad': 'That file could not be read. Export again and check it before trusting it.',
+  // Story 39 (S-A1): the check runs the real import now, so it can say a file import would refuse.
+  'data.verifyRefused': 'Import would refuse this file: {reason}. Export again and check it before trusting it.',
   'data.verifyNone': 'Export a backup first, then check it here.',
   'data.verifyMissing': 'That file is incomplete. It has no {sections}. Export again and check the new file before you rely on it.',
   'data.verifyStale': 'From your last export. Export again to check a fresh file.',

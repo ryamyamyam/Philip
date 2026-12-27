@@ -28,8 +28,7 @@ export const lazyStrings = {
   'settings.sum.backupToday': 'Backed up today',
   'settings.sum.backupDays': 'Backed up {n} d ago',
   'settings.sum.backupNever': 'Never backed up',
-  // Story 40 (0.40.1): the export question, and the two blocks split out of Your data.
-  'settings.exportBody': 'This writes a file holding everything in the app: your food log, weigh-ins, workouts and plans.',
+  // Story 40 (0.40.1): the two blocks split out of Your data.
   'settings.importPast': 'Bring in past data',
   'settings.dataChecks': 'Checks and numbers',
   'settings.unitWeightNote': 'Weight is in {unit}. Switch it with the kg / lb button at the top of the screen.',
@@ -92,7 +91,8 @@ export const lazyStrings = {
   'settings.backup': 'Backup & restore',
   'settings.group.ai': 'Philip & AI',
   'settings.group.meals': 'Meal log',
-  'settings.group.app': 'Units, help & feedback',
+  // Story 40 (0.40.1): help and feedback moved to their own group, so this one is units.
+  'settings.group.app': 'Units',
   'settings.dataNote': 'Everything is stored only on this device. Back up regularly — deleting Safari website data or the home-screen app removes it.',
   'settings.export': 'Export backup',
   'settings.exportIncludeKey': 'Include Gemini API key in backup',

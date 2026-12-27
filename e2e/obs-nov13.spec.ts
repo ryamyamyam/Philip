@@ -1,11 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fresh, markBackedUp, openTargets, tab, openSettings, openProgressGroup, readPhilip } from './helpers';
+import { setBodyWeightUnit, fresh, markBackedUp, openTargets, tab, openSettings, openProgressGroup, readPhilip } from './helpers';
 
 /** QA batch, Nov 13 2026. */
 
 async function calculatedTargets(page: Page) {
   await openSettings(page);
-  await page.getByRole('radiogroup', { name: 'Body weight' }).getByRole('radio', { name: 'kg' }).click();
+  await setBodyWeightUnit(page, 'kg');
   await page.getByRole('radiogroup', { name: 'Height' }).getByRole('radio', { name: 'cm' }).click();
   await openTargets(page);
   const calc = page.getByRole('region', { name: 'Calculator' });

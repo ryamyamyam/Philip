@@ -92,41 +92,5 @@ test('OBS-3E7A73: swipe left to delete (with undo) or move an entry to another d
   await expect(page.getByRole('dialog', { name: 'Edit food' })).toBeVisible();
 });
 
-test('OBS-3AD584: backup reminder is a dismissable pop-up that explains why and where', async ({ page }) => {
-  for (let i = 1; i <= 5; i++) {
-    await addManualFood(page, { name: `Food ${i}`, calories: '100', protein: '5', fat: '2', carbs: '10' });
-  }
-  await openMealLog(page);
-  await page.reload();
-  const pop = page.getByRole('dialog', { name: 'Back up your food log' });
-  await expect(pop).toBeVisible();
-  await expect(pop).toContainText('only on this iPhone');
-  await expect(pop).toContainText('iCloud Drive');
-  await expect(pop).toContainText(/philip-backup-\d{4}-\d{2}-\d{2}\.json/);
-  await page.screenshot({ path: 'e2e/screenshots/375-backup-popup.png' });
-  // No fixed banner on the page.
-  await expect(page.locator('.banner').filter({ hasText: /back(ed)? up/i })).toHaveCount(0);
-  await pop.getByRole('button', { name: 'Later' }).click();
-  await expect(pop).toHaveCount(0);
-  await page.reload();
-  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
-  await expect(page.getByRole('dialog', { name: 'Back up your food log' })).toHaveCount(0); // snoozed
-});
-
-// Story 38: it used to carry him to Settings to find the button himself, which left two controls
-// reading "Back up now" and doing different things. It makes the file now.
-test('OBS-3AD584: "Back up now" makes the backup', async ({ page }) => {
-  for (let i = 1; i <= 5; i++) {
-    await addManualFood(page, { name: `Food ${i}`, calories: '100', protein: '5', fat: '2', carbs: '10' });
-  }
-  await openMealLog(page);
-  await page.reload();
-  await page.evaluate(() => {
-    // Force the download path (Web Share isn't available in headless browsers).
-    Object.defineProperty(navigator, 'canShare', { value: undefined, configurable: true });
-  });
-  const pop = page.getByRole('dialog', { name: 'Back up your food log' });
-  const [download] = await Promise.all([page.waitForEvent('download'), pop.getByRole('button', { name: 'Back up now' }).click()]);
-  expect(download.suggestedFilename()).toContain('.json');
-  await expect(pop).toHaveCount(0);
-});
+// Story 40 (0.40.3): the two OBS-3AD584 pop-up tests went with the pop-up. Home has owned the one
+// backup nudge since Story 38 and backs up itself; e2e/story37.spec.ts covers it.

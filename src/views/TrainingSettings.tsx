@@ -184,8 +184,8 @@ function TrainingDays({ program }: { program: TrainingProgram }) {
 function Retest({ program }: { program: TrainingProgram }) {
   const toast = useToast();
   const [lift, setLift] = useState<LiftId>('squat');
-  /** Story 40 (0.40.1): one plate unit, the program's. A second switch here only set what he typed in. */
-  const unit: PlateUnit = program.bar.plateUnit;
+  /** Story 40 (0.40.1): starts from the program's plate unit, which is what made it a second source of truth. */
+  const [unit, setUnit] = useState<PlateUnit>(program.bar.plateUnit);
   const [w, setW] = useState('');
   const [r, setR] = useState('');
   const kg = parseDecimal(w);
@@ -194,7 +194,10 @@ function Retest({ program }: { program: TrainingProgram }) {
   const tm = ok ? tmFromOneRm(epley(fromDisplay(kg, unit), reps)) : null;
   return (
     <div className="stack-sm">
-      <h3>{t('training.retest')}</h3>
+      <div className="setup-head">
+        <h3>{t('training.retest')}</h3>
+        <UnitSwitch value={unit} onChange={setUnit} label={t('setup.entryUnit')} />
+      </div>
       <p className="small muted">{t('training.retestHint')}</p>
       <div className="segmented segmented-sm" role="radiogroup" aria-label={t('training.lift')}>
         {LIFTS.map((l) => (

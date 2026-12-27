@@ -179,6 +179,8 @@ test.describe('Workout T-014: briefing, plan, strength, settings', () => {
     await openSettings(page);
     // Story 33: the Settings group is called Workout.
     const training = main(page).getByRole('region', { name: 'Workout' });
+    // Story 40 (0.40.1): Re-test starts from the program's plate unit, so ask for kg before typing kg.
+    await training.getByRole('radiogroup', { name: 'Unit for these numbers' }).first().getByRole('radio', { name: 'kg' }).click();
     await training.getByRole('radio', { name: 'Bench' }).click();
     await training.getByRole('textbox', { name: 'Weight (kg)' }).fill('90');
     await training.getByRole('textbox', { name: 'Reps' }).fill('5');

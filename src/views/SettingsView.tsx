@@ -208,9 +208,7 @@ function DataSection() {
       alive = false;
     };
   }, []);
-  /** Story 40: asked inside the export confirmation now, not standing next to the button. */
   const [includeKey, setIncludeKey] = useState(false);
-  const [askExport, setAskExport] = useState(false);
   // Story 37 (Part A): the last file's own contents, read back, and a retry when the browser refused.
   const [checked, setChecked] = useState<BackupContents | 'bad' | 'none' | null>(null);
   // Story 38: what the last export held, recorded when it was written, so a reload does not lose the check.
@@ -223,7 +221,6 @@ function DataSection() {
 
   const exportBackup = async () => {
     setError(null);
-    setAskExport(false);
     // Story 38: the making of the file lives in `exportBackupNow`, so Home's warning can do it too.
     const { json, status } = await exportBackupNow({ includeApiKey: includeKey, shareTitle: t('backup.shareTitle') });
     setLastJson(json);
@@ -289,10 +286,19 @@ function DataSection() {
         <p className="small">
           {lastBackup ? t('settings.lastBackup', { date: fmtDateTime(lastBackup) }) : t('settings.neverBackedUp')}
         </p>
-        <button type="button" className="btn btn-primary btn-block" onClick={() => setAskExport(true)}>
+        <button type="button" className="btn btn-primary btn-block" onClick={() => void exportBackup()}>
           <Icon name="download" /> {t('settings.export')}
         </button>
         <p className="small muted">{t37('data.backupNote')}</p>
+        {/*
+          * Story 40: this stays a plain checkbox beside the button, not a step in front of it. Story 38
+          * fixed two controls reading "Back up now" behaving differently; a confirmation here would have
+          * put that back, on the one action this screen exists for.
+          */}
+        <label className="checkbox-row small">
+          <input type="checkbox" checked={includeKey} onChange={(e) => setIncludeKey(e.target.checked)} data-testid="export-include-key" />
+          <span>{t('settings.exportIncludeKey')}</span>
+        </label>
         <label className="btn btn-secondary btn-block">
           <Icon name="upload" /> {t('settings.import')}
           <input
@@ -308,24 +314,6 @@ function DataSection() {
             <Icon name="warning" />
             <span>{error}</span>
           </div>
-        )}
-        {/* Plain text: this writes a file holding everything (D-020). */}
-        {askExport && (
-          <ConfirmDialog
-            title={t('settings.export')}
-            confirmLabel={t('settings.export')}
-            onCancel={() => setAskExport(false)}
-            onConfirm={() => void exportBackup()}
-            body={
-              <>
-                <p>{t('settings.exportBody')}</p>
-                <label className="checkbox-row small">
-                  <input type="checkbox" checked={includeKey} onChange={(e) => setIncludeKey(e.target.checked)} data-testid="export-include-key" />
-                  <span>{t('settings.exportIncludeKey')}</span>
-                </label>
-              </>
-            }
-          />
         )}
         {pending && <RestoreDialog parsed={pending} onClose={() => setPending(null)} onError={setError} />}
       </section>
@@ -612,8 +600,7 @@ function UnitsSection() {
   if (!profile) return null;
   const u = profile.unitPrefs;
   return (
-    <section className="stack settings-sub" aria-labelledby="units-h">
-      <h3 id="units-h">{t('settings.units')}</h3>
+    <section className="stack settings-sub">
       {/* Story 40 (0.40.1): kg/lb has one control, the always-visible QuickBar switch (Story 31). */}
       <p className="small muted">{t('settings.unitWeightNote', { unit: u.weight })}</p>
       <div className="field">

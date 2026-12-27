@@ -89,7 +89,8 @@ test.describe('Settings (owner asks, 2026-12-21)', () => {
     await fresh(page, { at: 'home' });
     await tab(page, 'Settings').click();
     const groups = page.locator('details.settings-group');
-    await expect(groups.locator('summary')).toHaveText(['Meal log', 'Workout', 'Philip & AI', 'Units, help & feedback', 'Your data']);
+    // Story 40 (0.40.1): seven groups, and the title is its own element inside the summary now.
+    await expect(groups.locator('.pm-panel-title')).toHaveText(['Extra features', 'Meal log', 'Workout', 'Philip & AI', 'Units', 'Help & feedback', 'Your data']);
     // "Open Philip's brain" still lands on the card, now that it lives inside a closed group.
     await page.locator('#settings-meals').locator('> summary').click();
     await expect(page.getByRole('button', { name: 'Change daily nutrition targets' })).toBeVisible();

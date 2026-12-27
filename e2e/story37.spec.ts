@@ -68,7 +68,7 @@ test.describe('Why isn’t this moving?', () => {
 
     const sheet = page.getByRole('dialog');
     // Story 40 (0.40.2): one Why sheet; the section is a tab, and this door opens on it.
-    await expect(sheet.getByRole('heading', { name: 'Why' })).toBeVisible();
+    await expect(sheet.getByRole('heading', { name: 'Why', exact: true })).toBeVisible();
     await expect(sheet.getByTestId('why-tab-number')).toHaveAttribute('aria-selected', 'true');
     // Every section is there, even with nothing logged: an empty answer is still an answer.
     for (const heading of ['Your training max, cycle by cycle', 'Every point on the chart, and what put it there', 'What your lifting has told the chart']) {

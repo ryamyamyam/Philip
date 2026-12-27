@@ -16,12 +16,14 @@ test('OBS-C856D1: the top-left kg ⇄ lb switch is on every screen and is the Se
   expect(box!.x).toBeLessThan(40);
   expect(box!.y).toBeLessThan(60);
 
+  // Story 40 (0.40.1): Settings › Units no longer carries a second weight control, so the switch is
+  // checked against the line that replaced it.
   await expandSettings(page);
-  const weight = page.getByRole('radiogroup', { name: 'Body weight' });
-  const before = (await weight.getByRole('radio', { name: 'kg' }).getAttribute('aria-checked')) === 'true' ? 'kg' : 'lb';
+  const units = main(page).getByRole('region', { name: 'Units' });
+  const before = (await units.textContent())?.includes('Weight is in kg') ? 'kg' : 'lb';
   const after = before === 'kg' ? 'lb' : 'kg';
   await page.getByRole('button', { name: `Weight in ${before}. Switch to ${after}` }).click();
-  await expect(weight.getByRole('radio', { name: after })).toHaveAttribute('aria-checked', 'true');
+  await expect(units).toContainText(`Weight is in ${after}`);
   await expect(page.getByRole('button', { name: `Weight in ${after}. Switch to ${before}` })).toBeVisible();
 
   await page.getByRole('button', { name: 'Report a bug or idea' }).click();
@@ -34,8 +36,11 @@ test('OBS-46BCAD: Settings is five collapsible groups, closed until tapped', asy
   await fresh(page);
   await tab(page, 'Settings').click();
   const groups = page.locator('details.settings-group');
-  await expect(groups).toHaveCount(5);
-  await expect(groups.locator('summary')).toHaveText(['Meal log', 'Workout', 'Philip & AI', 'Units, help & feedback', 'Your data']);
+  // Story 40 (0.40.1): Extra features is promoted to the top and Help & feedback is split out of App,
+  // so seven. The titles are read from the heading, not the whole summary, which now also holds a
+  // live line (e.g. "Never backed up").
+  await expect(groups).toHaveCount(7);
+  await expect(groups.locator('.pm-panel-title')).toHaveText(['Extra features', 'Meal log', 'Workout', 'Philip & AI', 'Units', 'Help & feedback', 'Your data']);
   // Story 33 (owner, 2026-12-21): the targets and the brain moved into their groups, so Settings
   // lands with nothing open.
   await expect(page.getByRole('button', { name: 'Change daily nutrition targets' })).toBeHidden();

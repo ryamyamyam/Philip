@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fresh, markBackedUp, openAdd, openTargets, pageToday, tab, openMealLog, openSettings, openProgressGroup } from './helpers';
+import { setBodyWeightUnit, fresh, markBackedUp, openAdd, openTargets, pageToday, tab, openMealLog, openSettings, openProgressGroup } from './helpers';
 
 /**
  * QA round 2 + Story 3: navigation (Today · Progress · Settings), UX-1 heading, UX-2 Today reset,
@@ -242,7 +242,7 @@ test('F047E3: log weight (kg), one entry per date (overwrites), chart shows actu
   await markBackedUp(page);
   // Kilograms; the calculator writes a plan with a starting weight → expected line.
   await openSettings(page);
-  await page.getByRole('radiogroup', { name: 'Body weight' }).getByRole('radio', { name: 'kg' }).click();
+  await setBodyWeightUnit(page, 'kg');
   await page.getByRole('radiogroup', { name: 'Height' }).getByRole('radio', { name: 'cm' }).click();
   await openTargets(page);
   const calc = page.getByRole('region', { name: 'Calculator' });

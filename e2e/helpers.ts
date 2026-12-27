@@ -237,3 +237,14 @@ export async function openCardActions(card: Locator) {
   const more = card.getByRole('button', { name: 'More', exact: true });
   if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click();
 }
+
+/**
+ * Story 40 (0.40.1): kg/lb has one control now -- the always-visible QuickBar switch (Story 31).
+ * Settings › Units keeps height only, so specs that forced kg through that radiogroup come here.
+ */
+export async function setBodyWeightUnit(page: Page, want: 'kg' | 'lb') {
+  const other = want === 'kg' ? 'lb' : 'kg';
+  const toWant = page.getByRole('button', { name: `Weight in ${other}. Switch to ${want}` });
+  if ((await toWant.count()) > 0) await toWant.click();
+  await expect(page.getByRole('button', { name: `Weight in ${want}. Switch to ${other}` })).toBeVisible();
+}

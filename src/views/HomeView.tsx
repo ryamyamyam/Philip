@@ -23,7 +23,7 @@ import {
   useLastImportAt,
 } from '../hooks/useData';
 import { t, type StringKey } from '../i18n';
-import { addDays, todayYmd } from '../lib/date';
+import { addDays, todayYmd, toYmd } from '../lib/date';
 import { fmtDate, fmtG, fmtKcal, fmtNum } from '../lib/format';
 import { planForDate, sumMacros, targetForDate } from '../lib/nutrition';
 import { phaseFor, remainingAll, type Phase as FoodPhase, type Remaining } from '../lib/remaining';
@@ -113,7 +113,7 @@ export function HomeView() {
       const gap = m.gapToAsk({
         today,
         sessions,
-        cycleStart: fmtYmd(cycle.startedAt),
+        cycleStart: toYmd(new Date(cycle.startedAt)),
         trainingDays: program.trainingDays,
         weekDays: program.weekDays ?? null,
         breaks: cycle.breaks,
@@ -170,7 +170,7 @@ export function HomeView() {
         {/* Story 17: with a goal running, today's line below says all this (and more); the text line stays otherwise. */}
         {!(program && cycle && extras.strengthBoard) && (
           <p className="home-goal num" data-tour="home-goal">
-            {goalLine(profile, cycle?.goal ?? null, cycle ? (cycle.goal.deadline ?? addDays(fmtYmd(cycle.startedAt), 28)) : null, weights ?? [], today, unit)}
+            {goalLine(profile, cycle?.goal ?? null, cycle ? (cycle.goal.deadline ?? addDays(toYmd(new Date(cycle.startedAt)), 28)) : null, weights ?? [], today, unit)}
             {cycle && weights && etaText(goalEta(cycle, weights, today))}
           </p>
         )}
@@ -250,12 +250,6 @@ export function HomeView() {
       </div>
     </div>
   );
-}
-
-function fmtYmd(ms: number): string {
-  const d = new Date(ms);
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
 function goalLine(

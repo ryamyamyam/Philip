@@ -46,27 +46,6 @@
   height: 100%;
   display: block;
 }
-.ring-value.is-over {
-  color: var(--color-action-pressed);
-}
-.ring-stats div {
-  min-width: 0;
-}
-.ring-stats dt {
-  font-size: var(--text-xs);
-  color: var(--color-text-3);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-.ring-stats dd {
-  margin: 0;
-  font-size: var(--text-lg);
-  font-weight: var(--weight-semibold);
-}
-.macro-bar-value strong {
-  color: var(--color-text);
-  font-size: var(--text-md);
-}
 
 .meal-card .meal-head {
   display: flex;
@@ -201,7 +180,6 @@
 
 /* Backup reminder pop-up (OBS-3AD584) */
 
-
 /* Today/Meals fit one screen without scrolling (UX-4): less dead space under the content. */
 .view-fit {
   padding-bottom: calc(var(--tabbar-h) + var(--safe-bottom) + var(--space-4));
@@ -264,20 +242,6 @@
 .today-macro-value {
   font-size: var(--text-md);
   font-weight: var(--weight-semibold);
-}
-.macro-dot-p::before,
-.macro-dot-f::before,
-.macro-dot-c::before {
-  content: '';
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-right: 4px;
-  border-radius: var(--radius-full);
-  vertical-align: middle;
-}
-.macro-dot-f::before {
-  background: var(--color-fat);
 }
 .today-card-empty {
   align-items: stretch;
@@ -344,19 +308,6 @@
   flex-wrap: nowrap;
   overflow: hidden;
 }
-
-/* ---------- Story 3: Today dashboard ---------- */
-.today-track {
-  width: 100%;
-  height: 8px;
-  border-radius: var(--radius-full);
-  background: var(--color-track);
-  overflow: hidden;
-  margin: var(--space-1) 0;
-}
-.today-fill-f {
-  background: var(--color-fat);
-}
 .tone-bg-success {
   background: var(--color-success);
 }
@@ -366,20 +317,8 @@
 .tone-bg-warning {
   background: var(--color-warning);
 }
-.today-card > .today-track {
-  height: 10px;
-  margin-top: var(--space-2);
-}
-.today-macro .today-track {
-  height: 6px;
-}
 .today-macro-eaten {
   font-size: var(--text-xs);
-}
-.today-hit svg {
-  width: 1em;
-  height: 1em;
-  vertical-align: -0.12em;
 }
 
 /* Primary logging action: photo first, docked on the control deck (D-022). */
@@ -591,7 +530,6 @@
   border: var(--border-frame) solid var(--color-ink);
   margin-bottom: var(--space-2);
 }
-
 
 /* "What do I eat?" as the dialog bar's action */
 .today-card .today-hint .pm-dialog-action {

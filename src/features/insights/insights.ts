@@ -8,7 +8,7 @@ import { addDays, daysBetween } from '../../lib/date';
 import { LOAD_RULE } from '../../lib/training/exercises';
 import { REPLAN_LABEL } from '../../i18n/labels';
 import { PLAYBOOK_PROMPT, splitOutside } from '../../lib/playbook/prompt';
-import { restByKind, sessionRest } from '../../lib/training/restActual';
+import { mmss, restByKind, sessionRest } from '../../lib/training/restActual';
 import { e1rmSeries, mainIds } from '../../lib/strength/e1rm';
 import { LIFTS, type LiftId } from '../../lib/training/program';
 import { trendKg } from '../../lib/weightTrend';
@@ -154,7 +154,6 @@ export function insightText(x: Insight): string {
   if (x.lifts.length) lines.push(`Estimated 1-rep max (kg): ${x.lifts.map((l) => `${LIFT_NAME[l.lift]} ${l.fromKg} to ${l.toKg}`).join('; ')}.`);
   else lines.push('No Big 4 sets logged in this period.');
   if (x.rest) {
-    const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
     lines.push(
       `Sessions ran a median ${x.rest.medianSpanMin} minutes over ${x.rest.sessions} with tick times${x.rest.restSharePct !== null ? `, ${x.rest.restSharePct}% of it resting` : ''}.`,
     );

@@ -10,7 +10,7 @@
 import { extraSlotsFor, focusSlotFor } from './focusSlots';
 import type { CoachChange, CoachMessage, CoachThread, IsoWeekday, WorkoutSession } from '../../db/types';
 import { exerciseFor, LOAD_RULE, loadKind, menuSlot, type ExerciseId, type Slot } from './exercises';
-import { restByKind, restCut, sessionRest } from './restActual';
+import { mmss, restByKind, restCut, sessionRest } from './restActual';
 import { blockForCycle, DAY_LIFT, LIFTS, missedLoad, roundTo, type Day, type LiftId, type Phase } from './program';
 import type { LoadVerdict } from '../playbook/loads';
 import { PLAYBOOK_PROMPT, splitOutside } from '../playbook/prompt';
@@ -95,7 +95,6 @@ export function contextText(c: CoachContext): string {
   // and it is the menu that should fit the man (owner decision, 2026-12-25).
   const rest = sessionRest(s);
   if (rest.spanSec !== null) {
-    const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
     const within = restByKind([s]).find((r) => r.kind === 'withinExercise');
     const parts = [`Session ran ${Math.round(rest.spanSec / 60)} min from the first set ticked to the last`];
     if (rest.restShare !== null) parts.push(`${Math.round(rest.restShare * 100)}% of it resting`);

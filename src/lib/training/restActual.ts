@@ -20,6 +20,14 @@ import type { SessionExercise, WorkoutSession } from '../../db/types';
  */
 export const PB_REST_ACTUAL = { minSec: 20, maxSec: 900 } as const;
 
+/**
+ * Story 40 (0.40.5): seconds as m:ss. Was written out three times -- the insight panel, the coach's
+ * report and the stuck panel -- in three separate chunks. All three already import this module for the
+ * rest data the number describes, so it lives here rather than in lib/format, which the first screen
+ * loads.
+ */
+export const mmss = (sec: number): string => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+
 export type RestKind = 'withinExercise' | 'betweenExercises' | 'supersetPartner';
 
 export interface RestGap {

@@ -9,7 +9,7 @@ import { t37, type S37Key } from '../../i18n/s37';
 import { toYmd, addDays, todayYmd } from '../../lib/date';
 import { traceRecord, traceStrengthDate, traceTm, type SetDrop } from '../../lib/diagnose/trace';
 import { summariseTm, type TmSummary } from '../../lib/diagnose/tmSummary';
-import { PB_REST_ACTUAL, restByKind, sessionRest } from '../../lib/training/restActual';
+import { mmss, PB_REST_ACTUAL, restByKind, sessionRest } from '../../lib/training/restActual';
 import { GOAL_RULES } from '../../lib/goal/goalCheck';
 import { measuredMaintenance } from '../../lib/goal/maintenance';
 import { LIFTS, PB_PROGRESS, type LiftId } from '../../lib/training/program';
@@ -330,7 +330,6 @@ function RestLines({ sessions }: { sessions: readonly WorkoutSession[] }) {
     .map((s) => sessionRest(s))
     .filter((r) => r.stamped > 1 && r.spanSec !== null);
   if (!within?.medianSec && !between?.medianSec) return <p className="small muted">{t37('stuck.rest.none')}</p>;
-  const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
   const mid = spans.length ? Math.round([...spans].map((r) => r.spanSec!).sort((a, b) => a - b)[spans.length >> 1]! / 60) : null;
   return (
     <>

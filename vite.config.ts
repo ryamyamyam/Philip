@@ -86,7 +86,24 @@ export default defineConfig({
   base: './',
   define: { __APP_VERSION__: JSON.stringify((JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }).version), __BODY_RENDERS__: JSON.stringify(bodyRenders()) },
   plugins: [react(), serviceWorker()],
-  build: { target: 'es2022', sourcemap: false },
+  build: {
+    target: 'es2022',
+    sourcemap: false,
+    rollupOptions: {
+      output: {
+        /**
+         * Story 40 (0.40.5): React and Dexie in their own chunk.
+         *
+         * They are about 100 KB gzipped of a 173 KB first screen and they change only when a dependency
+         * is bumped, which is rarely. Held apart, a deploy re-downloads the app chunk alone (71.6 KB)
+         * instead of all 173, because the vendor file keeps its content hash and stays in the cache.
+         * Measured: first load is 171.5 KB across the two, 1.5 KB BELOW the single chunk -- the vendor
+         * boundary compresses better than the combined file. It also clears Vite's 500 KB raw warning.
+         */
+        manualChunks: { vendor: ['react', 'react-dom', 'react-dom/client', 'dexie', 'dexie-react-hooks'] },
+      },
+    },
+  },
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],

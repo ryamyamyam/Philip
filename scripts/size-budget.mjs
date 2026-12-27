@@ -43,10 +43,20 @@ const rows = files
   .sort((a, b) => b.gz - a.gz);
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');
-const entry = (re) => rows.find((r) => re.test(r.file) && html.includes(r.file));
-const js = entry(/\.js$/);
-const css = entry(/\.css$/);
-const lazy = rows.filter((r) => r.file.endsWith('.js') && r !== js && r.file.startsWith('assets/'));
+/**
+ * Story 40 (0.40.5): EVERY script and stylesheet index.html loads, not the first one found.
+ *
+ * This used to take `rows.find(...)`, which is honest only while the build emits exactly one entry
+ * chunk. Splitting the vendor code into its own chunk gives two, and the old reading picked whichever
+ * was larger as "initial JS" -- reporting 99.9 of 177 for a first screen that really downloads 171.5,
+ * and counting the app's own entry as a lazy chunk, where it failed the 30 KB budget. A budget that
+ * stops being true the moment the build shape changes is not a budget.
+ */
+const entries = (re) => rows.filter((r) => re.test(r.file) && html.includes(r.file));
+const jsEntries = entries(/\.js$/);
+const cssEntries = entries(/\.css$/);
+const gzSum = (xs) => xs.reduce((n, r) => n + r.gz, 0);
+const lazy = rows.filter((r) => r.file.endsWith('.js') && !jsEntries.includes(r) && r.file.startsWith('assets/'));
 // Story 28 (D-051): what the service worker actually precaches (its list in dist/sw.js, plus sw.js itself).
 const swList = JSON.parse(/const PRECACHE = (\[.*?\]);/s.exec(readFileSync(join(DIST, 'sw.js'), 'utf8'))?.[1] ?? 'null');
 const listed = swList ? new Set(swList.map((u) => (u === './' ? 'index.html' : u.replace(/^\.\//, '')))) : null;
@@ -56,13 +66,14 @@ console.log('file'.padEnd(52), 'raw KB'.padStart(8), 'gzip KB'.padStart(8));
 for (const r of rows) console.log(r.file.padEnd(52), String(kb(r.raw)).padStart(8), String(kb(r.gz)).padStart(8));
 
 const checks = [
-  ['initial JS (gzip)', kb(js?.gz ?? 0), BUDGET.initialJsGzKb],
-  ['initial CSS (gzip)', kb(css?.gz ?? 0), BUDGET.initialCssGzKb],
+  ['initial JS (gzip)', kb(gzSum(jsEntries)), BUDGET.initialJsGzKb],
+  ['initial CSS (gzip)', kb(gzSum(cssEntries)), BUDGET.initialCssGzKb],
   ['largest lazy chunk (gzip)', kb(Math.max(0, ...lazy.map((r) => r.gz))), BUDGET.lazyChunkGzKb],
   ['precache total (raw)', kb(precache), BUDGET.precacheKb],
 ];
 let failed = false;
 console.log('\nBudget');
+console.log(`     first screen: ${[...jsEntries, ...cssEntries].map((r) => r.file).join(', ') || '(none found)'}`);
 for (const [name, value, max] of checks) {
   const ok = value <= max;
   failed ||= !ok;

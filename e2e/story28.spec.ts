@@ -51,7 +51,7 @@ async function seedLifter(page: Page, own: boolean) {
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
 }
 
-test('extras are hidden by default and come back from Settings › App', async ({ page }) => {
+test('extras are hidden by default and come back from Settings (Story 40: their own group)', async ({ page }) => {
   await fresh(page, { at: 'home', extras: false });
   await tab(page, 'Progress').click();
   await openProgressGroup(page, 'body'); // Story 31: Body starts closed

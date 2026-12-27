@@ -32,7 +32,7 @@ test('OBS-C856D1: the top-left kg ⇄ lb switch is on every screen and is the Se
   await noHorizontalScroll(page);
 });
 
-test('OBS-46BCAD: Settings is five collapsible groups, closed until tapped', async ({ page }) => {
+test('OBS-46BCAD: Settings is collapsible groups, closed until tapped (Story 40: seven)', async ({ page }) => {
   await fresh(page);
   await tab(page, 'Settings').click();
   const groups = page.locator('details.settings-group');

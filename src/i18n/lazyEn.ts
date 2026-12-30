@@ -287,6 +287,9 @@ export const lazyStrings = {
   'review.overwriteMeal': 'Replace the saved meal "{name}"?',
   'review.overwriteConfirm': 'Replace it',
   'backup.exported': 'Backup exported',
+  // 0.40.6: a share and a saved file are different outcomes and must not read alike.
+  'backup.shared': 'Sent',
+  'backup.savedInstead': 'Sharing failed, so I saved {name} to your files instead',
   'backup.shareTitle': 'Philip backup',
   'backup.restoreTitle': 'Restore backup',
   'backup.fileSummary': 'Backup from {date}: {entries} food entries, {plans} target plans, {foods} saved foods.',

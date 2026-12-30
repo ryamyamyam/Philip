@@ -33,6 +33,7 @@ import { formatMb, isStandalone, requestPersistentStorage, storageUsedBytes, typ
 import { type BackupContents } from '../lib/backupRead';
 import { bootTotal, medianTotal, readBootRows, slowestStage } from '../lib/bootTime';
 import { historyCsv, historyCsvName } from '../lib/historyCsv';
+import { shareOrDownload } from '../lib/shareFile';
 import { AnalysisError } from '../services/foodAnalysis';
 import { openQaFeedback } from '../modules/qa-feedback';
 import { DEFAULT_GEMINI_MODEL, listGeminiModels, normalizeModel, SUGGESTED_GEMINI_MODELS, testGeminiKey } from '../services/foodAnalysis/gemini';
@@ -229,26 +230,20 @@ function DataSection() {
     toast(t('backup.exported'));
   };
 
-  /** Story 37 (A4): the whole record as CSV, shared the same way the backup is. */
+  /**
+   * Story 37 (A4): the whole record as CSV, shared the same way the backup is.
+   *
+   * 0.40.6: it used to catch every share failure bare and fall through to the download, and it said
+   * nothing on any path, so a cancel, a real failure and a success were indistinguishable. His phone
+   * showed an iOS "unable to share - read only" on a first attempt and the app reported neither the
+   * failure nor the file it wrote instead. Three outcomes now, each named.
+   */
   const exportHistoryCsv = async () => {
     const [weights, sessions] = await Promise.all([db.weightEntries.toArray(), db.workoutSessions.toArray()]);
     const file = new File([historyCsv({ weights, sessions })], historyCsvName(), { type: 'text/csv' });
-    if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file], title: t('backup.shareTitle') });
-        return;
-      } catch {
-        /* fall through to a download */
-      }
-    }
-    const url = URL.createObjectURL(file);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = file.name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    const outcome = await shareOrDownload(file, t('backup.shareTitle'));
+    if (outcome === 'shared') toast(t('backup.shared'));
+    if (outcome === 'downloaded') toast(t('backup.savedInstead', { name: file.name }));
   };
 
   const onFile = async (f: File | undefined) => {

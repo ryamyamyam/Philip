@@ -189,6 +189,18 @@ export function MachinePicker({
   const [photoErr, setPhotoErr] = useState(false);
   const [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
+  /**
+   * 0.40.6: bring the picker into view when it opens.
+   *
+   * The card scrolled only for Story 22's swap nudge (`ExerciseCard`: `swapNudge && swapOpen`), and
+   * "Different machine" carries no nudge, so opening it from the Story 40 More row left the picker
+   * below the fold. Scrolling belongs to the picker opening, not to the route that opened it, so it
+   * lives here and covers every path into it.
+   */
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    box.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+  }, []);
   const pick = async (m: Machine) => {
     const used = await pickMachine(m.id, gymId, ex.exerciseId);
     onPicked(used ?? m, (used ?? m).ratios[ex.exerciseId] ?? null);
@@ -216,7 +228,7 @@ export function MachinePicker({
     }
   };
   return (
-    <div className="ex-swap machine-picker" role="group" aria-label={t23('m.title')} data-testid="machine-picker">
+    <div ref={box} className="ex-swap machine-picker" role="group" aria-label={t23('m.title')} data-testid="machine-picker">
       <p className="small">{t23('m.title')}</p>
       <button type="button" className="btn btn-sm btn-secondary" aria-pressed={!ex.machineId && !ex.otherMachine} onClick={() => void usual()}>
         {t23('m.usual')}

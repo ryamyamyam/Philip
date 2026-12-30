@@ -153,3 +153,25 @@ test('Story 37: a held chunk says the part is still loading, rather than leaving
   await expect(curl.getByTestId('machine-name')).toBeVisible({ timeout: 15_000 });
   await expect(curl.getByTestId('slow-part')).toHaveCount(0);
 });
+
+/**
+ * 0.40.6: the picker opens at the head of the card while "Different machine" sits at its foot behind
+ * "More" (Story 40, 0.40.3), so on a phone it opened above the fold and nothing scrolled. Story 22's
+ * scroll only ran for the swap nudge, and this path carries none.
+ */
+test('the machine picker comes into view when it opens from Different machine', async ({ page }) => {
+  await setUp(page, true);
+  const curl = main(page).getByRole('region', { name: 'Lying leg curl', exact: true });
+  await openCardActions(curl);
+  await curl.getByRole('button', { name: 'Different machine' }).click();
+  const picker = curl.getByTestId('machine-picker');
+  await expect(picker).toBeVisible();
+  const height = page.viewportSize()?.height ?? 793;
+  // The smooth scroll settles, so poll rather than reading one frame.
+  await expect
+    .poll(async () => {
+      const box = await picker.boundingBox();
+      return box ? box.y >= 0 && box.y < height : false;
+    })
+    .toBe(true);
+});

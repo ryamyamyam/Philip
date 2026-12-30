@@ -7,6 +7,9 @@ import { fresh, seedWeights, tab, liftsInKg } from './helpers';
  * Budgets are deliberately loose: they catch regressions, not noise.
  */
 
+// Story 42: CPU budgets cannot be measured while other workers load the same machine.
+test.describe.configure({ mode: 'serial' });
+
 const IDLE_MS = 10_000;
 
 export const BUDGET = {

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { addManualFood, fresh, skipTour, tab, openMealLog, openSettings } from './helpers';
 
-test('export, delete all, import round trip', async ({ page }, info) => {
+test('export, delete all, import round trip', { tag: '@smoke' }, async ({ page }, info) => {
   await fresh(page);
   await addManualFood(page, { name: 'Banana', grams: '118', calories: '105', protein: '1.3', fat: '0.4', carbs: '27' });
   await openSettings(page);

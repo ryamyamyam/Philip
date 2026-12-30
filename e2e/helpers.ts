@@ -101,8 +101,12 @@ export async function setManualTargets(page: Page, m: { calories: string; protei
 }
 
 export async function noHorizontalScroll(page: Page) {
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  expect(overflow).toBeLessThanOrEqual(0);
+  // Story 42: sampled once, this measured the layout before a lazily loaded stylesheet or font had been
+  // applied, and overflowed by 50 px under parallel load. Poll the settled layout instead.
+  await expect(async () => {
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+  }).toPass({ timeout: 4_000 });
 }
 
 /** UX-2: the Today tab always resets the date to today. */

@@ -250,6 +250,7 @@ These are the seams that keep parallel work safe. Changing any of them is an arc
 | Styles | Tokens in `styles/tokens.css`; shared classes in `global.css`; screen styles in `today.css` / `views.css`; QA module uses `qa-` classes only. | CSS custom properties |
 | QA module | `modules/qa-feedback/` imports nothing from Philip. Philip wiring only in `src/qaFeedback.config.ts` + `<QaFeedback>` in `App.tsx` + Settings card. | `QaFeedbackConfig`, `index.ts` exports |
 | Build / offline | `vite.config.ts` (SW generator plugin, base `./`), `src/sw-template.js`, `public/manifest.webmanifest`. | precache list |
+| Checks | Three gates, Story 42 (D-065): `npm run typecheck` + related unit tests per edit; `npm run verify:smoke` per sub-version (build, size, unit, 14 `@smoke` e2e on WebKit); `npm run verify` before a merge (one build, both projects, 402 tests). `playwright.config.ts` is `fullyParallel` at 75% workers, traces on first retry, and `webServer` no longer builds - build first. | `verify`, `verify:smoke`, `@smoke` |
 | Deploy | `.github/workflows/deploy.yml`: push to `main` → `npm ci` → `npm test` → `npm run build` (with the `VITE_PUSH_*` repository variables) → GitHub Pages. E2E is not run in CI. The push Worker deploys separately with `wrangler` (`push-worker/README.md`). | `main` branch |
 
 ## Owner feedback round (Nov 2026)

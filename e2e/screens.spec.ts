@@ -76,7 +76,7 @@ for (const width of widths) {
   }
 }
 
-test('targets calculator end to end', async ({ page }) => {
+test('targets calculator end to end', { tag: '@smoke' }, async ({ page }) => {
   await fresh(page);
   await openTargets(page);
   const calc = page.getByRole('region', { name: 'Calculator' });

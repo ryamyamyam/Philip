@@ -209,3 +209,83 @@ success, while `exportBackupNow` already separates a cancel from a failure.
 - Persisted data changes need a new Dexie version, an upgrade and a migration test; backup fields stay optional (`schemaVersion` 1 unless approved).
 - New AI features go through `services/foodAnalysis` (or a sibling), validation and a review step, and work without a key.
 - Zero cost: no backend beyond the owner's free Cloudflare Worker.
+
+## Story 42 (0.42.1, D-065) - "the checks, cut to the shortest"
+
+The verification round was the slowest part of a story, and it was not the tests' fault. Measured on
+the Mac before any change: unit **6.9 s**, build **9.2 s** (of which `tsc -b` 7.6 s and `vite build`
+1.5 s), WebKit e2e **4:41** with 5 workers - and 11 of its 201 tests failing, **none of them an
+assertion**: nine were `browserContext.close: ENOENT` on `test-results/.playwright-artifacts-*`
+trace files and two were `page.goto: Could not connect to the server`. Nothing in `e2e/` or
+`scripts/` touches `test-results`, and the working clone sat in `~/Desktop`, which is an iCloud
+"Desktop & Documents" sync root: iCloud was moving Playwright's artifacts while it wrote them. That
+is also why a 4:41 run was really 4:41 twice.
+
+What changed:
+
+- **The clone moved off the sync root** (`~/Desktop/philip` to `~/dev/philip`). The pre-purge clone
+  at `~/Desktop/philip-v0.1` stays where it is, still with its push URL set to DISABLED.
+- **`trace: 'retain-on-failure'` to `'on-first-retry'`, with `retries: 1`.** Every test used to
+  record a trace to disk to throw it away. A real failure still gets a full trace, on the retry.
+- **`fullyParallel: true`, `workers: '75%'`.** `false` parallelised files only, so the 74- and
+  41-button crawls in `buttons.spec.ts` and the long sessions in `workout.spec.ts` ran internally
+  serial and formed the tail of the run. `perf.spec.ts` is pinned serial: its CPU budgets cannot be
+  measured while other workers load the same machine.
+- **One build, one server.** `webServer.command` is `vite preview` alone; `npm run verify` builds
+  once and runs both projects in a single invocation, instead of a build and a cold boot per project.
+- **`typecheck` is plain `tsc -b`** (the config already sets `noEmit`), so a second run reuses
+  `.tsbuildinfo` instead of recompiling from cold - and it is dropped from the end-of-story sequence,
+  where `npm run build` already does it.
+- **Three gates** in `CLAUDE.md`: A per edit (seconds), B per sub-version (`verify:smoke`, 14
+  `@smoke` e2e tests on WebKit), C before a merge or push only (`verify`, all 402).
+
+Not done, and deliberately: the unit setup cost. `fake-indexeddb/auto` loads into all 133 files and
+is 17 s on a Linux box, but only 3.8 s of the Mac's 6.9 s total, so there is nothing here worth
+buying. Held in reserve if gate C misses its target: a cheaper `fresh()` (an `addInitScript` instead
+of goto, delete the database, reload, two tour clicks, 123 times) and the 25 `page.waitForTimeout`
+calls.
+
+No runtime dependency, no app-code change, budgets untouched. -> ARCHITECTURE.md: Build and deploy
+(the checks row).
+
+**Results (2026-12-31).** Gate B 23.7 s (e2e 14.9 s); gate C **6:02** for build, size, 1261 unit tests
+and all 402 e2e across both projects - 394 passed, 7 skipped, 1 flaky, **0 failed, no `ENOENT`**. The
+round it replaces was about ten minutes plus a re-run. Two real flakes surfaced and were fixed, not
+left to the retry: `story21.spec.ts:127` sampled the chart's `x1`/`y1` before it settled (now
+`toPass`), and `buttons.spec.ts:157`'s 1500 ms settle window was short for a Dexie write under load
+(now 3000 ms). `workers` raised `'75%'` -> `'100%'`: the run averaged ~1.2 busy cores, so the suite is
+wait-bound and most of the machine was idle.
+
+**Second round, and the correction it forced.** `workers: '100%'` measured **6:16 with three flakes**
+against `'75%'`'s **6:02 with one**, and cpu moved only 118 % to 125 %. More workers bought contention,
+not throughput, so the worker count is not the lever and `'75%'` stands. The experiment is recorded
+here rather than dropped, because the next session will otherwise reach for the same knob.
+
+What the two rounds pointed at instead was **the button crawl**. `buttons.spec.ts` re-opened the screen
+**before every button** - a `goto`, a seed, a `reload()`, `networkidle` and a flat
+`waitForTimeout(500)` - 39 times on Settings and 74 in a workout session, across four crawl tests and
+two projects. The half second alone is about a minute per test. Now the screen is re-opened only when
+the last tap actually left it somewhere else: `fingerprint` already covers the hash, the DOM and the
+IndexedDB write count, so "nothing changed" means the state is still the one it opened with. The flat
+half second is gone, `networkidle` already covers it.
+
+**The dead-button check got stricter, not looser,** in the same pass. Rather than every button paying
+the slowest one's window, a tap waits 1200 ms; a button that did nothing is then re-tried from a
+freshly opened screen with 4000 ms before it is called dead. That is what "Set 3: mark done" needed -
+it is a Dexie write plus a re-render, and the earlier blanket raise to 3000 ms was treating the symptom.
+
+**And `noHorizontalScroll` now polls** (`toPass`, 4 s). Sampled once it measured the layout before a
+lazily loaded stylesheet or font had applied, which is what overflowed by 50 px at 375 px under load -
+the same class as the `story10:120` treadmill-label flake carried since Story 37, and the likely cause
+of the `story20:131` flake too, since it calls the same helper.
+
+**Final, 2026-12-31 (green).** `npm run verify`: **5:04** for build, size, 1261 unit tests and all 402
+e2e across both projects - **395 passed, 7 skipped, 0 flaky, 0 failed.** `npm run verify:smoke`:
+**23.7 s**. The crawl still taps every button (15, 12, 42 and 77 in the four groups, as before); it
+simply no longer reboots the app between taps. The round this replaces was 4:41 + 3:39 of e2e alone,
+two builds and the unit suite, ending in eleven failures that were not the app's.
+
+Gate C at 5:04 is above the 2-3 minutes estimated when the story was planned; that estimate assumed the
+worker count would scale the run, and it does not. **What is left, if it is ever worth another pass:**
+`fresh()`'s reload and two tour clicks across 123 tests x 2 projects, and the 25 `page.waitForTimeout`
+calls. Perhaps another minute, and it touches every spec - a worse trade than banking a green run.

@@ -4,7 +4,7 @@ import { fresh, noHorizontalScroll, setManualTargets, tab } from './helpers';
 const home = (page: import('@playwright/test').Page) => page.getByRole('main');
 
 test.describe('Home (Story 5, T-011)', () => {
-  test('opens on Home with both cartridges; Meal log opens today, Workout opens its section', async ({ page }) => {
+  test('opens on Home with both cartridges; Meal log opens today, Workout opens its section', { tag: '@smoke' }, async ({ page }) => {
     await fresh(page, { at: 'home' });
     expect(page.url()).not.toMatch(/#\/meals/);
     await expect(page.getByRole('heading', { name: 'Philip', level: 1 })).toBeVisible();
@@ -24,7 +24,7 @@ test.describe('Home (Story 5, T-011)', () => {
     await expect(page.getByRole('heading', { name: 'Philip', level: 1 })).toBeVisible();
   });
 
-  test('with targets, the Meal log card shows what is left; the phase chip opens targets', async ({ page }) => {
+  test('with targets, the Meal log card shows what is left; the phase chip opens targets', { tag: '@smoke' }, async ({ page }) => {
     await fresh(page);
     await setManualTargets(page, { calories: '2400', protein: '150', fat: '70', carbs: '280' });
     await tab(page, 'Home').click();

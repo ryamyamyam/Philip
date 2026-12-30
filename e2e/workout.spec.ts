@@ -36,7 +36,7 @@ async function setUpAndStart(page: Page) {
 }
 
 test.describe('Workout (Story 5, T-013)', () => {
-  test('setup → cycle 1 → Day 1 orders with plates, As ordered, + set, rest timer, resume, finish', async ({ page }) => {
+  test('setup → cycle 1 → Day 1 orders with plates, As ordered, + set, rest timer, resume, finish', { tag: '@smoke' }, async ({ page }) => {
     await fresh(page);
     await setUpAndStart(page);
     await main(page).getByRole('button', { name: 'Start workout' }).click();
@@ -155,7 +155,7 @@ test.describe('Workout T-014: briefing, plan, strength, settings', () => {
     await noHorizontalScroll(page);
   });
 
-  test('Progress › Strength shows e1RM after a + set; Settings › Training re-tests, swaps and resets', async ({ page }) => {
+  test('Progress › Strength shows e1RM after a + set; Settings › Training re-tests, swaps and resets', { tag: '@smoke' }, async ({ page }) => {
     await fresh(page);
     await setUpAndStart(page);
     await main(page).getByRole('button', { name: 'Start workout' }).click();
@@ -276,7 +276,7 @@ test.describe('Check-in and calendar (T-017)', () => {
     await expect(main(page)).toContainText('The rest of the cycle is updated');
   });
 
-  test('calendar: today selected; a trained day is marked and shows the log', async ({ page }) => {
+  test('calendar: today selected; a trained day is marked and shows the log', { tag: '@smoke' }, async ({ page }) => {
     await fresh(page);
     await setUpAndStart(page);
     await main(page).getByRole('button', { name: 'Start workout' }).click();

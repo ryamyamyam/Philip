@@ -79,7 +79,7 @@ async function setUp(page: Page, extra: WorkoutSession[] = [], now = '2026-12-01
 }
 
 for (const width of [375, 393, 440]) {
-  test(`§1 Home fits ${width}×793 with a real training state (Strength board, deload pill, Philip's line)`, async ({ page }) => {
+  test(`§1 Home fits ${width}×793 with a real training state (Strength board, deload pill, Philip's line)`, { tag: '@smoke' }, async ({ page }) => {
     await page.setViewportSize({ width, height: 793 });
     // Cycle 1 weeks 1–3 done and cycle 1 current: the next card is week 4 (deload).
     await page.clock.setFixedTime(new Date('2026-12-01T10:00:00'));
@@ -114,7 +114,7 @@ const openGroup = async (page: Page, name: string) => {
 test.describe('393×793', () => {
   test.use({ viewport: { width: 393, height: 793 } });
 
-  test('§2 Strength (Story 31: record line): the planned line starts at the last point, the PR is labelled, copy matches', async ({ page }) => {
+  test('§2 Strength (Story 31: record line): the planned line starts at the last point, the PR is labelled, copy matches', { tag: '@smoke' }, async ({ page }) => {
     await setUp(page, [session('2026-11-30', 1, 1, 2)]);
     await openGroup(page, 'Strength');
     // The first chart is the back squat.
@@ -122,10 +122,14 @@ test.describe('393×793', () => {
     await expect(squat.locator('[data-label="pr"]')).toHaveText(/^PR \d+(\.\d)? (kg|lb)$/);
     const last = squat.locator('rect[data-dot]').last();
     const plan = squat.locator('[data-line="plan"]');
-    const lx = Number(await last.getAttribute('x')) + 3;
-    const ly = Number(await last.getAttribute('y')) + 3;
-    expect(Math.abs(Number(await plan.getAttribute('x1')) - lx)).toBeLessThan(1);
-    expect(Math.abs(Number(await plan.getAttribute('y1')) - ly)).toBeLessThan(1);
+    // Story 42: the attributes were sampled once, before the chart had settled, which made this the
+    // only flake of the first parallel run. Poll the drawn values instead.
+    await expect(async () => {
+      const lx = Number(await last.getAttribute('x')) + 3;
+      const ly = Number(await last.getAttribute('y')) + 3;
+      expect(Math.abs(Number(await plan.getAttribute('x1')) - lx)).toBeLessThan(1);
+      expect(Math.abs(Number(await plan.getAttribute('y1')) - ly)).toBeLessThan(1);
+    }).toPass({ timeout: 5_000 });
     await expect(main(page).getByText('How this line works')).toBeVisible();
     await noHorizontalScroll(page);
     await squat.scrollIntoViewIfNeeded();

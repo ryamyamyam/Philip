@@ -89,7 +89,7 @@ test('OBS-18D928: Undo and Redo on the capture text box', async ({ page }) => {
   await noHorizontalScroll(page);
 });
 
-test('quick capture without AI: save, screenshots, persistence, edit keeps original words', async ({ page }) => {
+test('quick capture without AI: save, screenshots, persistence, edit keeps original words', { tag: '@smoke' }, async ({ page }) => {
   const panel = await openCapture(page);
   // OBS-A09A21: no project picker, Feature or screen, Structure with AI or More details on the form.
   await expect(panel.getByLabel('What did you notice?')).toBeVisible();

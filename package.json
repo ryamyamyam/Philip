@@ -1,7 +1,7 @@
 {
   "name": "philip",
   "private": true,
-  "version": "0.40.6",
+  "version": "0.42.1",
   "type": "module",
   "description": "Philip — personal nutrition tracker (local-first PWA)",
   "scripts": {
@@ -9,10 +9,12 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "size": "node scripts/size-budget.mjs",
-    "typecheck": "tsc -b --noEmit",
+    "typecheck": "tsc -b",
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
+    "verify": "npm run build && npm run size && vitest run --reporter=dot && playwright test --reporter=dot",
+    "verify:smoke": "npm run build && npm run size && vitest run --reporter=dot && playwright test --project=webkit-iphone --grep @smoke --reporter=dot",
     "icons": "node scripts/make-icons.mjs"
   },
   "dependencies": {

@@ -47,8 +47,13 @@ Changing safety rules in `src/lib/targets.ts` · bumping backup `schemaVersion` 
 `package.json` version = `0.<story>.<build>`. A new story starts at `.1`; a later build of the same story adds one. Bump `package.json` and `package-lock.json` in every story or fix batch that ships.
 
 ## Commands and test output (keep it small)
-- While working: `npx vitest run <changed or related test files> --reporter=dot`, and `npx playwright test e2e/<spec>.spec.ts --project=chromium-mobile --reporter=line` for touched specs only.
-- Once at the end: `npm test -- --reporter=dot`, `npm run typecheck`, `npm run build`, `npm run size`, then the full e2e suite if shared files changed.
+Three gates (Story 42, D-065). Do not run gate C to check a single change.
+- **A, every edit:** `npm run typecheck` (plain `tsc -b`, so the build info is reused) and `npx vitest run <changed or related test files> --reporter=dot`.
+- **B, every sub-version:** `npm run verify:smoke` - build, size, all unit tests, and the `@smoke` e2e set on WebKit (14 tests, the ones that would catch a broken app).
+- **C, before a merge or push only:** `npm run verify` - build once, then all 402 tests across both projects in one run.
+- `npm run build` already runs `tsc -b`; do not run `npm run typecheck` beside it in gates B and C.
+- `playwright.config.ts` no longer builds in `webServer`, so `npx playwright test` on its own serves whatever is in `dist/`. Build first, or use the `verify` scripts.
+- A single spec: `npx playwright test e2e/<spec>.spec.ts --project=webkit-iphone --reporter=line`.
 - Pipe long runs through `| tail -40` and report failures only, not passing lists.
 - WebKit (`--project=webkit-iphone`) runs on the Mac. `node_modules` is built for macOS: a Linux sandbox needs its own clone and `npm ci`.
 

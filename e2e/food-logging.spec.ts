@@ -3,7 +3,7 @@ import { addManualFood, addPanel, backToToday, fresh, noHorizontalScroll, openAd
 
 test.beforeEach(async ({ page }) => fresh(page));
 
-test('manual logging updates the Today card and persists; edit, duplicate, delete + undo from Today', async ({ page }) => {
+test('manual logging updates the Today card and persists; edit, duplicate, delete + undo from Today', { tag: '@smoke' }, async ({ page }) => {
   await setManualTargets(page, { calories: '2200', protein: '160', fat: '70', carbs: '235' });
   const card = page.getByRole('region', { name: 'What’s left today' });
   await expect(card.getByText('2,200 left')).toBeVisible();
@@ -155,7 +155,7 @@ test('no My Foods, recents or favorites in the log sheet', async ({ page }) => {
   }
 });
 
-test('works offline after first load', async ({ page, context, browserName }) => {
+test('works offline after first load', { tag: '@smoke' }, async ({ page, context, browserName }) => {
   test.skip(browserName === 'webkit', 'Playwright WebKit errors on page.reload() while offline; offline is covered in Chromium and the real-iPhone check (T-003).');
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();

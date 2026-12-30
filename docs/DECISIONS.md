@@ -1117,3 +1117,84 @@ can stand in for the service.
 > of these eighty-five named a fix that was wrong, and two of those would have broken behaviour an
 > existing test was protecting. Check the point against the code before writing the fix, and when an
 > existing spec disagrees with a new one, find out which is right before changing either.
+
+## D-064 — Story 40: "group headers that answer, one door for why, Your data in three tiers, the card's actions behind one row" (0.40.1 – 0.40.5)
+
+Structure, not correctness. The owner asked for a tree of every user scenario — the functions behind
+it, the steps he goes through, and the pain point it solves — and then for what to simplify, build and
+delete from it. The tree and the plan are in the Philip project (`claude/story-40-plan.md`). Nine
+routes, twelve sheet kinds and six extras switches; a reachability sweep over all 135 `.tsx` found only
+`main.tsx` unreferenced, so nothing here was dead code. Every item was duplicated **surface**.
+
+Cut from `story-39`, not from `main`: Story 39 was committed and unmerged, so branching off `main`
+would have dropped sixteen commits.
+
+### What shipped
+
+- **0.40.1 — Settings and Progress structure.** `CollapsibleGroup` takes a `summary` string rendered in
+  the header, open or closed. It sits outside the `lazy` gate on purpose: a summary inside it would be
+  exactly the text a closed group cannot show. Strength and Progress estimation get none, because their
+  numbers live in their lazy chunks and a header line may not pull one in. Settings › Your data went
+  from thirteen flat controls to three tiers — back up and restore always, "Bring in past data" as its
+  own block, and the checks and numbers behind the `diagnostics` switch. Extra features promoted to its
+  own group at the top; "App" split into Units and Help & feedback. One plate unit. Keep screen on
+  removed with its hook and `lib/wakeLock.ts`, confirmed by the owner as a Story 29 addition that
+  contradicted his November decision; `keepScreenOn` stays in the stored types and the backup reader so
+  older backups still import.
+- **0.40.2 — one door for why.** `whyPlan` and `whyStuck` become one `why` kind with the two sections as
+  tabs; the bodies are unchanged and render bare inside the shared modal. Six entry points repointed.
+- **0.40.3 — the session card and Home.** `ExerciseCard`'s swap, different machine, skip and note sit
+  behind "More". Set entry, tick and rest stay primary, and **"Hurts" stays in the open**: it is the
+  PB-7.4 safety path, and a tap to find it is a tap too many when something has gone wrong mid-set.
+  The Meal-log backup pop-up is deleted — Home has owned the one nudge since Story 38 and backs up
+  itself, so a modal on another screen asking the same thing was the second nag `homeSlot` exists to
+  prevent. "Usual meals" capped at two.
+- **0.40.4 — what the WebKit run caught.** Three real defects among fifteen failures: the App group
+  still calling itself "Units, help & feedback" after Help & feedback left it; the export confirmation,
+  withdrawn because Story 38's own lesson is that two controls reading "Back up now" must behave alike;
+  and Re-test having lost the ability to type a tested max in the other unit.
+- **0.40.5 — optimization.** `scripts/size-budget.mjs` counted **one** entry file, which is honest only
+  while the build emits exactly one. React, react-dom and Dexie are now their own chunk, so a deploy
+  re-downloads 71.6 KB instead of 173; first load is 171.5 KB across the two, 1.5 KB *below* the single
+  chunk. Fifteen dead CSS rules. One `mmss`, in `training/restActual.ts` rather than `lib/format`,
+  which the first screen loads.
+
+### Four plan items were dropped once the code contradicted them
+
+Recorded here rather than quietly skipped, because the plan is in the project and will be read again:
+
+1. **`BasisTag` is not a fourth explainer** — eleven lines, the evidence label rendered inside the other
+   sheets.
+2. **"Five doors into fix-the-plan" was two** — `GoalSheet` and `UpdateGoalsSheet` already share one
+   sheet kind; `ReplanButton` and `RateCheck` are buttons that open it.
+3. **Folding the calorie check into the goal sheet** was dropped. Its stated purpose, "the direct fix
+   for the Story 37 C1 class", is not real: C1 was one goal reason failing to cover another, and Story
+   37 fixed it (`story37c1.test.ts`, `story37dismiss.test.ts`). The goal code holds no reference to
+   calibration. The two are separate subsystems with their state in different places — calibration
+   snoozes in device-only meta, goal prompts live in backed-up `planChanges`. Merging them to fix a
+   fixed bug is a regression with nothing behind it.
+4. **Backup health out of `homeSlot` into a strip** was dropped. Its premise — that backup displaces
+   coaching — is wrong: `homeSlot` already orders backup **last**, so it only takes the line when the
+   goal, the calorie check-in and the gap are all quiet. A strip would spend Home's fixed 393x793
+   height on a problem that is not occurring.
+
+**S8**, moving adherence to the extras switches, was withdrawn before building: extras are device-only
+and excluded from backups, so the setting would not survive a restore.
+
+### The lesson worth keeping
+
+Twelve of the fifteen WebKit failures were specs asserting the shape this story changed, and they were
+missed the same way each time: the build grepped for the **components** it touched but not for the
+**roles and accessible names** the specs reach them by. Four specs forced kg through the deleted
+Settings weight control and not one of them had "units" in its name. For the next structural story,
+grep the accessible names first.
+
+### Budgets, no raise
+
+Baseline measured on `story-39` itself, because the kickoff's table was stale: JS 173.6, CSS 15.8,
+largest lazy 28.7, precache 1115.7. After Story 40: **JS 171.5/177, CSS 15.5/16, largest lazy 28.5/30,
+precache 1110.3/1435.** Deleting the backup pop-up (component, rule, eight first-screen strings, dead
+CSS) paid for the structural work; the vendor split and the CSS cull paid the rest. New strings went
+straight to `i18n/lazyEn.ts`, so `en.ts` did not grow. Vite's 500 KB raw warning is gone, which closes
+the item owed since Story 37.
+

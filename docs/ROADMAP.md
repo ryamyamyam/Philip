@@ -113,6 +113,58 @@ checking.
 Merged to `main` as `40bd1db` and pushed 2026-12-26, deployed. On the Mac before the merge:
 Chromium 202/202, WebKit 195 passed with 7 skipped, all deliberate.
 
+## Story 40 (0.40.1-0.40.5, D-064) - "group headers that answer, one door for why, Your data in three tiers, the card's actions behind one row"
+
+Shipped 2026-12-30. Structure, not correctness: the owner asked for a tree of every user scenario -- the
+functions behind it, the steps he goes through, the pain point it solves -- and then for what to
+simplify, build and delete from it. The tree and the plan are in the Philip project
+(`claude/story-40-plan.md`). Cut from `story-39`, not from `main`: Story 39 was committed and unmerged,
+so branching off `main` would have dropped sixteen commits.
+
+- **0.40.1** A live `summary` line on every collapsible group, outside the `lazy` gate (Strength and
+  Progress estimation get none: their numbers live in their lazy chunks). Your data in three tiers, the
+  checks behind the `diagnostics` switch. Extra features promoted to its own group; "App" split into
+  Units and Help & feedback. One plate unit. Keep screen on removed with its hook and `lib/wakeLock.ts`.
+- **0.40.2** One `why` sheet in place of `whyPlan` and `whyStuck`, the two sections as tabs, six entry
+  points repointed. Playbook keeps its own sheet: it runs the one-time update and carries actions.
+- **0.40.3** The exercise card's swap, machine, skip and note behind "More"; **Hurts stays in the open**
+  as the PB-7.4 safety path. The Meal-log backup pop-up deleted -- Home has owned the one nudge since
+  Story 38. Usual meals capped at two.
+- **0.40.4** Three real defects from the first WebKit run, among fifteen failures: the App group's stale
+  name, the export confirmation (withdrawn -- two controls reading "Back up now" must behave alike), and
+  Re-test losing the other unit.
+- **0.40.5** Optimization. `scripts/size-budget.mjs` counted one entry file, which is honest only while
+  the build emits one; it sums them all now and prints which. React, react-dom and Dexie in their own
+  chunk: a deploy re-downloads 71.6 KB instead of 173, and first load is 1.5 KB *lower*. Fifteen dead
+  CSS rules. One `mmss`.
+
+**Four plan items were dropped once the code contradicted them**, and are recorded in D-064 rather than
+quietly skipped: `BasisTag` is a label, not an explainer; "five doors into fix-the-plan" was two sheet
+kinds and three buttons; folding the calorie check into the goal sheet would have fixed a bug Story 37
+already fixed, across two subsystems whose state lives in different places; and the backup strip rested
+on the false premise that `homeSlot` lets backup displace coaching, when it already orders it last. S8
+(adherence into extras) was withdrawn too: extras are excluded from backups.
+
+Validation: typecheck, unit **1255/1255**, build exit 0. On the Mac 2026-12-30: **Chromium 200/200**,
+**WebKit 193 passed, 7 skipped** (all deliberate). `works offline after first load` passes on Chromium,
+the only project that can run it -- the check that matters for the vendor split.
+
+Budgets, no raise. Baseline measured on `story-39` itself, because the kickoff's table was stale
+(JS 173.6, CSS 15.8, lazy 28.7, precache 1115.7): **JS 171.5/177, CSS 15.5/16, largest lazy 28.5/30,
+precache 1110.3/1435**. Vite's 500 KB raw warning is gone, closing the item owed since Story 37.
+
+## Device verification - Story 40 (0.40.5, after deploy)
+
+- Settings shows **seven** groups, each with a live line beside its title; the line alone says what is inside.
+- Settings › Your data shows only Back up now, Restore and Bring in past data. Verify, history CSV, boot times and the storage lines appear only with Extra features › "Why isn't this moving?" on.
+- Settings › Units: height only. The top-left switch is the one kg/lb control.
+- Settings › Workout: no "Keep screen on". Re-test carries its own entry switch, starting at the gym's plate unit.
+- An exercise card mid-workout shows **More** and **Hurts** only; More opens swap, different machine, skip and note.
+- "Why this plan" and "Why isn't this moving?" open **one** sheet titled "Why", on the tab you came from.
+- Meal log shows no backup pop-up; Home still carries the backup line when one is due.
+- Home and Meal log still fit one screen with real data.
+- **Airplane mode, force-close, reopen**: the app loads and a meal can be logged. Two entry files are precached now instead of one.
+
 ## Device verification - Story 38 (0.37.6, 2026-12-26)
 
 14 of 17 checks confirmed on his phone. Passed: version 0.37.6; the backup export through the iOS

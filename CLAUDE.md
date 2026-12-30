@@ -44,7 +44,7 @@ Changing safety rules in `src/lib/targets.ts` · bumping backup `schemaVersion` 
 - `src/modules/qa-feedback/` never imports Philip code; its strings live in `ui/strings.ts`, its styles use `qa-` classes; wiring in `src/qaFeedback.config.ts`.
 
 ## Version
-`package.json` version = `0.<story>.<build>`. A new story starts at `.1`; a later build of the same story adds one. Bump `package.json` and `package-lock.json` in every story or fix batch that ships.
+`package.json` version = `0.<story>.<build>`, and it must never go backwards - the owner reads it in Settings to confirm a deploy landed. Where a story ships out of order (Story 42 shipped as 0.42.1 before Story 41 was built), the later story takes the next free number above it (Story 41 is 0.43.x). A new story starts at `.1`; a later build of the same story adds one. Bump `package.json` and `package-lock.json` in every story or fix batch that ships.
 
 ## Commands and test output (keep it small)
 Three gates (Story 42, D-065). Do not run gate C to check a single change.

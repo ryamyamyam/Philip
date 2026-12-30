@@ -210,7 +210,7 @@ success, while `exportBackupNow` already separates a cancel from a failure.
 - New AI features go through `services/foodAnalysis` (or a sibling), validation and a review step, and work without a key.
 - Zero cost: no backend beyond the owner's free Cloudflare Worker.
 
-## Story 42 (0.42.1, D-065) - "the checks, cut to the shortest"
+## Story 42 (0.42.1, D-065) - "the checks, cut to the shortest" - SHIPPED 2026-12-31, pushed `433b94b..31f98b5`
 
 The verification round was the slowest part of a story, and it was not the tests' fault. Measured on
 the Mac before any change: unit **6.9 s**, build **9.2 s** (of which `tsc -b` 7.6 s and `vite build`
@@ -289,3 +289,8 @@ Gate C at 5:04 is above the 2-3 minutes estimated when the story was planned; th
 worker count would scale the run, and it does not. **What is left, if it is ever worth another pass:**
 `fresh()`'s reload and two tour clicks across 123 tests x 2 projects, and the 25 `page.waitForTimeout`
 calls. Perhaps another minute, and it touches every spec - a worse trade than banking a green run.
+
+**Next story's version.** Story 41 is numbered **0.43.1 - 0.43.4**, not 0.41.x: Story 42 shipped as
+0.42.1, and the version at the bottom of Settings is how the owner confirms a deploy landed, so it
+must never go backwards. The ROADMAP keeps the story order; only the version has to stay monotonic.
+

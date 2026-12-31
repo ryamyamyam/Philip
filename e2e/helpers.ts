@@ -4,7 +4,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
  * Clean install. Philip's tour (T-010) shows on a fresh install; it is skipped here so specs that
  * aren't about the tour start on a plain Today. Pass `{ tour: true }` to keep it (tutorial.spec.ts).
  */
-export async function fresh(page: Page, opts: { tour?: boolean; at?: 'home' | 'meals'; extras?: boolean } = {}) {
+export async function install(page: Page, opts: { tour?: boolean; extras?: boolean } = {}) {
   await page.goto('./');
   await page.evaluate(async () => {
     await new Promise<void>((res) => {
@@ -19,6 +19,25 @@ export async function fresh(page: Page, opts: { tour?: boolean; at?: 'home' | 'm
   if (opts.extras !== false) await setExtras(page, true);
   if (opts.tour) return;
   await skipTour(page);
+}
+
+/**
+ * Clean install. Philip's tour (T-010) shows on a fresh install; it is skipped here so specs that
+ * aren't about the tour start on a plain Today. Pass `{ tour: true }` to keep it (tutorial.spec.ts).
+ *
+ * Story 42 (0.42.2, D-065): the `setup` project runs `install` once and saves the result as
+ * storageState with its IndexedDB, so an ordinary test opens the app already installed, with the tour
+ * skipped and the extras on. Only a test that needs a virgin app — the tour specs, and the ones that
+ * want the extras at their default — pays for the install, the reload and the two tour taps.
+ */
+export async function fresh(page: Page, opts: { tour?: boolean; at?: 'home' | 'meals'; extras?: boolean } = {}) {
+  if (opts.tour === true || opts.extras === false) {
+    await install(page, opts);
+  } else {
+    await page.goto('./');
+    await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+  }
+  if (opts.tour) return;
   // Story 5: the app opens on Home. Most specs are about the Meal log, so they start there.
   if ((opts.at ?? 'meals') === 'meals') await openMealLog(page);
 }

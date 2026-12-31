@@ -4,6 +4,9 @@ import { defineConfig, devices } from '@playwright/test';
  * Primary target is WebKit (closest to iPhone Safari): `npx playwright install webkit` once.
  * The chromium-mobile project exists for environments where WebKit isn't installed.
  */
+/** Written by the `setup` project; an installed app with its IndexedDB, reused by every test. */
+const SEEDED = 'playwright/.auth/installed.json';
+
 export default defineConfig({
   testDir: './e2e',
   timeout: 30_000,
@@ -31,12 +34,19 @@ export default defineConfig({
     timeout: 120_000,
   },
   projects: [
+    // Story 42 (0.42.2): installs the app once and saves it, IndexedDB included, for every project below.
+    { name: 'setup', testMatch: /seed\.setup\.ts/, use: { ...devices['iPhone 15'], serviceWorkers: 'block' } },
     // WebKit: page.route() misses fetches from service-worker-controlled pages, so mocked Gemini
     // calls leaked to the real API. Block the SW here; offline is covered in Chromium (and skipped on WebKit).
-    { name: 'webkit-iphone', use: { ...devices['iPhone 15'], serviceWorkers: 'block' } },
+    {
+      name: 'webkit-iphone',
+      use: { ...devices['iPhone 15'], serviceWorkers: 'block', storageState: SEEDED },
+      dependencies: ['setup'],
+    },
     {
       name: 'chromium-mobile',
-      use: { ...devices['Pixel 7'], viewport: { width: 375, height: 812 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
+      use: { ...devices['Pixel 7'], viewport: { width: 375, height: 812 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, storageState: SEEDED },
+      dependencies: ['setup'],
     },
   ],
 });

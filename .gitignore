@@ -13,3 +13,4 @@ Claude outputs/
 *.patch
 webkit-full.log
 .local-data/
+playwright/.auth

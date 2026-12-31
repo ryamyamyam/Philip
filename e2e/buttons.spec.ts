@@ -86,7 +86,6 @@ const toRoute = (hash: string, after?: (page: Page) => Promise<void>) => async (
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
   // Lazy screens: wait for their heading.
   await expect(page.getByRole('main').getByRole('heading').first()).toBeVisible();
-  await page.waitForLoadState('networkidle');
   if (after) await after(page);
 };
 
@@ -145,84 +144,78 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-const GROUPS: [string, string[]][] = [
-  ['food and progress', ['Home', 'Meal log', 'Progress', 'Progress › Strength', 'Progress › Goals', 'Progress › Progress estimation', 'Targets']],
-  ['settings and Philip', ['Settings', 'Talk to Philip']],
-  ['workout', ['Workout calendar', 'Workout plan', 'Workout preview', 'Workout session']],
-  ['sheets', ['Sheet: playbook', 'Sheet: Update goals', 'Sheet: Why this plan', 'Sheet: Review (type the numbers)']],
-];
-
-for (const [group, names] of GROUPS)
-test(`every enabled button works: ${group}`, async ({ page }) => {
+// Story 42 (0.42.2): one test per screen rather than four grouped tests. A suite cannot finish sooner
+// than its slowest test, and the 74-button workout session was that test; split, the screens spread
+// across the workers.
+for (const screen of SCREENS)
+test(`every enabled button works: ${screen.name}`, async ({ page }) => {
   await seedAll(page);
   const dead: string[] = [];
   let tapped = 0;
-  for (const screen of SCREENS.filter((x) => names.includes(x.name))) {
-    await screen.open(page);
-    const count = await screen.scope(page).getByRole('button').count();
-    console.log(`${screen.name}: ${count} buttons`);
-    // Story 42: the screen used to be re-opened before every button - a goto, a seed, a reload and a
-    // flat wait, 39 times on Settings and 74 in a session. It only has to be re-opened when the last
-    // tap actually left the screen somewhere else; `fingerprint` covers the hash, the DOM and the
-    // IndexedDB write count, so "nothing changed" means the state is still the one we opened with.
-    let dirty = false;
-    /** Taps the nth button and waits up to `window` ms for the page to change. */
-    const tap = async (n: number, window: number) => {
-      const btn = screen.scope(page).getByRole('button').nth(n);
-      const before = await fingerprint(page);
-      let side = false;
-      const onSide = () => (side = true);
-      page.on('filechooser', onSide);
-      page.on('download', onSide);
-      page.on('popup', onSide);
-      await btn.click({ timeout: 3000 }).catch(() => undefined);
-      // Story 34.1: wait for the screen to change rather than a flat 300 ms. A view that reads Dexie and
-      // then renders (the QA inbox lists) could take longer than that on a slower machine, and a button
-      // that had simply not finished opening was reported as dead.
-      for (let waited = 0; waited < window; waited += 100) {
-        await page.waitForTimeout(100);
-        if ((await fingerprint(page)) !== before) break;
-      }
-      page.off('filechooser', onSide);
-      page.off('download', onSide);
-      page.off('popup', onSide);
-      return side || (await fingerprint(page)) !== before;
-    };
-    for (let i = 0; i < count; i++) {
-      if (i > 0 && dirty) {
-        await screen.open(page);
-        dirty = false;
-      }
-      const btn = screen.scope(page).getByRole('button').nth(i);
-      if (!(await btn.count()) || !(await btn.isVisible()) || !(await btn.isEnabled())) continue;
-      // Hidden file inputs are driven by their own visible buttons (Choose photo, Import), crawled separately.
-      if (await btn.evaluate((el) => el instanceof HTMLInputElement && el.type === 'file')) continue;
-      const label = (
-        await btn.evaluate((el) => {
-          const by = el.getAttribute('aria-labelledby');
-          const named = el.getAttribute('aria-label') ?? (by ? document.getElementById(by)?.textContent : null) ?? el.textContent ?? '';
-          return named.trim() || el.getAttribute('title') || el.outerHTML.slice(0, 80);
-        })
-      ).replace(/\s+/g, ' ').trim().slice(0, 80);
-      const key = `${screen.name} › ${label}`;
-      tapped++;
-      let worked = await tap(i, 1200);
+  await screen.open(page);
+  const count = await screen.scope(page).getByRole('button').count();
+  console.log(`${screen.name}: ${count} buttons`);
+  // Story 42: the screen used to be re-opened before every button - a goto, a seed, a reload and a
+  // flat wait, 39 times on Settings and 74 in a session. It only has to be re-opened when the last
+  // tap actually left the screen somewhere else; `fingerprint` covers the hash, the DOM and the
+  // IndexedDB write count, so "nothing changed" means the state is still the one we opened with.
+  let dirty = false;
+  /** Taps the nth button and waits up to `window` ms for the page to change. */
+  const tap = async (n: number, window: number) => {
+    const btn = screen.scope(page).getByRole('button').nth(n);
+    const before = await fingerprint(page);
+    let side = false;
+    const onSide = () => (side = true);
+    page.on('filechooser', onSide);
+    page.on('download', onSide);
+    page.on('popup', onSide);
+    await btn.click({ timeout: 3000 }).catch(() => undefined);
+    // Story 34.1: wait for the screen to change rather than a flat 300 ms. A view that reads Dexie and
+    // then renders (the QA inbox lists) could take longer than that on a slower machine, and a button
+    // that had simply not finished opening was reported as dead.
+    for (let waited = 0; waited < window; waited += 100) {
+      await page.waitForTimeout(100);
+      if ((await fingerprint(page)) !== before) break;
+    }
+    page.off('filechooser', onSide);
+    page.off('download', onSide);
+    page.off('popup', onSide);
+    return side || (await fingerprint(page)) !== before;
+  };
+  for (let i = 0; i < count; i++) {
+    if (i > 0 && dirty) {
+      await screen.open(page);
+      dirty = false;
+    }
+    const btn = screen.scope(page).getByRole('button').nth(i);
+    if (!(await btn.count()) || !(await btn.isVisible()) || !(await btn.isEnabled())) continue;
+    // Hidden file inputs are driven by their own visible buttons (Choose photo, Import), crawled separately.
+    if (await btn.evaluate((el) => el instanceof HTMLInputElement && el.type === 'file')) continue;
+    const label = (
+      await btn.evaluate((el) => {
+        const by = el.getAttribute('aria-labelledby');
+        const named = el.getAttribute('aria-label') ?? (by ? document.getElementById(by)?.textContent : null) ?? el.textContent ?? '';
+        return named.trim() || el.getAttribute('title') || el.outerHTML.slice(0, 80);
+      })
+    ).replace(/\s+/g, ' ').trim().slice(0, 80);
+    const key = `${screen.name} \u203a ${label}`;
+    tapped++;
+    let worked = await tap(i, 1200);
+    dirty ||= worked;
+    // Story 42: a dead button is confirmed from a freshly opened screen with a longer window, rather
+    // than every button paying for the slowest one. "Set 3: mark done" was a Dexie write plus a
+    // re-render that outran 1500 ms under parallel load and passed on the suite retry - a retry that
+    // hides a race is worse than a red run.
+    if (!worked && !(key in ALLOW)) {
+      await screen.open(page);
+      dirty = false;
+      worked = await tap(i, 4000);
       dirty ||= worked;
-      // Story 42: a dead button is confirmed from a freshly opened screen with a longer window, rather
-      // than every button paying for the slowest one. "Set 3: mark done" was a Dexie write plus a
-      // re-render that outran 1500 ms under parallel load and passed on the suite retry - a retry that
-      // hides a race is worse than a red run.
-      if (!worked && !(key in ALLOW)) {
-        await screen.open(page);
-        dirty = false;
-        worked = await tap(i, 4000);
-        dirty ||= worked;
-        if (!worked) dead.push(key);
-      }
+      if (!worked) dead.push(key);
     }
   }
   console.log(`button crawl: ${tapped} buttons tapped`);
   expect(dead, `dead buttons:\n${dead.join('\n')}`).toEqual([]);
-  expect(tapped).toBeGreaterThan(5);
+  if (count > 0) expect(tapped).toBeGreaterThan(0);
   for (const [k, why] of Object.entries(ALLOW)) expect(why.length, `ALLOW entry needs a reason: ${k}`).toBeGreaterThan(10);
 });

@@ -1307,3 +1307,39 @@ Gate C at 5:04 is above the 2-3 minutes estimated when the story was planned; th
 worker count would scale the run, and it does not. **What is left, if it is ever worth another pass:**
 `fresh()`'s reload and two tour clicks across 123 tests x 2 projects, and the 25 `page.waitForTimeout`
 calls. Perhaps another minute, and it touches every spec - a worse trade than banking a green run.
+
+## 0.42.2 - the second cut (2026-12-31)
+
+Gate C **5:04 -> 4:14**, 423 passed, 7 skipped, and cpu 128 % -> 151 %, so the work did spread rather
+than queue. Four changes, in the order they paid:
+
+1. **The app is installed once, not 240 times.** Playwright's `storageState` has carried IndexedDB
+   since 1.51 and this repo is on 1.63, so a new `setup` project runs `install()` - delete the
+   database, reload, skip the tour, switch the extras on - and saves the result. Every other test
+   opens an app that is already installed. Only `tutorial.spec.ts` (`tour: true`) and the
+   `extras: false` specs still pay for the real thing, which is what `helpers.ts` now splits
+   `install()` out of `fresh()` for.
+2. **One crawl test per screen** instead of four grouped ones (201 -> 216 tests a project). A suite
+   cannot finish sooner than its slowest test, and the 74-button workout session was that test.
+3. **`networkidle` deleted** from the crawl's screen open; the heading assertion above it was already
+   the real signal, and Playwright's own guidance is not to wait on network silence.
+4. **The fixed waits were examined and mostly kept.** Of the 25 `page.waitForTimeout` calls, the
+   press-and-hold durations (600 ms, 1200 ms), the typing-step debounce (1100 ms), the autosave before
+   a reload, the perf idle window and the "assert nothing was sent" pauses are all load-bearing:
+   removing them removes behaviour, not waiting. Only the redundant one went. **This corrects the
+   0.42.1 note** that listed all 25 as a lever.
+
+**One flake, fixed at the source.** `story11.spec.ts`'s `setKey` waited for the transient "Gemini
+settings saved." toast, which `Toast.tsx:22` clears after 3 s - a stalled worker sees nothing. It now
+polls for the stored key instead, which cannot expire. **A known class remains:** 24 assertions across
+the suite wait on `getByRole('status')` toasts, and each is the same race. They are not rewritten
+blind; each needs its own substitute for what the toast announces, and they get fixed as they surface.
+
+**Still not done:** trimming Chromium to the six areas only it can cover (offline, the CDP perf
+budgets, two clipboard paths, two synthetic swipes, the CSV download event). That would roughly halve
+the suite, but it is a coverage decision, not an optimisation - Story 34.1's twelve Chromium failures
+included four real app defects, and Story 40's WebKit run caught three Chromium had passed.
+
+**Confirmed green (2026-12-31): `npm run verify` 4:12, 424 passed, 7 skipped, 0 flaky, 0 failed.**
+Story 42 end to end: the round that was about ten minutes and a re-run is **4:12**, and the
+per-sub-version gate is 23.7 s.

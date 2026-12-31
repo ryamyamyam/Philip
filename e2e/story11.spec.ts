@@ -36,7 +36,25 @@ async function setKey(page: Page) {
   await openSettings(page);
   await page.getByRole('textbox', { name: 'Gemini API key' }).fill('test-key-123');
   await page.getByRole('region', { name: 'Gemini key on this phone' }).getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Gemini settings saved.' })).toBeVisible();
+  // Story 42 (0.42.2): the toast clears itself after 3 s (`Toast.tsx:22`), so a worker that stalls
+  // between the click and the assertion sees nothing and the test is "flaky". Assert the thing the
+  // toast is announcing - the key is stored - which cannot expire.
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const db: IDBDatabase = await new Promise((res) => {
+          const r = indexedDB.open('philip');
+          r.onsuccess = () => res(r.result);
+        });
+        const got = await new Promise<{ geminiKey?: string | null } | undefined>((res) => {
+          const q = db.transaction('profile').objectStore('profile').get('me');
+          q.onsuccess = () => res(q.result);
+        });
+        db.close();
+        return got?.geminiKey ?? null;
+      }),
+    )
+    .toBe('test-key-123');
 }
 
 /** Program set up and cycle 1 started on 2 Nov at 73 kg (Philip's goal: 74 kg). */

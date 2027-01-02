@@ -1344,7 +1344,7 @@ included four real app defects, and Story 40's WebKit run caught three Chromium 
 Story 42 end to end: the round that was about ten minutes and a re-run is **4:12**, and the
 per-sub-version gate is 23.7 s.
 
-## D-066 - 0.42.3 fix: the training max tracks measured strength (PB-9.2 update, PB-4.12 update, PB-4.17, PB-4.18)
+## D-066 - 0.42.3 fix: the training max tracks measured strength (PB-9.2, PB-4.12 and PB-4.9 updates, PB-4.17, PB-4.18)
 
 **Problem (owner, 2027-01-02).** "I don't get why the system isn't assigning me heavier, or at least weights
 matching my PR." His backup showed squat and bench held at 140 / 92.5 when cycle 3 started on Dec 26, after a
@@ -1406,14 +1406,34 @@ reps left, so it did not measure his max.
    set at or near failure ordered as easy, then a miss, then the PB-4.13 cut. A detraining model would be a
    guess where his own logs are a measurement. RDL and OHP TMs (104, 52) already imply his old bests.
 
+7. **PB-4.9 update: side delts and upper chest get the sets Focus promised.** (Owner, 2027-01-02: "check if
+   Philip is on track with ensuring I get enough from delts and upper chest".) His focus has shoulders and upper
+   chest on Grow more since cycle 2 week 2, yet he logged 3 to 9 lateral-raise sets a week (Nov 9 to Dec 28) and
+   did every set that was planned: the plan itself was light. **Causes:** (a) the overhead press counted in full
+   toward "shoulders", whose pool is all lateral raises, so four press sets stood in for side-delt work and the
+   Block C plan stopped at 10 raise sets on 2 days; (b) the planner counted main-lift hard sets on the full
+   table, while a block's first cycle runs the phase-in table, where most main sets are ordered at 5+ left.
+   **Fix:** the press counts half (`PB_FOCUS.pressShare`, in the planner, `countWeek` and `hardWeek`); plans are
+   counted on the phase-in table; `FocusSetting.planner` (2) marks which planner made a plan, and a focus from
+   planner 1 is marked `replan` with its own line in Settings (Open Focus and confirm). Nothing re-plans his
+   menu by itself. **His plan after a confirm** (70 min, 4 days): 13 to 14 lateral-raise sets a week on 3 days,
+   and 14 upper-chest sets on 3 days, with incline work straight after bench on bench day (his day order already
+   does that), every day inside 70 min. Upper chest was already on target in the Block C plan (14), and he did
+   9 of it by Dec 30 with the Wednesday incline press still to come. Story 21's "5 days x 60 min meets every
+   aim" no longer holds for a five-muscle Grow more plan (B and D fall short on time); it does at 65 min, and
+   the test says so. The single cable-raise pain on Dec 17 did not repeat (Dec 23 was logged "easy"), so the
+   pool is unchanged and PB-7.4's pain line still covers it.
+
 **Owner approval needed.** PB-9.2 was owner-approved on 2026-12-01; decision 1 refines it, and decision 2 is a
 new coaching rule. Both are in a draft PR for his review. **Not changed:** `schemaVersion`, Dexie versions,
 dependencies, `lib/targets.ts`, the Worker. `breakRepo` re-entry rows still write no bank (left as it was:
 a reset is meant to start over; worth a look).
 
 **Verification (cloud clone, `npm ci` on the owner's yes, 2027-01-02).** `npm run typecheck` clean; unit
-**1285 / 1285** (24 new in `src/lib/training/d066.test.ts` and `src/db/d066.test.ts`); `npm run build` and
-`npm run size` pass (initial JS 171.6 / 177, CSS 15.5 / 16, largest lazy 28.6 / 30, precache 1113.8 / 1435).
+**1293 / 1293** (32 new in `src/lib/training/d066.test.ts`, `src/lib/training/d066focus.test.ts` and
+`src/db/d066.test.ts`; Story 21's two 60-minute tests moved to 65 and the Story 39 round trip carries `planner`);
+`npm run build` and `npm run size` pass (initial JS 171.6 / 177, CSS 15.5 / 16, largest lazy 28.6 / 30,
+precache 1114.2 / 1435).
 **Not run:** e2e - Playwright's browser download is not reachable from the cloud sandbox. Gate B/C
 (`npm run verify:smoke`, then `npm run verify`) on the Mac before merge; `story25.spec.ts` and
 `story29.spec.ts` cover the reps-left ask in Block A, where nothing changes.

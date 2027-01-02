@@ -345,6 +345,13 @@ export const PB_BREAK = {
  * once a slot has `maxSlotSets`; `maxPerSession` hard sets a muscle a session; Maintain raised to its floor.
  */
 export const PB_FOCUS = {
+  /**
+   * D-066 (PB-4.9 update): the overhead press counts half a set toward shoulders. "Shoulders" here is the side
+   * delt (every exercise in its pool is a lateral raise); pressing trains mostly the front delt, so counting the
+   * press in full let four OHP sets stand in for side-delt work the plan never added. Fractional counting of
+   * indirect work is `research` (Pelland et al. 2024, the half-set count); squat, bench and RDL stay whole.
+   */
+  pressShare: 0.5,
   growMore: { min: 14, max: 18, minDays: 2 },
   grow: { min: 10, max: 12 },
   maintain: { min: 4, max: 6 },

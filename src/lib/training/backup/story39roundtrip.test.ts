@@ -173,7 +173,7 @@ const gym = allOf<Gym>({ id: 'made-up-gym', name: 'A Made-Up Gym', plateUnit: 'l
 const machine = allOf<Machine>({ id: 'made-up-machine', name: 'A Made-Up Machine', gymIds: ['made-up-gym'], exerciseIds: ['made-up-exercise'], ratios: { 'made-up-exercise': 1.2 }, photo: true, createdAt: 1_000_000 });
 const focusSlot = allOf<FocusSlot>({ muscle: 'lats', kind: 'added', sets: 4, was: 'midBack', setsWas: 3, pick: 'made-up-exercise', swaps: ['made-up-a', 'made-up-b'], more: ['made-up-c'], repMin: 8, repMax: 12 });
 // Levels name the split groups, so `migrateFocus` has nothing to rewrite and the round trip is the reader's own work.
-const focus = allOf<FocusSetting>({ levels: { lats: 'more', midBack: 'grow' }, from: { cycle: 3, week: 2 }, slots: { 'D1-C1-C': focusSlot }, setAt: 1_000_000, replan: true });
+const focus = allOf<FocusSetting>({ levels: { lats: 'more', midBack: 'grow' }, from: { cycle: 3, week: 2 }, slots: { 'D1-C1-C': focusSlot }, setAt: 1_000_000, replan: true, planner: 2 });
 
 const pr = allOf<LoggedPr>({ id: 'made-up-pr', date: '2001-02-03', lift: 'squat', kg: 11.5, reps: 3, oneRmKg: 12.6, createdAt: 1_000_000 });
 

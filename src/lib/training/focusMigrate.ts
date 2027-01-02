@@ -4,7 +4,7 @@
  * and on a backup restore; the eager registry then reads the new shape.
  */
 import { db, type PhilipDB } from '../../db/db';
-import type { FocusLevel, FocusLevels, FocusSetting, FocusSlot, Muscle } from './focusSlots';
+import { FOCUS_PLANNER, type FocusLevel, type FocusLevels, type FocusSetting, type FocusSlot, type Muscle } from './focusSlots';
 
 const VPULL = /pull-?up|pulldown|chin-up|high-row/;
 
@@ -20,7 +20,11 @@ export function migrateFocus(f: FocusSetting | null | undefined): FocusSetting |
   // Story 24: upper-chest slots use the low-to-high cable fly (the chest-height fly trains mid chest).
   const fly = (id: string) => (id === 'cable-fly' ? 'low-to-high-cable-fly' : id);
   const flyIn = (s: FocusSlot) => s.muscle === 'upperChest' && [s.pick, ...(s.swaps ?? []), ...(s.more ?? [])].includes('cable-fly');
-  if (!('back' in lv) && !Object.values(f.slots).some((s) => old(s.muscle) || old(s.was) || flyIn(s))) return f;
+  if (!('back' in lv) && !Object.values(f.slots).some((s) => old(s.muscle) || old(s.was) || flyIn(s))) {
+    // D-066: a plan made before the press counted half for shoulders is asked to be re-planned (once).
+    const planned = Object.values(f.levels).some((l) => l && l !== 'grow');
+    return planned && !f.replan && (f.planner ?? 1) < FOCUS_PLANNER ? { ...f, replan: true } : f;
+  }
   const { back, ...rest } = lv;
   const levels = rest as FocusLevels;
   if (back) {

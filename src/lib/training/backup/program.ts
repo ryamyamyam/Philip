@@ -136,7 +136,7 @@ export function focus(x: unknown, path: string): FocusSetting {
     };
     if ((kind === 'moved' || kind === 'added') && slots[k]!.swaps!.length !== 2) fail(q, 'swaps');
   }
-  const out: FocusSetting = { levels, from: { cycle: num(from, 'cycle', `${path}.from`, 1, 10000), week: int(from, 'week', [1, 2, 3, 4] as const, `${path}.from`) }, slots, setAt: num(o, 'setAt', path), ...(o.replan === true ? { replan: true } : {}) };
+  const out: FocusSetting = { levels, from: { cycle: num(from, 'cycle', `${path}.from`, 1, 10000), week: int(from, 'week', [1, 2, 3, 4] as const, `${path}.from`) }, slots, setAt: num(o, 'setAt', path), ...(o.replan === true ? { replan: true } : {}), ...(o.planner != null ? { planner: num(o, 'planner', path, 1, 100) } : {}) };
   return migrateFocus(out) ?? out;
 }
 

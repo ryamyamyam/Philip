@@ -24,6 +24,6 @@ it('renders are checked in as a whole set or not at all', () => {
   const front = __BODY_RENDERS__.filter((f) => !f.startsWith('body-side-'));
   const side = __BODY_RENDERS__.filter((f) => f.startsWith('body-side-'));
   if (front.length) expect(front).toEqual(files);
-  // D-067: the profile set, for the side view, covers the same grid.
+  // D-068: the profile set, for the side view, covers the same grid.
   if (side.length) expect(side).toEqual(files.map((f) => f.replace(/^body-/, 'body-side-')));
 });

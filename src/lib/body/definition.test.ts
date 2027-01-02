@@ -1,4 +1,4 @@
-/** D-067: the definition layer follows body fat, and its lines sit on the torso of every render. */
+/** D-068: the definition layer follows body fat, and its lines sit on the torso of every render. */
 import { describe, expect, it } from 'vitest';
 import { blendLimbs, blendSide, definitionOf, definitionShapes, frontPoint, sideShapes, type DefGroup } from './definition';
 import { RENDER_LIMBS, RENDER_SIDE, LIMB_Y, SIDE_Y } from './renderLimbs';

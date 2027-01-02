@@ -6,7 +6,7 @@
  * (public/body, `renderPick`) and has loaded; until then, or when it is missing or fails, it is the 0.36.4
  * schematic. SVG attributes only, so nothing is added to the stylesheet budget. Lazy.
  *
- * 0.42.5 fix (D-067, owner 2027-01-02): the clay is tone-mapped to a light skin, and `Definition` draws abs, muscle
+ * 0.42.5 fix (D-068, owner 2027-01-02): the clay is tone-mapped to a light skin, and `Definition` draws abs, muscle
  * lines and fat folds over the render from the body fat % itself (`lib/body/definition.ts`), so two body
  * fat levels that pick the same render still read apart.
  */
@@ -117,7 +117,7 @@ interface Fx {
 }
 
 /**
- * D-067: the lines and lights over a loaded render, each group as strong as the body fat % says. Drawn
+ * D-068: the lines and lights over a loaded render, each group as strong as the body fat % says. Drawn
  * only over a render: the schematic has no anatomy to sit on.
  */
 function Definition({ n, r, shape, limbs, profile, fx }: { n: BodyNumbers; r: BodyReadings; shape: RingSet; limbs: LimbSet | undefined; profile: Edges | null; fx: Fx }) {
@@ -147,7 +147,7 @@ type Loaded = Record<string, 'ok' | 'failed'>;
 function Mannequin({ n, r, tone, rings, side, cm, fx, onReady }: { n: BodyNumbers; r: BodyReadings; tone: string; rings: boolean; side: boolean; cm: Cm; fx: Fx; onReady?: (v: boolean) => void }) {
   const [loaded, setLoaded] = useState<Loaded>({});
   const front = renderPick(n, r);
-  // D-067: the side view uses the profile render of the same build (body-side-...).
+  // D-068: the side view uses the profile render of the same build (body-side-...).
   const view = (f: string) => (side ? f.replace(/^body-/, 'body-side-') : f);
   const base = view(front.base);
   const blend = front.blend ? { ...front.blend, file: view(front.blend.file) } : null;
@@ -370,7 +370,7 @@ export default function BodyFigure() {
   const goalState = useGoalState();
   const entries = useWeightEntries();
   const [rings, setRings] = useState(false);
-  // D-067: 0 is where he is now, 100 is the goal; in between, the Now figure morphs along the way.
+  // D-068: 0 is where he is now, 100 is the goal; in between, the Now figure morphs along the way.
   const [toward, setToward] = useState(0);
   const [side, setSide] = useState(false);
   const [exploring, setExploring] = useState(false);

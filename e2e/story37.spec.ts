@@ -122,7 +122,7 @@ test.describe('the mannequin', () => {
     await expect(svg).toHaveAttribute('viewBox', '0 0 215 215');
   });
 
-  test('draws abs and muscle lines over the render, more of them when leaner (D-067)', async ({ page }) => {
+  test('draws abs and muscle lines over the render, more of them when leaner (D-068)', async ({ page }) => {
     const errors: string[] = [];
     page.on('console', (m) => m.type() === 'error' && /svg|attribute|filter/i.test(m.text()) && errors.push(m.text()));
     await fresh(page, { at: 'home' });

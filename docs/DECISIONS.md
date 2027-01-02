@@ -1469,7 +1469,26 @@ Los Angeles, Chicago, New York, Taipei, Kiritimati and UTC. No user-facing behav
 (`npm run verify:smoke`, then `npm run verify`) on the Mac before merge; `story25.spec.ts` and
 `story29.spec.ts` cover the reps-left ask in Block A, where nothing changes.
 
-## D-067 - 0.42.5 fix: the body figure shows body fat (owner, 2027-01-02)
+
+## D-067 - 0.42.4: the app icon is Philip (Flex)
+
+**Decision (owner, 2027-01-02).** The orange P-and-ring icon is replaced by Philip himself: the `flex` pose from
+`philip-portraits.png`, unscaled, on the deck slate (`--color-deck`) with faint scanlines and a mint
+(`--color-dialog-speaker`) spotlight ringed in label teal (`--color-label`). Ryan picked it from three options
+(Flex, a mint P with Philip, and a name-plate lockup).
+
+- Masters: `docs/brand/philip-icon-master-128.png` (128 x 128, one art pixel per icon pixel) and
+  `docs/brand/philip-icon-maskable-master-160.png` (the same art with 16 px of slate around it, bottom-aligned,
+  so Android's round crop keeps the head and fist).
+- `icon-512.png` is the master at 4x, pixel-exact; `icon-192.png`, `apple-touch-icon.png` (180) and the 64 px
+  PNG inside `favicon.svg` are smooth downscales of the 8x master, since 1.5x and 1.4x can't stay pixel-exact.
+  All are palette PNGs (41 to 96 colours).
+- The manifest's maskable entry is now `icon-maskable-480.png` (the 160 master at 3x) instead of reusing
+  `icon-512.png`.
+- `scripts/make-icons.mjs` no longer matches the icons and says not to run it.
+- Size: precached public files grow from about 7.5 KB to about 25 KB (icon-192, apple-touch-icon, favicon.svg);
+  far under the 1435 KB precache limit. Run `npm run size` to confirm.
+## D-068 - 0.42.5 fix: the body figure shows body fat (owner, 2027-01-02)
 
 **Why.** The owner: the figure "seems quite similar between different body fats", and asked for abs, muscle
 lines and a white skin tone. The cause is the grid: `renderPick` picks one of 16 renders by FFMI and FMI, so

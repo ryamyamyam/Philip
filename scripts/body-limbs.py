@@ -1,5 +1,5 @@
 """
-D-067 (0.42.5): measures the arms and legs on each body render (public/body/*.webp) and writes
+D-068 (0.42.5): measures the arms and legs on each body render (public/body/*.webp) and writes
 src/lib/body/renderLimbs.ts, so the definition layer can draw arm and leg lines inside each render's own
 limbs. Build-time only, like scripts/body-renders.py; run it after the renders change.
 

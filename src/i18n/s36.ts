@@ -15,7 +15,7 @@ export const s36Strings = {
   'fig.now': 'Now · {kg} kg · {bf} %',
   'fig.goal': 'Goal · {kg} kg · {bf} %',
   'fig.rings': 'Show measurement rings',
-  // D-067: the slider between now and the goal.
+  // D-068: the slider between now and the goal.
   'fig.slide': 'Slide from now to your goal',
   'fig.between': 'On the way · {kg} kg · {bf} %',
   'fig.atGoal': 'At your goal · {kg} kg · {bf} %',

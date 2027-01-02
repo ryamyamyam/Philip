@@ -1,5 +1,5 @@
 /**
- * 0.42.5 fix (D-067, owner 2027-01-02): muscle definition and fat softness drawn over the clay renders, so body fat
+ * 0.42.5 fix (D-068, owner 2027-01-02): muscle definition and fat softness drawn over the clay renders, so body fat
  * reads at a glance. The 16 renders sit on a 4 x 4 grid, so 12 % and 16 % at the same lean mass often pick
  * the same one. This layer follows body fat continuously instead: abs, the lines beside and between them,
  * the pec line, serratus and V-lines fade in as he gets leaner, and a belly fold, love-handle crease and

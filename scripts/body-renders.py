@@ -4,7 +4,7 @@ ring positions measured on each (src/lib/body/renderRings.ts). Checklist: docs/B
 
     blender -b --python-exit-code 1 -P scripts/body-renders.py -- [--only l19-f04 ...] [--samples 96] [--out DIR] [--view side]
 
-D-067: `--view side` renders the same 16 bodies in profile (body-side-l{ffmi}-f{fmi}.webp), facing right, for
+D-068: `--view side` renders the same 16 bodies in profile (body-side-l{ffmi}-f{fmi}.webp), facing right, for
 the side view; it leaves renderRings.ts alone. Also runs under the `bpy` module from PyPI (same version) with
 MPFB's source folder installed as a user extension.
 

@@ -5,7 +5,7 @@
  */
 import type { CycleRecord, TmRecord, WorkoutSession } from '../../db/types';
 import { DAY_LIFT, LIFTS, nextTm, nextTmBanked, ratedOrders, stepShare, type CycleOutcome, type LiftId, type LoggedMainSet, type StepShare, type TmReason } from './program';
-import { cycleOutcomes, tmsForCycle } from './progress';
+import { bankFor, cycleOutcomes, tmsForCycle } from './progress';
 import { stepsAfterSkip } from './deload';
 
 export interface Progression {
@@ -28,17 +28,8 @@ export interface Progression {
  * Story 20 (PB-9.2): after "Skip the deload" only the lifts in `deloadCall.stepLifts` (their + sets since
  * coming back hit) get the usual step; the others repeat their TM (reason 'cycle'). Appended, never edited.
  */
-/** Story 37: the bank the newest row for this lift carries (rows written before Story 37 carry none). */
-export function bankFor(tmHistory: readonly TmRecord[], lift: LiftId, cycle: number): number {
-  // Story 38: bounded by `effectiveCycle` and tie-broken on `id`, exactly as `tmsForCycle` reads the weight.
-  // Read by `createdAt` alone, the bank could come from a later cycle than the training max beside it.
-  let best: TmRecord | undefined;
-  for (const r of tmHistory) {
-    if (r.lift !== lift || r.effectiveCycle > cycle) continue;
-    if (!best || r.createdAt > best.createdAt || (r.createdAt === best.createdAt && (r.id ?? 0) > (best.id ?? 0))) best = r;
-  }
-  return best?.bankKg ?? 0;
-}
+/** Story 37: the bank the newest row for this lift carries. D-066: lives in `progress.ts` beside `tmsForCycle`. */
+export { bankFor };
 
 /** The cycle's deciding main-lift sets for one lift, for `stepShare`. */
 function decidingSets(sessions: readonly WorkoutSession[], cycle: number, lift: LiftId): LoggedMainSet[] {

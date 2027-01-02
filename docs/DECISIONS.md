@@ -1343,3 +1343,63 @@ included four real app defects, and Story 40's WebKit run caught three Chromium 
 **Confirmed green (2026-12-31): `npm run verify` 4:12, 424 passed, 7 skipped, 0 flaky, 0 failed.**
 Story 42 end to end: the round that was about ten minutes and a re-run is **4:12**, and the
 per-sub-version gate is 23.7 s.
+
+## D-066 - 0.42.3 fix: the training max tracks measured strength
+
+**Problem (owner, 2027-01-02).** "I don't get why the system isn't assigning me heavier, or at least weights
+matching my PR." His backup showed squat and bench held at 140 / 92.5 when cycle 3 started on Dec 26, after a
+cycle 2 he finished with every rep (squat 105 x 6 at 2 left, bench 72.5 x 6 at 4 left on Dec 20-21).
+
+**Causes, from his backup and the code.**
+
+1. **The skipped deload held them (PB-9.2).** He was away Dec 10-14 and took "Skip the deload". On skip, only
+   the lifts whose deciding sets *since the break* hit get the step (`stepLiftsSince`). In Block B the deciding
+   set is the rated last set, and `cycleOutcome` calls a stretch a hit only with 2 of them. With one session per
+   lift left before the deload, squat and bench read `unrated` - too few sets to rate on their own, not a miss -
+   and repeated their TM. Only RDL (two sessions after the break) stepped. Replaying his backup through
+   `progressionFor` reproduces the stored rows exactly.
+2. **Nothing could raise a TM but the cycle step.** The day review only proposed cuts ("you struggled", "you
+   missed"); an "easy" flag got a note. The only ways up were the PB-4.15 step (about 2.5 % a cycle) and
+   Settings > Re-test. A TM set low, or held, stayed low however he lifted.
+3. **Smaller, found on the way:** `applyReview`, `applyCoachProposals` and the log-delete undo wrote TM rows
+   without `bankKg`, and `bankFor` reads the newest row, so any of them emptied the bank Story 38 protects.
+
+**What his own logs say.** His measured sets in Phillip (his logged RIR, PB-8.1 with fatigue) top out near
+squat 147 and bench 100 (Dec 28-30). 90 % of those is about 132 / 90: his TMs are already at or a little above
+what he has shown Phillip. The gap he feels is to his imported PRs (squat 160 in June, bench 110 in July 2026),
+which are five to six months old, before the move and two breaks. Cycle 3 week 1 is also the phase-in week
+(top set at 4 left), which is light by design. The calibration set on Dec 28 and Dec 30 was logged at 5 and 3
+reps left, so it did not measure his max.
+
+**Decisions.**
+
+1. **PB-9.2 update.** After a skipped deload, a lift steps when its deciding sets since the break hit, *or* when
+   they are `unrated` (at least one done at full reps, too few to rate alone) *and* the whole cycle hit. A miss
+   or pain after the break, or anywhere in the cycle, still holds it, and a lift with nothing logged since the
+   break still holds. For his cycle 2 that gives squat 142.5 (bank 1.0) and bench 92.5 with 2.3 kg banked toward
+   its next step; OHP still holds (5 of 7 on Dec 17). Rows already written are not rewritten (tmHistory is
+   append-only); his next cycle start uses the new rule.
+2. **PB-4.17 (new): measured sets can raise the TM, on his OK.** After a session, the day review proposes a
+   higher TM when two sessions in the last 42 days (after the latest break) support it. Evidence is only what he
+   measured: sets with his logged RIR, read with `e1rmLogged` ("5+" as the floor it is), and a + set he beat
+   without an answer, read as taken to failure. Sets without his answer are left out on purpose: an estimate
+   from the order returns the TM it was built from. The proposal is 90 % (`PB_WAVE.tmShare`) of the *weaker* of
+   his two best sessions, rounded down, at most 5 % above the TM, and only when that is a full 2.5 kg step. It
+   never fires on a day he missed or flagged a struggle, needs the reviewed session to carry evidence itself,
+   and is applied as an `adjust` row (so deleting the log undoes it).
+3. **Imported history and entered PRs are not evidence.** A best from months ago says nothing about today, and
+   the brief for this fix asked for no jump from an old PR alone. They stay on the record chart as context.
+4. **Every TM row keeps the bank.** `bankFor` moved to `progress.ts` beside `tmsForCycle` (re-exported from
+   `nextCycle.ts`) so the data layer can read it without the briefing code; review, coach and undo rows carry it.
+
+**Owner approval needed.** PB-9.2 was owner-approved on 2026-12-01; decision 1 refines it, and decision 2 is a
+new coaching rule. Both are in a draft PR for his review. **Not changed:** `schemaVersion`, Dexie versions,
+dependencies, `lib/targets.ts`, the Worker. `breakRepo` re-entry rows still write no bank (left as it was:
+a reset is meant to start over; worth a look).
+
+**Verification.** 20 new unit tests (`src/lib/training/d066.test.ts`). In the cloud clone without
+`node_modules` (installing needs the owner's yes), the pure training and playbook test files ran under Node's
+type stripping with a small vitest stand-in: 20/20 new, and no change in the existing files' results against
+`main`. The pure modules and `repo.ts` typecheck with the global `tsc`. Gates A-C (`Finish.tsx` typecheck,
+the full unit suite, e2e) are still to run on the Mac.
+

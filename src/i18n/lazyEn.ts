@@ -431,6 +431,7 @@ export const lazyStrings = {
   'dayReview.propose': 'For the rest of this cycle I’d change:',
   'dayReview.tmFlag': '{lift}: training max {from} → {to} (you struggled today)',
   'dayReview.tmMiss': '{lift}: training max {from} → {to} (you missed the top set)',
+  'dayReview.tmStrong': '{lift}: training max {from} → {to} (your logged sets say you are stronger than it thinks)',
   'dayReview.rest': '+{s} s rest on every work set',
   'dayReview.ok': 'OK, apply',
   'dayReview.no': 'Not now',

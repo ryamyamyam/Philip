@@ -376,7 +376,8 @@ export function parseCoachReply(raw: unknown): CoachReply | null {
 /* ---------------- End-of-day review ---------------- */
 
 export type ReviewItem =
-  | { kind: 'tm'; lift: LiftId; factor: number; why: 'flag' | 'miss' }
+  /** D-066 (PB-4.17): 'strong' = his measured sets support a higher TM (`factor` > 1). */
+  | { kind: 'tm'; lift: LiftId; factor: number; why: 'flag' | 'miss' | 'strong' }
   | { kind: 'rest'; extraSec: number }
   | { kind: 'note'; note: 'strong' | 'accessoryHold' | 'pain' }
   /** Story 16 §3.4: a note asked for a lighter/heavier next order (pushback flow, PB-8.4). */
@@ -394,13 +395,15 @@ export interface ReviewContext {
   pushback?: (exerciseId: string, direction: 'heavy' | 'light') => { fromKg: number; kg: number; corrected: boolean } | null;
   /** The first approved swap for an exercise's slot today, or null. */
   swapFor?: (exerciseId: string) => { day: Day; slot: Slot; to: string } | null;
+  /** D-066 (PB-4.17): the higher TM his measured sets support for this lift, or null (`lib/training/tmEvidence`). */
+  tmRaise?: (lift: LiftId) => { fromKg: number; toKg: number } | null;
 }
 
 /**
  * What Philip proposes for the rest of the cycle after today. Changes apply only on OK. Story 16: the
  * notes' items come from `lib/playbook/notes.ts#reviewDay` (kept out of this eager module).
  */
-export function reviewSession(session: WorkoutSession): ReviewItem[] {
+export function reviewSession(session: WorkoutSession, ctx: Pick<ReviewContext, 'tmRaise'> = {}): ReviewItem[] {
   const items: ReviewItem[] = [];
   const main = session.exercises.find((e) => e.slot === 'main');
   const lift = main ? liftOf(main.exerciseId) : null;
@@ -412,8 +415,11 @@ export function reviewSession(session: WorkoutSession): ReviewItem[] {
       const p = main.prescription.find((x) => x.order === a.order);
       return p && isKeySet(p.kind) && a.done && a.reps !== null && a.reps < p.repMin;
     });
+    const raise = f.includes('heavy') || f.includes('breath') || missed ? null : (ctx.tmRaise?.(lift) ?? null);
     if (f.includes('heavy') || f.includes('breath')) items.push({ kind: 'tm', lift, factor: 0.95, why: 'flag' });
     else if (missed) items.push({ kind: 'tm', lift, factor: 0.95, why: 'miss' });
+    // D-066 (PB-4.17): measured sets that support a higher TM are proposed, not left to the slow cycle step.
+    else if (raise && raise.toKg > raise.fromKg) items.push({ kind: 'tm', lift, factor: raise.toKg / raise.fromKg, why: 'strong' });
     else if (f.includes('easy')) items.push({ kind: 'note', note: 'strong' });
   }
   // Story 27 (OBS-5A88D2): "I need more time" when rest ran out tells Philip the rest is too short.

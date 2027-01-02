@@ -41,7 +41,8 @@ describe('G-A3: one mistyped weigh-in does not lead the trend', () => {
 });
 
 describe('G-A1: a new goal is judged from its own start', () => {
-  const cycleStart = Date.UTC(2001, 1, 1);
+  // Local midnight, as the app stores a cycle start: `Date.UTC` was Jan 31 on any clock west of Greenwich.
+  const cycleStart = new Date(2001, 1, 1).getTime();
 
   it('counts from the goal start when the goal was set later in the cycle', () => {
     // A 4-week goal ending 2001-03-29 started 2001-03-01, three weeks into a cycle that began 1 Feb.

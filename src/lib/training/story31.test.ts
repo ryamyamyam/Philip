@@ -146,9 +146,10 @@ describe('Story 31.2: the record follows earned training-max steps', () => {
   });
   it('tmStepsFor keeps only cycle rows that went up', () => {
     const rows = [
-      { lift: 'rdl' as const, tmKg: 99, reason: 'setup' as const, effectiveCycle: 1, createdAt: Date.UTC(2026, 10, 7) },
-      { lift: 'rdl' as const, tmKg: 104, reason: 'cycle' as const, effectiveCycle: 2, createdAt: Date.UTC(2026, 11, 1, 6) },
-      { lift: 'rdl' as const, tmKg: 104, reason: 'unrated' as const, effectiveCycle: 3, createdAt: Date.UTC(2026, 11, 29, 6) },
+      // Local times: the step's date is the day on his own clock (`toYmd`). 6 AM UTC was still Nov 30 in the US.
+      { lift: 'rdl' as const, tmKg: 99, reason: 'setup' as const, effectiveCycle: 1, createdAt: new Date(2026, 10, 7).getTime() },
+      { lift: 'rdl' as const, tmKg: 104, reason: 'cycle' as const, effectiveCycle: 2, createdAt: new Date(2026, 11, 1, 6).getTime() },
+      { lift: 'rdl' as const, tmKg: 104, reason: 'unrated' as const, effectiveCycle: 3, createdAt: new Date(2026, 11, 29, 6).getTime() },
     ];
     expect(tmStepsFor('rdl', rows)).toEqual([{ date: '2026-12-01', oneRmKg: 115.6, tmKg: 104 }]);
   });

@@ -1460,6 +1460,11 @@ a reset is meant to start over; worth a look).
 `src/db/d066.test.ts`; Story 21's two 60-minute tests moved to 65 and the Story 39 round trip carries `planner`);
 `npm run build` and `npm run size` pass (initial JS 171.6 / 177, CSS 15.5 / 16, largest lazy 28.6 / 30,
 precache 1115.6 / 1435).
+**Owner's first `npm run verify` (Mac, 2027-01-02, Pacific time)** failed 2 of 1303, both tests that were
+already on `main` and fail there too on a US clock: `story39goals` and `story31` built their fixtures with
+`Date.UTC(...)`, which is the previous day west of Greenwich, while the code rightly reads dates on the local
+clock (`toYmd`). Only the fixtures changed, to local times; the suite now passes with `TZ` set to
+Los Angeles, Chicago, New York, Taipei, Kiritimati and UTC. No user-facing behaviour was wrong.
 **Not run:** e2e - Playwright's browser download is not reachable from the cloud sandbox. Gate B/C
 (`npm run verify:smoke`, then `npm run verify`) on the Mac before merge; `story25.spec.ts` and
 `story29.spec.ts` cover the reps-left ask in Block A, where nothing changes.

@@ -1,7 +1,7 @@
 // Philip rest-alert Worker (Story 6 §8.2, T-022) and Philip in the cloud (Story 11 §5.2, T-028).
 // PUT /timer {subscription, fireAt, title, body} → one Durable Object per device sets an alarm;
 // at fireAt it sends one Web Push. DELETE /timer {endpoint} cancels. Stores only the push
-// subscription and the pending timer: no account, body, food or lift data.
+// subscription and the pending timer: no account, food or lift data (scale readings wait in ScaleInbox, below).
 // POST /coach {prompt, queue, subscription} (Bearer COACH_TOKEN) → Gemini with the Worker's key; when
 // every free model is rate limited and `queue` is set, the request waits in the CoachQueue object and
 // is retried by alarm, with a push when it's ready. GET /coach/job?id= hands the answer over once.
@@ -11,10 +11,15 @@
 // settings; POST /reminders/meal {endpoint, date, meal} marks a meal logged; PUT /reminders/workout
 // {endpoint, lastSetAt} arms "workout still open" 30 min after the last set (null clears); DELETE
 // /reminders {endpoint} forgets everything. One Reminders object per device, like the rest timer.
+// 0.42.6 (D-069): POST /scale {date, weight, weightUnit?, bodyFat?, bodyFatDate?} (Bearer COACH_TOKEN, no
+// Origin needed: an iPhone Shortcut sends none) keeps the day's scale reading from Apple Health; GET
+// /scale hands the waiting ones to the app, POST /scale/ack {readings: [{date, at}]} deletes the ones it
+// wrote. Only date, weight and body fat are kept, at most 30 days, in one ScaleInbox object.
 import { BadRequest, checkSubscription, checkTimer, cors, deviceName, rateLimit } from './timer.js';
 import { sendPush } from './webpush.js';
 import { checkConfig, checkMeal, checkWorkout, due, prune } from './reminders.js';
 import { checkCoach, COACH_RATE_PER_HOUR, GEMINI, generate, GIVE_UP_MS, JOB_TTL_MS, MAX_BODY, newJobId, nextRetryDelay, tokenOk } from './coach.js';
+import { checkAck, checkScale, pruneInbox, sameReading, SCALE_MAX_BODY, SCALE_RATE_PER_HOUR } from './scale.js';
 
 const json = (status, data, headers) =>
   new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', ...headers } });
@@ -27,9 +32,12 @@ export default {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
     const url0 = new URL(request.url);
     if (url0.pathname === '/health' && request.method === 'GET') return health(origin, env);
+    // 0.42.6: the Shortcut's POST carries no Origin. The token is what lets it in.
+    if (url0.pathname === '/scale' && request.method === 'POST') return scaleRoute(request, env, url0, headers);
     if (origin !== env.ALLOWED_ORIGIN) return json(403, { error: 'origin not allowed' }, headers);
     const url = new URL(request.url);
     if (url.pathname.startsWith('/coach')) return coachRoute(request, env, url, headers);
+    if (url.pathname.startsWith('/scale')) return scaleRoute(request, env, url, headers);
     if (url.pathname === '/food' && request.method === 'POST') return foodRoute(request, env, headers);
     if (url.pathname.startsWith('/reminders')) return remindersRoute(request, env, url, headers);
     if (url.pathname !== '/timer' || (request.method !== 'PUT' && request.method !== 'DELETE')) return json(404, { error: 'not found' }, headers);
@@ -53,7 +61,7 @@ export default {
 };
 
 /** Worker version (Story 28): bump when the API changes, so the app can tell an old deploy. */
-export const WORKER_VERSION = 28;
+export const WORKER_VERSION = 29;
 
 /**
  * Story 28 (D-051): GET /health for the app's "Check notifications". Any origin may read it (public
@@ -67,10 +75,11 @@ export function health(origin, env) {
     JSON.stringify({
       ok: true,
       version: WORKER_VERSION,
-      routes: ['timer', 'reminders', 'coach'],
+      routes: ['timer', 'reminders', 'coach', 'scale'],
       origin: { received: origin ?? null, allowed: env.ALLOWED_ORIGIN ?? null, match: !!origin && origin === env.ALLOWED_ORIGIN },
       vapid: { publicStart: pub ? pub.slice(0, 12) : null, privateSet: typeof env.VAPID_PRIVATE_KEY === 'string' && env.VAPID_PRIVATE_KEY.length > 0 },
       reminders: !!env.REMINDERS,
+      scale: !!env.SCALE_INBOX,
     }),
     { status: 200, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' } },
   );
@@ -374,5 +383,80 @@ export class Reminders {
     state = prune(state, now, config.tz);
     await this.storage.put('state', state);
     await this.reschedule(now + 1);
+  }
+}
+
+/**
+ * 0.42.6 (D-069): the /scale routes (token-checked), all in one ScaleInbox object for the owner.
+ * POST /scale comes from the Shortcut (any Origin or none); GET /scale and POST /scale/ack come from the
+ * app and have already passed the Origin check.
+ */
+export async function scaleRoute(request, env, url, headers) {
+  if (!tokenOk(request.headers.get('Authorization'), env.COACH_TOKEN)) return json(401, { error: 'not paired' }, headers);
+  if (!env.SCALE_INBOX) return json(503, { error: 'scale inbox not deployed' }, headers);
+  const stub = env.SCALE_INBOX.get(env.SCALE_INBOX.idFromName('owner'));
+  const forward = async (path, init) => {
+    const res = await stub.fetch(`https://do${path}`, init);
+    return new Response(res.body, { status: res.status, headers: { 'Content-Type': 'application/json', ...headers } });
+  };
+  if (url.pathname === '/scale' && request.method === 'GET') return forward('/list', { method: 'GET' });
+  const post = url.pathname === '/scale' || url.pathname === '/scale/ack';
+  if (!post || request.method !== 'POST') return json(404, { error: 'not found' }, headers);
+  if (Number(request.headers.get('Content-Length') ?? 0) > SCALE_MAX_BODY) return json(413, { error: 'too large' }, headers);
+  const text = await request.text();
+  if (text.length > SCALE_MAX_BODY) return json(413, { error: 'too large' }, headers);
+  let body;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return json(400, { error: 'bad json' }, headers);
+  }
+  return forward(url.pathname === '/scale' ? '/add' : '/ack', { method: 'POST', body: JSON.stringify(body) });
+}
+
+/** The owner's waiting scale readings: date -> { date, weightKg, bodyFatPct, at }. */
+export class ScaleInbox {
+  /** @param {any} state @param {any} env */
+  constructor(state, env) {
+    this.storage = state.storage;
+    this.env = env;
+  }
+
+  /** @param {Request} request */
+  async fetch(request) {
+    const now = Date.now();
+    const url = new URL(request.url);
+    const inbox = pruneInbox((await this.storage.get('inbox')) ?? {}, now);
+    if (url.pathname === '/list') {
+      await this.storage.put('inbox', inbox);
+      return json(200, { readings: Object.values(inbox).sort((a, b) => a.date.localeCompare(b.date)) });
+    }
+    const body = await request.json();
+    try {
+      if (url.pathname === '/add') {
+        const stamps = ((await this.storage.get('stamps')) ?? []).filter((t) => now - t < 3600_000);
+        if (stamps.length >= SCALE_RATE_PER_HOUR) return json(429, { error: 'slow down' });
+        await this.storage.put('stamps', [...stamps, now]);
+        const reading = checkScale(body, now);
+        if (!sameReading(inbox[reading.date], reading)) inbox[reading.date] = reading;
+        await this.storage.put('inbox', pruneInbox(inbox, now));
+        return json(200, { ok: true, date: reading.date, weightKg: reading.weightKg, bodyFatPct: reading.bodyFatPct });
+      }
+      if (url.pathname === '/ack') {
+        let removed = 0;
+        for (const { date, at } of checkAck(body)) {
+          if (inbox[date]?.at === at) {
+            delete inbox[date];
+            removed++;
+          }
+        }
+        await this.storage.put('inbox', inbox);
+        return json(200, { ok: true, removed });
+      }
+    } catch (e) {
+      if (e instanceof BadRequest) return json(400, { error: e.message });
+      throw e;
+    }
+    return json(404, { error: 'not found' });
   }
 }

@@ -48,6 +48,8 @@ const ExtrasSettings = lazyRetry(() => import('../features/extras/ExtrasSettings
 const ImportHistory = lazyRetry(() => import('../features/history-import/ImportHistory'));
 // Story 36 (OBS-1F810A): past body readings, pasted as text.
 const ImportBody = lazyRetry(() => import('../features/body-import/ImportBody'));
+// 0.42.6 (D-069): scale readings from Apple Health through an iPhone Shortcut.
+const ScaleSettings = lazyRetry(() => import('../features/scale-sync/ScaleSettings'));
 
 /**
  * OBS-46BCAD: Settings in a handful of blocks instead of ten, every one a collapsible group closed
@@ -319,6 +321,7 @@ function DataSection() {
         <Suspense fallback={null}>
           <ImportHistory unit={profileUnit} />
           <ImportBody />
+          <ScaleSettings />
         </Suspense>
       </section>
 

@@ -33,6 +33,8 @@ const TypeFoodView = lazyRetry(() => import('./views/TypeFoodView'));
 const GoalWatcher = lazyRetry(() => import('./components/GoalWatcher'));
 // Story 16: the one-time playbook update sheet (0.16.1).
 const PlaybookWatcher = lazyRetry(() => import('./components/PlaybookWatcher'));
+// 0.42.6 (D-069): picks up scale readings the iPhone Shortcut sent from Apple Health.
+const ScaleWatcher = lazyRetry(() => import('./features/scale-sync/ScaleWatcher'));
 
 export function App() {
   const [tab, navigate] = useRoute();
@@ -187,6 +189,7 @@ export function App() {
             <Suspense fallback={null}>
               <PlaybookWatcher busy={!!sheet || showTour || seenAt === null} />
               <GoalWatcher busy={!!sheet || showTour || seenAt === null} />
+              <ScaleWatcher />
             </Suspense>
           </ErrorBoundary>
           <QaFeedback config={qaFeedbackConfig} />

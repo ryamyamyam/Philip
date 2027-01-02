@@ -479,6 +479,14 @@ re-downloads the app chunk alone. `scripts/size-budget.mjs` therefore sums **eve
 stylesheet `index.html` loads, and prints which files it counted; taking only the first was honest only
 while the build emitted exactly one entry.
 
+## Scale from Apple Health (0.42.6, D-069)
+- `features/scale-sync/pull.ts`: `pullScale()` GETs `/scale` (Bearer cloud token), writes each valid day via
+  `logWeight` unless his own weigh-in is newer than the measurement, stamps `meta.scaleSync`, POSTs `/scale/ack`
+  with `{date, at}` pairs. Never throws; `notPaired | oldWorker | unauthorized | network` otherwise.
+- `ScaleWatcher.tsx` (lazy, background in `App.tsx`): pulls on mount, `visibilitychange` and `online`.
+- `ScaleSettings.tsx` (Settings › Your data, beside Import past body data): address, copy token, check now.
+- Worker: `push-worker/src/scale.js` (checks) and `ScaleInbox` in `index.js`. Shortcut: `docs/SCALE_SHORTCUT.md`.
+
 ## Story 37 (0.37.1-0.37.4, D-060)
 
 - **The trace (`lib/diagnose/trace.ts`, read-only):** `traceTm` (per cycle: block, effort mode, deciding sets with the reason each was dropped, verdict, earnings and bank, what `tmHistory` actually recorded and whether rule and record disagree), `traceRecord` (the record line's own `why` per point, plus the evidence and logged-answer counts and the modelled weekly rate), `traceE1rm` (per-set include/exclude for the older e1RM path; built and tested, not surfaced), `traceStrengthDate`. Every verdict comes from the function the app decides with, and `lib/diagnose/trace.test.ts` asserts the trace against `cycleOutcomes`, `progressionFor`, `e1rmPoints` and `combinedStrengthDate`, so it cannot drift from them. Its own folder because nothing may import it from first-screen code.

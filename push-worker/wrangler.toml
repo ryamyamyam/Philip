@@ -45,3 +45,12 @@ class_name = "Reminders"
 [[migrations]]
 tag = "v3"
 new_sqlite_classes = ["Reminders"]
+
+# 0.42.6 (D-069): scale readings from Apple Health, waiting for the app (date, weight, body fat; 30 days max).
+[[durable_objects.bindings]]
+name = "SCALE_INBOX"
+class_name = "ScaleInbox"
+
+[[migrations]]
+tag = "v4"
+new_sqlite_classes = ["ScaleInbox"]

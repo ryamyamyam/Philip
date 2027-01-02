@@ -1529,3 +1529,35 @@ also smooth clay with no definition, and MPFB's mesh has none to give.
   hides while it is on.
 - Only over a loaded render; the schematic fallback is unchanged. The render outline still steps between the
   16 bodies; the face stays a blank egg (D-059: faceless on purpose).
+
+## D-069 - 0.42.6: scale readings from Apple Health, through the Worker (owner, 2027-01-02)
+
+**Why.** The owner bought an Omron KRD-703T body composition scale, which syncs to the OMRON connect app,
+and asked for its readings to flow into Philip. The scale sends only to OMRON connect (its manual), OMRON
+connect writes to Apple Health, and Omron's data APIs are for registered business partners (Partner API,
+US and Europe; OMRON connect Create). A web app cannot read Apple Health, and iOS Safari has no Web
+Bluetooth. So the only way in is an iPhone Shortcut, which can read Health samples.
+
+**What.** Offered two routes; the owner picked the automatic one.
+- **Shortcut** (`docs/SCALE_SHORTCUT.md`): an automation runs when OMRON connect is closed, finds the newest
+  Weight and Body Fat Percentage samples, and POSTs them with their ISO 8601 times to `POST /scale` on the
+  Worker, with the same Bearer token as Philip in the cloud.
+- **Worker:** a `ScaleInbox` Durable Object (migration v4) keeps one reading per day (date, kg, body fat %,
+  when it was measured, when it arrived), dropped after 30 days, 60 days' readings at most. The Shortcut sends no Origin,
+  so `POST /scale` is let in on the token alone; `GET /scale` and `POST /scale/ack` keep the Origin check.
+  A repeat of the same reading keeps its place, so closing the scale app again does not hand it over twice.
+- **App:** `features/scale-sync`. `ScaleWatcher` (background, lazy) pulls on open, on coming back into view
+  and on going online (30 s apart at most), writes each day through `logWeight` with `bodyFatSource: 'scale'`,
+  shows one toast, and acknowledges what it handled. A day he weighed in on after the scale measured stays
+  his (the newer wins), which also stops a repeat from undoing a correction. Settings › Your data › Scale
+  from Apple Health copies the address and the token for the Shortcut and can check now.
+- Apple Health has no types for muscle %, visceral level, BMR or body age, so those stay in OMRON connect.
+
+**Alternatives.** One tap with nothing leaving the phone (the Shortcut copies the reading, a Paste from
+scale button in Philip): the owner chose automatic. A Shortcut opening a Philip URL with the numbers: it
+opens Safari, whose storage is not the Home Screen app's. Omron's API: partners only.
+
+**Consequences.** This changes D-034's "no body data on the Worker": date, weight and body fat now wait there
+until the app picks them up (deleted on ack, 30 days at most, never logged). The owner redeploys the Worker
+once (`cd push-worker && npm run deploy`; migration v4). `WORKER_VERSION` 29, `/health` lists `scale`. No new
+dependencies, no schema change, backup unchanged (they are ordinary weigh-ins).

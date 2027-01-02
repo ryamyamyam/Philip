@@ -3,7 +3,7 @@
 A tiny Cloudflare Worker that sends the "Time's up." notification when a rest timer ends, even with the iPhone locked. An installed iPhone web app can't schedule its own notification; a server has to send the push.
 
 - One Durable Object per device (named by a hash of its push endpoint). It holds at most one pending timer and sets an **alarm** at the rest end. The alarm sends one Web Push.
-- It stores only the push subscription and that timer. There is no account, and no body, food or lift data.
+- It stores only the push subscription and that timer. There is no account, and no food or lift data. Since 0.42.6 it also holds scale readings (date, weight, body fat) until the app picks them up; see the end of this file.
 - There are no runtime dependencies. VAPID and the payload encryption use WebCrypto (`src/webpush.js`).
 - It runs on Cloudflare's free plan: Workers plus SQLite-backed Durable Objects.
   - A rest timer costs about 2–3 requests (PUT, the alarm, sometimes a DELETE), so a busy workout day is a few hundred requests.
@@ -121,3 +121,19 @@ The Worker needs a redeploy for the new Durable Object (migration `v3`); no new 
 cd push-worker
 npx wrangler@4 deploy
 ```
+
+## Scale from Apple Health (0.42.6, D-069)
+
+An iPhone Shortcut reads the scale's newest weight and body fat from Apple Health and sends them here; the
+app picks them up when it opens. Setup on the phone: `docs/SCALE_SHORTCUT.md`.
+
+| Method | Path | Body | Effect |
+|---|---|---|---|
+| `POST` | `/scale` | `{ date, weight, weightUnit?, bodyFat?, bodyFatDate? }` | From the Shortcut (no Origin needed). Keeps that day's reading; a repeat of the same one is ignored. |
+| `GET` | `/scale` | — | From the app: `{ readings: [{ date, weightKg, bodyFatPct, measuredAt, at }] }`. |
+| `POST` | `/scale/ack` | `{ readings: [{ date, at }] }` | From the app: deletes the readings it wrote (only when `at` matches). |
+
+**Guards:** Bearer `COACH_TOKEN` on every route; the Origin check on GET and ack; bodies over 2 KB refused;
+30 Shortcut posts an hour. It stores only date, weight, body fat and two times, at most 30 days, never logged.
+
+**After 0.42.6:** redeploy once (`cd push-worker && npm run deploy`). That adds the `ScaleInbox` object (migration v4).

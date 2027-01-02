@@ -1367,7 +1367,7 @@ cycle 2 he finished with every rep (squat 105 x 6 at 2 left, bench 72.5 x 6 at 4
 **What his own logs say.** His measured sets in Phillip (his logged RIR, PB-8.1 with fatigue) top out near
 squat 147 and bench 100 (Dec 28-30). 90 % of those is about 132 / 90: his TMs are already at or a little above
 what he has shown Phillip. The gap he feels is to his imported PRs (squat 160 in June, bench 110 in July 2026),
-which are five to six months old, before the move and two breaks. Cycle 3 week 1 is also the phase-in week
+which are five to six months old, from before two breaks. Cycle 3 week 1 is also the phase-in week
 (top set at 4 left), which is light by design. The calibration set on Dec 28 and Dec 30 was logged at 5 and 3
 reps left, so it did not measure his max.
 

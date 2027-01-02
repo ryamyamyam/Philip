@@ -19,7 +19,7 @@ const cycleRecord: CycleRecord = {
   startedAt: 1,
   phase: 'gain',
   tms: TMS,
-  goal: { startWeightKg: 78.7, startBfPct: 16, endWeightKg: 80, weeklyRatePct: 0.15, bfLinePct: 14, source: 'user', targetPlanId: null },
+  goal: { startWeightKg: 73, startBfPct: 15, endWeightKg: 74, weeklyRatePct: 0.3, bfLinePct: 16, source: 'philip', targetPlanId: null },
 };
 
 function session(id: string): WorkoutSession {

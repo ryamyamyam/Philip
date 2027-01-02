@@ -19,7 +19,8 @@ import { fmtNum } from '../../lib/format';
 import { t36 } from '../../i18n/s36';
 import { renderPick, silhouetteOf, type BodyNumbers, type BodyReadings } from '../../lib/body/silhouette';
 import { RENDER_RINGS, type RingSet, type RingShape } from '../../lib/body/renderRings';
-import { DEF_DRAW, definitionOf, definitionShapes } from '../../lib/body/definition';
+import { blendLimbs, DEF_DRAW, definitionOf, definitionShapes } from '../../lib/body/definition';
+import { RENDER_LIMBS, type LimbSet } from '../../lib/body/renderLimbs';
 import { bodyFatRange, snap, values, weightRange, type ExploreRange } from '../../lib/body/explore';
 import { bodyIndexes, FFMI_BUCKETS, FMI_BUCKETS } from '../../lib/body/silhouette';
 import { fmtIn } from '../workout/units';
@@ -110,24 +111,27 @@ interface Fx {
   skin: string;
   soft: string;
   glow: string;
+  /** Turns a render into a white silhouette, and the mask made from it, so no line or light spills off the body. */
+  white: string;
+  mask: string;
 }
 
 /**
  * D-067: the lines and lights over a loaded render, each group as strong as the body fat % says. Drawn
  * only over a render: the schematic has no anatomy to sit on.
  */
-function Definition({ n, r, shape, fx }: { n: BodyNumbers; r: BodyReadings; shape: RingSet; fx: Fx }) {
+function Definition({ n, r, shape, limbs, fx }: { n: BodyNumbers; r: BodyReadings; shape: RingSet; limbs: LimbSet | undefined; fx: Fx }) {
   const ix = bodyIndexes(n, r);
   const op = definitionOf(n.bodyFatPct, ix.ffmi);
-  const { strokes, lights, navel } = definitionShapes(shape, ix.fmi);
+  const { strokes, lights, navel } = definitionShapes(shape, ix.fmi, limbs);
   const o = (v: number) => Math.round(v * 100) / 100;
   return (
-    <g data-testid="body-definition" pointerEvents="none">
+    <g data-testid="body-definition" pointerEvents="none" mask={`url(#${fx.mask})`}>
       <g filter={`url(#${fx.glow})`} fill="#fff">
         {lights.map((l, i) => (op[l.group] * l.w > 0.01 ? <ellipse key={i} cx={l.cx} cy={l.cy} rx={l.rx} ry={l.ry} opacity={o(op[l.group] * l.w * DEF_DRAW.lightMax)} /> : null))}
       </g>
       <g filter={`url(#${fx.soft})`} fill="none" stroke={DEF_DRAW.shade} strokeLinecap="round">
-        {strokes.map((k, i) => (op[k.group] * k.w > 0.01 ? <path key={i} d={k.d} strokeWidth={DEF_DRAW.width * k.width} opacity={o(op[k.group] * k.w * DEF_DRAW.shadeMax)} /> : null))}
+        {strokes.map((k, i) => (op[k.group] * k.w > 0.01 ? <path key={i} d={k.d} stroke={k.group === 'veins' ? DEF_DRAW.vein : undefined} strokeWidth={DEF_DRAW.width * k.width} opacity={o(op[k.group] * k.w * DEF_DRAW.shadeMax)} /> : null))}
         <ellipse cx={navel[0]} cy={navel[1]} rx={0.8} ry={o(0.5 + op.belly * 0.5)} fill={DEF_DRAW.shade} stroke="none" opacity={o(op.navel * 0.8)} />
       </g>
     </g>
@@ -152,6 +156,8 @@ function Mannequin({ n, r, tone, rings, cm, fx, onReady }: { n: BodyNumbers; r: 
   }, [ready, onReady]);
   const own = RENDER_RINGS[base.slice(5, 12)];
   const shape = ready && own ? blendRings(own, blended ? RENDER_RINGS[blended.file.slice(5, 12)] : undefined, blended?.opacity ?? 0) : schematicRings(n);
+  const ownLimbs = RENDER_LIMBS[base.slice(5, 12)];
+  const limbs = ownLimbs ? blendLimbs(ownLimbs, blended ? RENDER_LIMBS[blended.file.slice(5, 12)] : undefined, blended?.opacity ?? 0) : undefined;
   const layer = (file: string, opacity: number) => (
     <image
       key={file}
@@ -169,7 +175,16 @@ function Mannequin({ n, r, tone, rings, cm, fx, onReady }: { n: BodyNumbers; r: 
       {!ready && <Schematic n={n} tone={tone} side={!rings} />}
       {has(base) && layer(base, 1)}
       {has(base) && blend && has(blend.file) && layer(blend.file, blend.opacity)}
-      {ready && <Definition n={n} r={r} shape={shape} fx={fx} />}
+      {ready && (
+        <>
+          <defs>
+            <mask id={fx.mask} maskUnits="userSpaceOnUse" x={0} y={0} width={FRAME} height={FRAME}>
+              <image href={`${import.meta.env.BASE_URL}body/${base}`} width={FRAME} height={FRAME} filter={`url(#${fx.white})`} />
+            </mask>
+          </defs>
+          <Definition n={n} r={r} shape={shape} limbs={limbs} fx={fx} />
+        </>
+      )}
       {rings && <Rings shape={shape} cm={cm} />}
     </>
   );
@@ -215,7 +230,7 @@ function Figure({ n, r, label, tone, rings, cm = {} }: { n: BodyNumbers; r: Body
   const onReady = useCallback((v: boolean) => setReady(v), []);
   // Centred on the body once a render is up and the callouts are not needed.
   const w = ready && !rings ? NARROW : FRAME;
-  const fx: Fx = { skin: `${id}s`, soft: `${id}l`, glow: `${id}h` };
+  const fx: Fx = { skin: `${id}s`, soft: `${id}l`, glow: `${id}h`, white: `${id}w`, mask: `${id}m` };
   return (
     <figure style={{ margin: 0, flex: '1 1 0', minWidth: 0 }}>
       <svg viewBox={`0 0 ${w} ${FRAME}`} style={{ display: 'block', width: '100%' }} role="img" aria-label={label}>
@@ -229,6 +244,9 @@ function Figure({ n, r, label, tone, rings, cm = {} }: { n: BodyNumbers; r: Body
               <feFuncG type="table" tableValues={DEF_DRAW.skin.g} />
               <feFuncB type="table" tableValues={DEF_DRAW.skin.b} />
             </feComponentTransfer>
+          </filter>
+          <filter id={fx.white} colorInterpolationFilters="sRGB">
+            <feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1 0" />
           </filter>
           <filter id={fx.soft} x="-10%" y="-10%" width="120%" height="120%">
             <feGaussianBlur stdDeviation={DEF_DRAW.blur} />
@@ -345,6 +363,8 @@ export default function BodyFigure() {
   const goalState = useGoalState();
   const entries = useWeightEntries();
   const [rings, setRings] = useState(false);
+  // D-067: 0 is where he is now, 100 is the goal; in between, the Now figure morphs along the way.
+  const [toward, setToward] = useState(0);
   const [exploring, setExploring] = useState(false);
   const { openSheet } = useUI();
   const toast = useToast();
@@ -366,14 +386,31 @@ export default function BodyFigure() {
   const readings: BodyReadings = { musclePct: last?.musclePct, visceralLevel: last?.visceralLevel };
   const chest = newest(entries, 'chestCm');
   const waist = newest(entries, 'waistCm');
+  const k = goal ? toward / 100 : 0;
+  const r1 = (v: number) => Math.round(v * 10) / 10;
+  const shown: BodyNumbers = goal && k > 0 ? { heightCm: now.heightCm, weightKg: r1(now.weightKg + (goal.weightKg - now.weightKg) * k), bodyFatPct: r1(now.bodyFatPct + (goal.bodyFatPct - now.bodyFatPct) * k) } : now;
+  const shownKey = k === 0 ? 'fig.now' : k === 1 ? 'fig.atGoal' : 'fig.between';
   return (
     <StatPanel title={t36('fig.title')}>
       <div style={{ display: 'flex', gap: 'var(--space-3)', alignItems: 'flex-end' }}>
-        <Figure n={now} r={readings} rings={rings} cm={{ ...(chest != null ? { chest } : {}), ...(waist != null ? { waist } : {}) }} label={t36('fig.now', { kg: fmtNum(now.weightKg, 1), bf: fmtNum(now.bodyFatPct, 1) })} tone="var(--color-surface)" />
+        <Figure
+          n={shown}
+          r={k === 0 ? readings : {}}
+          rings={rings}
+          cm={k === 0 ? { ...(chest != null ? { chest } : {}), ...(waist != null ? { waist } : {}) } : {}}
+          label={t36(shownKey, { kg: fmtNum(shown.weightKg, 1), bf: fmtNum(shown.bodyFatPct, 1) })}
+          tone="var(--color-surface)"
+        />
         {goal && (
           <Figure n={goal} r={{}} rings={rings} label={t36('fig.goal', { kg: fmtNum(goal.weightKg, 1), bf: fmtNum(goal.bodyFatPct, 1) })} tone="var(--color-display-2, var(--color-surface))" />
         )}
       </div>
+      {goal && (
+        <label className="stack-sm" style={{ display: 'block' }}>
+          <span className="small muted">{t36('fig.slide')}</span>
+          <input type="range" min={0} max={100} step={1} value={toward} onChange={(e) => setToward(Number(e.target.value))} data-testid="fig-slide" style={{ display: 'block', width: '100%', minHeight: 44 }} />
+        </label>
+      )}
       <label className="review-item">
         <input type="checkbox" checked={rings} onChange={(e) => setRings(e.target.checked)} />
         <span>{t36('fig.rings')}</span>

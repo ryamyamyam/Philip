@@ -17,8 +17,9 @@
  * with fat; it was checked against the navel on `l17-f09`, the one render where it shows (x 57.6, y 86.7).
  */
 import type { RingSet, RingShape } from './renderRings';
+import { LIMB_Y, type Edges, type LimbSet } from './renderLimbs';
 
-export type DefGroup = 'pec' | 'cleft' | 'alba' | 'upper' | 'lower' | 'sides' | 'vline' | 'serratus' | 'navel' | 'belly' | 'handle';
+export type DefGroup = 'pec' | 'cleft' | 'alba' | 'upper' | 'lower' | 'sides' | 'vline' | 'serratus' | 'navel' | 'belly' | 'handle' | 'shoulder' | 'arm' | 'quad' | 'sartorius' | 'knee' | 'calf' | 'taper' | 'veins';
 
 /** 0 to 1, smooth: 1 at or below `full`, 0 at or above `none`. */
 function fade(bf: number, full: number, none: number): number {
@@ -45,6 +46,17 @@ export function definitionOf(bodyFatPct: number, ffmi: number): Record<DefGroup,
     vline: r(fade(bf, 6.5, 14.5) * m),
     serratus: r(fade(bf, 6, 13) * m),
     // The navel shows at any body fat: a shallow mark when lean, deeper as the belly grows.
+    // Limbs keep their lines to a higher body fat than the abs do.
+    shoulder: r(fade(bf, 10, 24) * m),
+    arm: r(fade(bf, 9, 21) * m),
+    quad: r(fade(bf, 8, 18) * m),
+    sartorius: r(fade(bf, 6.5, 13) * m),
+    knee: r(fade(bf, 9, 20) * m),
+    calf: r(fade(bf, 10, 24) * m),
+    // Shade down both flanks, so the waist reads narrower as he leans out.
+    taper: r(fade(bf, 8, 17) * m),
+    // Faint veins on the forearms, biceps and lower abs: only at the very lean end.
+    veins: r(fade(bf, 6.5, 10.5)),
     navel: r(0.45 + rise(bf, 18, 34) * 0.45),
     belly: r(rise(bf, 20, 36)),
     handle: r(rise(bf, 17, 32)),
@@ -125,8 +137,27 @@ interface Line {
 }
 
 /** The lines, in torso coordinates (lateral fraction, height in frame units). */
-const LINES: Readonly<Record<Exclude<DefGroup, 'navel'>, readonly Line[]>> = {
-  pec: [{ pts: [[-0.72, 55.5], [-0.58, 59.5], [-0.4, 62.4], [-0.21, 62.9], [-0.06, 61.4]], both: true }],
+type TorsoGroup = Exclude<DefGroup, 'navel' | LimbGroup>;
+type LimbGroup = 'arm' | 'quad' | 'sartorius' | 'knee' | 'calf';
+/** Groups that may sit on a limb. */
+type OnLimb = LimbGroup | 'shoulder' | 'veins';
+
+const LINES: Readonly<Record<TorsoGroup, readonly Line[]>> = {
+  // The groove between the front of the shoulder and the chest, running down into the pec line.
+  shoulder: [{ pts: [[-0.82, 47.5], [-0.77, 52], [-0.72, 55.5]], both: true, w: 0.7 }],
+  pec: [
+    { pts: [[-0.72, 55.5], [-0.58, 59.5], [-0.4, 62.4], [-0.21, 62.9], [-0.06, 61.4]], both: true },
+    // A broad shadow under the line, so the chest reads as raised, not outlined.
+    { pts: [[-0.66, 58.5], [-0.5, 61.9], [-0.3, 64], [-0.12, 63.6]], both: true, w: 0.4, width: 2.6 },
+  ],
+  taper: [
+    { pts: [[-0.95, 63], [-0.97, 71], [-0.97, 79], [-0.93, 88]], both: false, w: 0.55, width: 3.2 },
+    { pts: [[0.84, 64], [0.86, 72], [0.86, 80], [0.82, 88]], both: false, w: 0.4, width: 2.6 },
+  ],
+  veins: [
+    { pts: [[-0.29, 91], [-0.36, 95], [-0.33, 98.5], [-0.24, 101]], both: true, w: 1, width: 0.55 },
+    { pts: [[-0.2, 94], [-0.24, 97.5]], both: false, w: 0.7, width: 0.5 },
+  ],
   cleft: [{ pts: [[0, 53], [0, 57], [0, 61]], both: false, w: 0.8 }],
   alba: [{ pts: [[0, 64.2], [0, 72], [0, 79], [0, 84.3]], both: false }, { pts: [[0, 88.2], [0, 92.5], [0, 96]], both: false, w: 0.6 }],
   // Each crossing stops short of the outer edge, so the blocks read as rounded, not as a grid.
@@ -152,6 +183,92 @@ const LINES: Readonly<Record<Exclude<DefGroup, 'navel'>, readonly Line[]>> = {
   belly: [{ pts: [[-0.5, 97.2], [-0.28, 100.2], [0, 101.2], [0.28, 100.2], [0.5, 97.2]], both: false, w: 0.7, width: 2.2 }],
   handle: [{ pts: [[-0.92, 90.4], [-0.83, 92.6], [-0.73, 94]], both: false, w: 0.7, width: 2 }],
 };
+
+/**
+ * Lines and lights on the arms and legs. A limb is read as a round cross-section turned with the body, so
+ * a point `alpha` degrees around it from the front (positive = towards the inside, the body's midline)
+ * lands at a fraction (1 + sin(phi + 30)) / 2 across the limb's projected width, where phi = alpha on the
+ * near limbs and -alpha on the far ones. A point turned away from the camera is left out.
+ */
+interface LimbLine {
+  group: OnLimb;
+  pts: readonly Pt[];
+  w?: number;
+  width?: number;
+}
+interface LimbLight {
+  group: OnLimb;
+  alpha: number;
+  y: number;
+  /** Half-width as a fraction of the limb's width, and half-height in frame units. */
+  rx: number;
+  ry: number;
+  w: number;
+}
+const LIMB_LINES: Readonly<Record<'arm' | 'leg', readonly LimbLine[]>> = {
+  arm: [
+    // The lower front edge of the deltoid, down to where it meets the outside of the arm.
+    { group: 'shoulder', pts: [[10, 55.5], [-40, 61], [-80, 64]] },
+    // Either side of the biceps.
+    { group: 'arm', pts: [[-70, 65], [-65, 72], [-55, 80]], w: 0.85 },
+    { group: 'arm', pts: [[55, 64], [50, 72], [40, 79]], w: 0.75 },
+    // The forearm's outer muscle, from the elbow down.
+    { group: 'arm', pts: [[-40, 85], [-10, 92], [10, 99]], w: 0.6, width: 0.9 },
+    { group: 'veins', pts: [[15, 66], [8, 73], [18, 80]], w: 1, width: 0.55 },
+    { group: 'veins', pts: [[-5, 86], [8, 91], [0, 95], [10, 100]], w: 1, width: 0.55 },
+  ],
+  leg: [
+    // Where the outer quad meets the middle one.
+    { group: 'quad', pts: [[-30, 118], [-38, 130], [-30, 142]], w: 0.85 },
+    // The teardrop above the inner knee.
+    { group: 'quad', pts: [[10, 136], [30, 141], [35, 146.5]], w: 0.9 },
+    // The strap muscle from the outer hip to the inner knee: only when very lean.
+    { group: 'sartorius', pts: [[-45, 117], [10, 128], [55, 140]], w: 0.5 },
+    { group: 'knee', pts: [[-25, 151], [0, 153], [25, 151]], w: 0.5, width: 0.9 },
+    // The inner calf, and the edge of the shin muscle.
+    { group: 'calf', pts: [[60, 156], [75, 163], [60, 173]], w: 0.85 },
+    { group: 'calf', pts: [[-20, 158], [-15, 170], [-10, 182]], w: 0.55, width: 0.9 },
+  ],
+};
+const LIMB_LIGHTS: Readonly<Record<'arm' | 'leg', readonly LimbLight[]>> = {
+  arm: [
+    { group: 'shoulder', alpha: -20, y: 54.5, rx: 0.2, ry: 3, w: 0.35 },
+    { group: 'arm', alpha: 0, y: 72, rx: 0.2, ry: 4, w: 0.55 },
+  ],
+  leg: [
+    { group: 'quad', alpha: -5, y: 127, rx: 0.18, ry: 6, w: 0.45 },
+    { group: 'quad', alpha: -60, y: 129, rx: 0.14, ry: 6, w: 0.35 },
+    { group: 'quad', alpha: 25, y: 142, rx: 0.12, ry: 3, w: 0.45 },
+    { group: 'calf', alpha: 55, y: 163, rx: 0.15, ry: 4, w: 0.4 },
+  ],
+};
+
+const RAD = Math.PI / 180;
+
+/** The fraction across a limb for a point `alpha` degrees around it, or null when it faces away. */
+function limbFraction(alpha: number, far: boolean): number | null {
+  const v = (far ? -alpha : alpha) + 30;
+  return Math.abs(v) > 85 ? null : (1 + Math.sin(v * RAD)) / 2;
+}
+
+/** The limb's left and right edge at a height. */
+function limbEdges(edges: Edges, ys: readonly number[], y: number): [number, number] {
+  const first = ys[0]!;
+  const last = ys[ys.length - 1]!;
+  const yy = Math.min(last, Math.max(first, y));
+  let i = 0;
+  while (i < ys.length - 2 && yy > ys[i + 1]!) i++;
+  const k = (yy - ys[i]!) / (ys[i + 1]! - ys[i]!);
+  const a = edges[i]!;
+  const b = edges[i + 1]!;
+  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+}
+
+/** Two renders' limbs mixed, the same way their rings are. */
+export function blendLimbs(a: LimbSet, b: LimbSet | undefined, t: number): LimbSet {
+  const mix = (k: keyof LimbSet): Edges => a[k].map((e, i) => [e[0] + ((b?.[k][i]?.[0] ?? e[0]) - e[0]) * t, e[1] + ((b?.[k][i]?.[1] ?? e[1]) - e[1]) * t] as const);
+  return { nearArm: mix('nearArm'), farArm: mix('farArm'), nearLeg: mix('nearLeg'), farLeg: mix('farLeg') };
+}
 
 /** The soft light on each ab and pec, so they read as shapes rather than lines. */
 const LIGHTS: readonly { group: DefGroup; s: number; y: number; rx: number; ry: number; w: number }[] = [
@@ -183,13 +300,40 @@ export interface DefLight {
 }
 
 /** Every line and light for one render's rings and fat index. Opacity comes from `definitionOf`. */
-export function definitionShapes(rings: RingSet, fmi: number): { strokes: DefStroke[]; lights: DefLight[]; navel: [number, number] } {
+export function definitionShapes(rings: RingSet, fmi: number, limbs?: LimbSet): { strokes: DefStroke[]; lights: DefLight[]; navel: [number, number] } {
   const strokes: DefStroke[] = [];
   const at = (pts: readonly Pt[]) => pts.map(([s, y]) => frontPoint(rings, fmi, s, y));
-  for (const [group, lines] of Object.entries(LINES) as [Exclude<DefGroup, 'navel'>, readonly Line[]][]) {
+  for (const [group, lines] of Object.entries(LINES) as [TorsoGroup, readonly Line[]][]) {
     for (const { pts, both, w = 1, width = 1 } of lines) {
       strokes.push({ group, d: smooth(at(pts)), w, width });
       if (both) strokes.push({ group, d: smooth(at(mirror(pts))), w, width });
+    }
+  }
+  const limbLights: DefLight[] = [];
+  if (limbs) {
+    const sets = [
+      { edges: limbs.nearArm, ys: LIMB_Y.arm, kind: 'arm' as const, far: false },
+      { edges: limbs.farArm, ys: LIMB_Y.arm, kind: 'arm' as const, far: true },
+      { edges: limbs.nearLeg, ys: LIMB_Y.leg, kind: 'leg' as const, far: false },
+      { edges: limbs.farLeg, ys: LIMB_Y.leg, kind: 'leg' as const, far: true },
+    ];
+    for (const { edges, ys, kind, far } of sets) {
+      for (const { group, pts, w = 1, width = 1 } of LIMB_LINES[kind]) {
+        // Only the part of a line that faces the camera; a line mostly turned away is left out.
+        const seen = pts.flatMap(([alpha, y]): [number, number][] => {
+          const t = limbFraction(alpha, far);
+          if (t === null) return [];
+          const [lo, hi] = limbEdges(edges, ys, y);
+          return [[lo + (hi - lo) * t, y]];
+        });
+        if (seen.length >= 2) strokes.push({ group, d: smooth(seen), w, width });
+      }
+      for (const { group, alpha, y, rx, ry, w } of LIMB_LIGHTS[kind]) {
+        const t = limbFraction(alpha, far);
+        if (t === null) continue;
+        const [lo, hi] = limbEdges(edges, ys, y);
+        limbLights.push({ group, cx: f1(lo + (hi - lo) * t), cy: y, rx: f1((hi - lo) * rx), ry, w });
+      }
     }
   }
   const lights = LIGHTS.map(({ group, s, y, rx, ry, w }) => {
@@ -199,7 +343,7 @@ export function definitionShapes(rings: RingSet, fmi: number): { strokes: DefStr
     return { group, cx: f1(cx), cy: f1(cy), rx: f1(Math.abs(x1 - x0) / 2), ry, w };
   });
   const [nx, ny] = frontPoint(rings, fmi, 0, 85.2);
-  return { strokes, lights, navel: [f1(nx), f1(ny)] };
+  return { strokes, lights: [...lights, ...limbLights], navel: [f1(nx), f1(ny)] };
 }
 
 /**
@@ -215,9 +359,11 @@ export const DEF_DRAW = {
   },
   /** The shadow colour of a groove: a deep warm brown, so it reads as shade on skin rather than as ink. */
   shade: 'rgb(112, 64, 46)',
+  /** Veins: a cool blue-grey, thin and faint. */
+  vein: 'rgb(82, 102, 128)',
   /** Opacity of a groove at full strength, and of a light. */
   shadeMax: 0.42,
-  lightMax: 0.55,
+  lightMax: 0.7,
   /** Stroke width and blur, in frame units. */
   width: 1.2,
   blur: 0.8,

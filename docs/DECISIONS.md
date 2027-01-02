@@ -1489,5 +1489,18 @@ also smooth clay with no definition, and MPFB's mesh has none to give.
   ellipse at each height from the render's own rings; a point on its front lands at
   `cx + a s cos30 + b sqrt(1 - s^2) sin30`, with the depth ratio growing with fat. Checked against the one
   visible landmark, the navel on `l17-f09` (unit test).
-- Only over a loaded render; the schematic fallback is unchanged. Arms and legs get no lines: their place
-  differs by render.
+- **Arms and legs** (owner, same day). `scripts/body-limbs.py` measures each limb's edges on every render
+  (`renderLimbs.ts`, generated like `renderRings.ts`; a limb hidden against the torso borrows the other
+  one's width). A limb is read as a round section turned 30 degrees, so a line `alpha` degrees around it
+  lands at `(1 + sin(phi + 30)) / 2` across it; parts turned away are dropped. Deltoid edge, either side of
+  the biceps, forearm, outer quad, teardrop, sartorius, knee, inner calf and shin. Limbs keep lines to a
+  higher body fat than the abs.
+- **Shading, waist, veins** (owner chose all five follow-ups). Lights are stronger and the pec line has a
+  broad shadow under it, so muscles read as raised; a shadow down both flanks narrows the waist as he leans
+  out; thin blue-grey veins on the forearms, biceps and lower abs below about 10 %. Everything is masked by
+  the render's own silhouette, so nothing spills onto the backdrop.
+- **Now to goal slider.** With a goal, a slider under the figures morphs the Now figure towards the goal's
+  weight and body fat ("On the way", "At your goal"); the scale's readings and tape numbers apply only at Now.
+- Only over a loaded render; the schematic fallback is unchanged. The render outline still steps between the
+  16 bodies; the face stays a blank egg (D-059: faceless on purpose). A side view needs new renders (Blender
+  and MPFB), so it waits on the owner.

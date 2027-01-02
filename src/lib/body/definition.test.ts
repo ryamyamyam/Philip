@@ -1,9 +1,10 @@
 /** D-067: the definition layer follows body fat, and its lines sit on the torso of every render. */
 import { describe, expect, it } from 'vitest';
-import { definitionOf, definitionShapes, frontPoint, type DefGroup } from './definition';
+import { blendLimbs, definitionOf, definitionShapes, frontPoint, type DefGroup } from './definition';
+import { RENDER_LIMBS, LIMB_Y } from './renderLimbs';
 import { RENDER_RINGS } from './renderRings';
 
-const LEAN: readonly DefGroup[] = ['cleft', 'alba', 'upper', 'lower', 'sides', 'vline', 'serratus'];
+const LEAN: readonly DefGroup[] = ['shoulder', 'arm', 'quad', 'sartorius', 'knee', 'calf', 'taper', 'veins', 'cleft', 'alba', 'upper', 'lower', 'sides', 'vline', 'serratus'];
 
 describe('how strongly each part shows', () => {
   it('every lean-side line grows as body fat drops, and none falls below a fatter reading', () => {
@@ -32,6 +33,12 @@ describe('how strongly each part shows', () => {
     expect(lean.belly).toBe(0);
     expect(lean.handle).toBe(0);
     expect(fat.belly).toBeGreaterThan(0.5);
+  });
+
+  it('veins show only at the very lean end, and limbs keep their lines longer than the abs', () => {
+    expect(definitionOf(8, 21).veins).toBeGreaterThan(0.5);
+    expect(definitionOf(11, 21).veins).toBe(0);
+    expect(definitionOf(17, 21).arm).toBeGreaterThan(definitionOf(17, 21).upper);
   });
 
   it('more muscle draws deeper lines at the same body fat', () => {
@@ -63,7 +70,7 @@ describe('where the lines go', () => {
       expect(strokes.length).toBeGreaterThan(20);
       const xs = strokes.flatMap((s) => [...s.d.matchAll(/(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)/g)].map((m) => [Number(m[1]), Number(m[2])] as const));
       for (const [x, y] of xs) {
-        expect(y).toBeGreaterThan(50);
+        expect(y).toBeGreaterThan(46);
         expect(y).toBeLessThan(106);
         expect(x).toBeGreaterThan(rings.hips[0] - rings.hips[2] - 1);
         expect(x).toBeLessThan(rings.hips[0] + rings.hips[2] + 1);
@@ -77,5 +84,42 @@ describe('where the lines go', () => {
     const fat = frontPoint(RENDER_RINGS['l21-f09']!, 9, 0, 80)[0] - RENDER_RINGS['l21-f09']!.waist[0];
     expect(lean).toBeGreaterThan(3);
     expect(fat).toBeGreaterThan(lean);
+  });
+});
+
+describe('the arms and legs', () => {
+  it('every render has both arms and both legs, each with a positive width at every height', () => {
+    expect(Object.keys(RENDER_LIMBS).sort()).toEqual(Object.keys(RENDER_RINGS).sort());
+    for (const set of Object.values(RENDER_LIMBS)) {
+      for (const [k, ys] of [['nearArm', LIMB_Y.arm], ['farArm', LIMB_Y.arm], ['nearLeg', LIMB_Y.leg], ['farLeg', LIMB_Y.leg]] as const) {
+        expect(set[k].length).toBe(ys.length);
+        for (const [lo, hi] of set[k]) expect(hi - lo).toBeGreaterThan(3);
+      }
+    }
+  });
+
+  it('puts every limb line inside some limb or the torso, never on the backdrop', () => {
+    for (const [key, rings] of Object.entries(RENDER_RINGS)) {
+      const limbs = RENDER_LIMBS[key]!;
+      const torsoOnly = definitionShapes(rings, Number(key.slice(5, 7))).strokes.length;
+      const all = definitionShapes(rings, Number(key.slice(5, 7)), limbs).strokes;
+      expect(all.length).toBeGreaterThan(torsoOnly + 10);
+      for (const s of all.slice(torsoOnly)) {
+        for (const m of s.d.matchAll(/(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)/g)) {
+          const x = Number(m[1]);
+          expect(x).toBeGreaterThan(10);
+          expect(x).toBeLessThan(100);
+        }
+      }
+    }
+  });
+
+  it('a blend of two renders sits between them', () => {
+    const a = RENDER_LIMBS['l19-f02']!;
+    const b = RENDER_LIMBS['l19-f06']!;
+    const mid = blendLimbs(a, b, 0.5);
+    const [lo] = mid.nearLeg[0]!;
+    expect(lo).toBeGreaterThanOrEqual(Math.min(a.nearLeg[0]![0], b.nearLeg[0]![0]));
+    expect(lo).toBeLessThanOrEqual(Math.max(a.nearLeg[0]![0], b.nearLeg[0]![0]));
   });
 });

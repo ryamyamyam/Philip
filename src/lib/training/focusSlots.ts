@@ -55,7 +55,15 @@ export interface FocusSetting {
   setAt: number;
   /** Story 24: saved before back split into lats and mid back; a confirm in the editor re-plans it. */
   replan?: boolean;
+  /**
+   * D-066: the planner version that made `slots` (absent = 1). Version 2 counts the press as half a shoulder
+   * set and plans on the phase-in table; a focus made by an older planner is marked for a re-plan.
+   */
+  planner?: number;
 }
+
+/** D-066: the current focus planner (see `FocusSetting.planner`). */
+export const FOCUS_PLANNER = 2;
 
 let current: FocusSetting | null = null;
 

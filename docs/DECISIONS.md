@@ -1343,3 +1343,129 @@ included four real app defects, and Story 40's WebKit run caught three Chromium 
 **Confirmed green (2026-12-31): `npm run verify` 4:12, 424 passed, 7 skipped, 0 flaky, 0 failed.**
 Story 42 end to end: the round that was about ten minutes and a re-run is **4:12**, and the
 per-sub-version gate is 23.7 s.
+
+## D-066 - 0.42.3 fix: the training max tracks measured strength (PB-9.2, PB-4.12 and PB-4.9 updates, PB-4.17, PB-4.18)
+
+**Problem (owner, 2027-01-02).** "I don't get why the system isn't assigning me heavier, or at least weights
+matching my PR." His backup showed squat and bench held at 140 / 92.5 when cycle 3 started on Dec 26, after a
+cycle 2 he finished with every rep (squat 105 x 6 at 2 left, bench 72.5 x 6 at 4 left on Dec 20-21).
+
+**Causes, from his backup and the code.**
+
+1. **The skipped deload held them (PB-9.2).** He was away Dec 10-14 and took "Skip the deload". On skip, only
+   the lifts whose deciding sets *since the break* hit get the step (`stepLiftsSince`). In Block B the deciding
+   set is the rated last set, and `cycleOutcome` calls a stretch a hit only with 2 of them. With one session per
+   lift left before the deload, squat and bench read `unrated` - too few sets to rate on their own, not a miss -
+   and repeated their TM. Only RDL (two sessions after the break) stepped. Replaying his backup through
+   `progressionFor` reproduces the stored rows exactly.
+2. **Nothing could raise a TM but the cycle step.** The day review only proposed cuts ("you struggled", "you
+   missed"); an "easy" flag got a note. The only ways up were the PB-4.15 step (about 2.5 % a cycle) and
+   Settings > Re-test. A TM set low, or held, stayed low however he lifted.
+3. **Smaller, found on the way:** `applyReview`, `applyCoachProposals` and the log-delete undo wrote TM rows
+   without `bankKg`, and `bankFor` reads the newest row, so any of them emptied the bank Story 38 protects.
+
+**What his own logs say.** His measured sets in Phillip (his logged RIR, PB-8.1 with fatigue) top out near
+squat 147 and bench 100 (Dec 28-30). 90 % of those is about 132 / 90: his TMs are already at or a little above
+what he has shown Phillip. The gap he feels is to his imported PRs (squat 160 in June, bench 110 in July 2026),
+which are five to six months old, from before two breaks. Cycle 3 week 1 is also the phase-in week
+(top set at 4 left), which is light by design. The calibration set on Dec 28 and Dec 30 was logged at 5 and 3
+reps left, so it did not measure his max.
+
+**Decisions.**
+
+1. **PB-9.2 update.** After a skipped deload, a lift steps when its deciding sets since the break hit, *or* when
+   they are `unrated` (at least one done at full reps, too few to rate alone) *and* the whole cycle hit. A miss
+   or pain after the break, or anywhere in the cycle, still holds it, and a lift with nothing logged since the
+   break still holds. For his cycle 2 that gives squat 142.5 (bank 1.0) and bench 92.5 with 2.3 kg banked toward
+   its next step; OHP still holds (5 of 7 on Dec 17). Rows already written are not rewritten (tmHistory is
+   append-only); his next cycle start uses the new rule.
+2. **PB-4.17 (new): measured sets can raise the TM, on his OK.** After a session, the day review proposes a
+   higher TM when two sessions in the last 42 days (after the latest break) support it. Evidence is only what he
+   measured: sets with his logged RIR, read with `e1rmLogged` ("5+" as the floor it is), and a + set he beat
+   without an answer, read as taken to failure. Sets without his answer are left out on purpose: an estimate
+   from the order returns the TM it was built from. The proposal is 90 % (`PB_WAVE.tmShare`) of the *weaker* of
+   his two best sessions, rounded down, at most 5 % above the TM, and only when that is a full 2.5 kg step. It
+   never fires on a day he missed or flagged a struggle, needs the reviewed session to carry evidence itself,
+   and is applied as an `adjust` row (so deleting the log undoes it).
+3. **Imported history and entered PRs are not evidence.** A best from months ago says nothing about today, and
+   the brief for this fix asked for no jump from an old PR alone. They stay on the record chart as context.
+4. **Every TM row keeps the bank.** `bankFor` moved to `progress.ts` beside `tmsForCycle` (re-exported from
+   `nextCycle.ts`) so the data layer can read it without the briefing code; review, coach and undo rows carry it.
+
+5. **PB-4.12 update: the top and + sets are asked too.** He is asked "How many more clean reps?" on the main
+   lift's top set (Block C) and + set (Block A) as well as the last work set. In Block C the last set is a
+   light back-off, and a "5+" there is only a floor, so PB-4.17 had nothing to read; the top set is the set
+   that decides the TM anyway. One extra answer per main lift. In Block A the + set already is the last set.
+6. **PB-4.18 (new): regaining goes faster, bounded by what he shows.** (Owner, 2027-01-02: his tested maxes in
+   his sheet, squat 160 on Jun 30 2026 and bench 110 on Jul 30 2026, and "regaining is faster than building".)
+   While a TM sits under 90 % of a tested 1RM from the last 365 days, imported or entered, one PB-4.17
+   proposal may move it 7.5 % instead of 5 %. The peak only lifts the cap; the measured sets still decide.
+   **Not done, on purpose:** setting a TM from the old PR with a detraining discount. His measured sets
+   (about squat 147, bench 100) say he is roughly 8 to 9 % under those peaks; TMs from the peaks (144 / 99)
+   would put the Block C week-3 bench top set at 95 x 2 "with 3 left" on a lift whose max is near 100, i.e. a
+   set at or near failure ordered as easy, then a miss, then the PB-4.13 cut. A detraining model would be a
+   guess where his own logs are a measurement. RDL and OHP TMs (104, 52) already imply his old bests.
+
+7. **PB-4.9 update: side delts and upper chest get the sets Focus promised.** (Owner, 2027-01-02: "check if
+   Philip is on track with ensuring I get enough from delts and upper chest".) His focus has shoulders and upper
+   chest on Grow more since cycle 2 week 2, yet he logged 3 to 9 lateral-raise sets a week (Nov 9 to Dec 28) and
+   did every set that was planned: the plan itself was light. **Causes:** (a) the overhead press counted in full
+   toward "shoulders", whose pool is all lateral raises, so four press sets stood in for side-delt work and the
+   Block C plan stopped at 10 raise sets on 2 days; (b) the planner counted main-lift hard sets on the full
+   table, while a block's first cycle runs the phase-in table, where most main sets are ordered at 5+ left.
+   **Fix:** the press counts half (`PB_FOCUS.pressShare`, in the planner, `countWeek` and `hardWeek`); plans are
+   counted on the phase-in table; `FocusSetting.planner` (2) marks which planner made a plan, and a focus from
+   planner 1 is marked `replan` with its own line in Settings (Open Focus and confirm). Nothing re-plans his
+   menu by itself. **His plan after a confirm** (70 min, 4 days): 13 to 14 lateral-raise sets a week on 3 days,
+   and 14 upper-chest sets on 3 days, with incline work straight after bench on bench day (his day order already
+   does that), every day inside 70 min. Upper chest was already on target in the Block C plan (14), and he did
+   9 of it by Dec 30 with the Wednesday incline press still to come. Story 21's "5 days x 60 min meets every
+   aim" no longer holds for a five-muscle Grow more plan (B and D fall short on time); it does at 65 min, and
+   the test says so. The single cable-raise pain on Dec 17 did not repeat (Dec 23 was logged "easy"), so the
+   pool is unchanged and PB-7.4's pain line still covers it.
+
+8. **Sanity checks on what he types, and on goals (owner, 2027-01-02: "add them to same pull request").** Each was
+   checked against his backup and the code first; three claims did not hold up and are left alone.
+   - **A rep count far above the order** (`setCheck.ts#repsTypo`): more than twice the top of the order and 10
+     over it, never a + set or a timed set. The Nov 27 squat warm-up ordered at 5 and logged at 54 now gets
+     "54 reps? I ordered 5." with a "Make it 5" button. It never reached his e1RM (warm-ups are left out
+     everywhere, and PB-8.1 drops sets past 12 reps + RIR: his squat line tops out at 146.9, not 189), so this
+     is about a clean log, and nothing is changed without his tap.
+   - **An accessory set at under half its order** (`muchLighter`) gets Story 19's question ("different machine,
+     or count it"), as a set 10 % heavier already did. Walking lunge on Nov 14 (38.6 ordered, 15.9 to 20.4
+     done) went unasked. The rear-delt fly pair (Dec 3, Dec 20) was already marked "Different machine" by him,
+     so it never moved his orders or tracking.
+   - **A timer left running** (`machines.ts#loggedMinutes`): a log over `LEAVE_ASK_MIN` with no stamped set (only
+     logs from before Story 23 can be like that: Dec 2, 358 min; Dec 5, 238 min) reads as unknown in the average
+     session length, the calendar, Philip's brief and the coach prompt. Time fit already used set stamps, and
+     the "When did you leave?" check has covered new logs since Dec 6.
+   - **A goal carried into the next cycle** (`deadline.ts#continuation`) kept its end weight and date whatever
+     pace they left: cycle 1 took 78.6 to 80 kg in one week (1.85 % a week) without a word. The calories were
+     already capped by `lib/targets.ts#resolveRate`; now the goal's date moves out to the same caps
+     (`PB_GUARD.maxGainPct` 0.5, `maxLossPct` 1.0, unchanged), keeping his end weight.
+   - **Finishing a day with nothing ticked** now says so on the check screen, with "skip the day" named as the
+     other way (Nov 6 was saved done with no sets). It is a note, not a block.
+   - **Not changed:** the body-fat start (cycle 3's goal starts from 16.4 %, his Dec 23 reading; 14 % on cycles 1
+     and 2 is what he weighed in at then, and 14 % is his own body-fat line, not a start); the four calorie plans
+     on Dec 1 (each one followed an edit of his: activity "active" to "sedentary", 5 to 4 training days); and
+     the rear-delt fly (already handled by "Different machine").
+
+**Owner approval needed.** PB-9.2 was owner-approved on 2026-12-01; decision 1 refines it, and decision 2 is a
+new coaching rule. Both are in a draft PR for his review. **Not changed:** `schemaVersion`, Dexie versions,
+dependencies, `lib/targets.ts`, the Worker. `breakRepo` re-entry rows still write no bank (left as it was:
+a reset is meant to start over; worth a look).
+
+**Verification (cloud clone, `npm ci` on the owner's yes, 2027-01-02).** `npm run typecheck` clean; unit
+**1303 / 1303** (42 new in `src/lib/training/d066.test.ts`, `d066focus.test.ts`, `d066checks.test.ts` and
+`src/db/d066.test.ts`; Story 21's two 60-minute tests moved to 65 and the Story 39 round trip carries `planner`);
+`npm run build` and `npm run size` pass (initial JS 171.6 / 177, CSS 15.5 / 16, largest lazy 28.6 / 30,
+precache 1115.6 / 1435).
+**Owner's first `npm run verify` (Mac, 2027-01-02, Pacific time)** failed 2 of 1303, both tests that were
+already on `main` and fail there too on a US clock: `story39goals` and `story31` built their fixtures with
+`Date.UTC(...)`, which is the previous day west of Greenwich, while the code rightly reads dates on the local
+clock (`toYmd`). Only the fixtures changed, to local times; the suite now passes with `TZ` set to
+Los Angeles, Chicago, New York, Taipei, Kiritimati and UTC. No user-facing behaviour was wrong.
+**Not run:** e2e - Playwright's browser download is not reachable from the cloud sandbox. Gate B/C
+(`npm run verify:smoke`, then `npm run verify`) on the Mac before merge; `story25.spec.ts` and
+`story29.spec.ts` cover the reps-left ask in Block A, where nothing changes.
+

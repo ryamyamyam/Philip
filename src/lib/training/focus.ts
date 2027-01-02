@@ -14,7 +14,7 @@
  */
 import type { BaseSlot, ExerciseId, Slot } from './exercises';
 import { EXTRA_SLOTS, exerciseFor, slotKey, FREE } from './exercises';
-import { focusSetting, focusSlotFor, MUSCLES, setFocus, type FocusLevels, type FocusSetting, type FocusSlot, type Muscle } from './focusSlots';
+import { FOCUS_PLANNER, focusSetting, focusSlotFor, MUSCLES, setFocus, type FocusLevels, type FocusSetting, type FocusSlot, type Muscle } from './focusSlots';
 import { hardReps, hardSets } from './sessionLog';
 import { addDays } from '../date';
 import type { WorkoutSession } from '../../db/types';
@@ -30,6 +30,8 @@ const CYCLE_OF: Record<Block, number> = { A: 1, B: 2, C: 3, D: 4 };
 
 /** Main-lift work sets count toward these muscles. */
 export const MAIN_MUSCLE: Record<LiftId, Muscle> = { squat: 'quads', bench: 'chest', rdl: 'hamsGlutes', ohp: 'shoulders' };
+/** D-066 (PB-4.9 update): how much of a main-lift set counts for its muscle (the press is indirect side-delt work). */
+export const MAIN_SHARE: Record<LiftId, number> = { squat: 1, bench: 1, rdl: 1, ohp: PB_FOCUS.pressShare };
 
 /** What each menu row trains (by block where a block trains something else). */
 export function rowMuscle(day: Day, slot: BaseSlot, block: Block): Muscle {
@@ -141,7 +143,9 @@ const TMS: Record<LiftId, number> = { squat: 100, bench: 80, rdl: 100, ohp: 50 }
  */
 function buildWeek(block: Block, ctx: PlanContext, raw = false): PlannedSession[] {
   return DAYS.map((day) =>
-    buildSession({ cycle: CYCLE_OF[block], week: 1 as Week, day, phase: ctx.phase, tms: TMS, ...(ctx.choices ? { choices: ctx.choices } : {}), budgetMin: raw ? 999 : (ctx.budgetMin ?? SESSION_BUDGET_MIN) }),
+    // D-066: planned on the phase-in table, the lighter one a block's first cycle runs on. Its main lifts order
+    // fewer sets at RIR 4 or closer, so the plan never counts hard main sets a phase-in week doesn't have.
+    buildSession({ cycle: CYCLE_OF[block], week: 1 as Week, day, phase: ctx.phase, tms: TMS, effort: 'phaseIn', ...(ctx.choices ? { choices: ctx.choices } : {}), budgetMin: raw ? 999 : (ctx.budgetMin ?? SESSION_BUDGET_MIN) }),
   );
 }
 
@@ -172,12 +176,15 @@ export function countWeek(sessions: readonly PlannedSession[], block: Block, slo
       const n = e.prescription.filter((p) => p.kind !== 'warmup' && (e.slot !== 'main' || isHardRir(p.rir))).length;
       if (n === 0) continue;
       let m: Muscle;
-      if (e.slot === 'main') m = MAIN_MUSCLE[DAY_LIFT[s.day]];
-      else {
+      let share = 1;
+      if (e.slot === 'main') {
+        m = MAIN_MUSCLE[DAY_LIFT[s.day]];
+        share = MAIN_SHARE[DAY_LIFT[s.day]];
+      } else {
         const f = slots?.[slotKey(s.day, e.slot, block)];
         m = f?.kind === 'moved' || f?.kind === 'added' ? f.muscle : muscleOf(e.exerciseId, rowMuscle(s.day, e.slot as BaseSlot, block));
       }
-      sets[m] += n;
+      sets[m] += n * share;
       daySets[m].add(s.day);
       if (m === 'upperChest') {
         sets.chest += n;
@@ -243,7 +250,7 @@ function planBlockInner(levels: FocusLevels, block: Block, ctx: PlanContext): Bl
   for (const s of base) {
     const main = s.exercises.find((e) => e.slot === 'main');
     // Story 25 (PB-4.11): only main-lift sets ordered at RIR 4 or closer count as hard sets for their muscle.
-    if (main) mainSets[MAIN_MUSCLE[DAY_LIFT[s.day]]] += main.prescription.filter((p) => p.kind !== 'warmup' && isHardRir(p.rir)).length;
+    if (main) mainSets[MAIN_MUSCLE[DAY_LIFT[s.day]]] += main.prescription.filter((p) => p.kind !== 'warmup' && isHardRir(p.rir)).length * MAIN_SHARE[DAY_LIFT[s.day]];
   }
   const work: WorkSlot[] = [];
   for (const s of base) {
@@ -447,7 +454,7 @@ export function focusStart(sessions: readonly { cycle: number; week: Week; statu
 }
 
 /** The stored setting for a confirmed plan. */
-export const settingFor = (plan: FocusPlan, from: { cycle: number; week: Week }, now: number): FocusSetting => ({ levels: { ...plan.levels }, from, slots: plan.slots, setAt: now });
+export const settingFor = (plan: FocusPlan, from: { cycle: number; week: Week }, now: number): FocusSetting => ({ levels: { ...plan.levels }, from, slots: plan.slots, setAt: now, planner: FOCUS_PLANNER });
 
 /** Menu rows the focus changed, for Settings › Exercise menu and the reports: "D2-A2" → what it trains now. */
 export function changedRows(slots: Record<string, FocusSlot>, block: Block): { day: Day; slot: Slot; f: FocusSlot }[] {
@@ -534,15 +541,19 @@ export function hardWeek(sessions: readonly WorkoutSession[], today: string): Pa
       const reps = hardReps(e);
       if (!reps.length) continue;
       let m: Muscle | null;
-      if (e.slot === 'main') m = MAIN_MUSCLE[DAY_LIFT[s.day]];
-      else {
+      let share = 1;
+      if (e.slot === 'main') {
+        m = MAIN_MUSCLE[DAY_LIFT[s.day]];
+        share = MAIN_SHARE[DAY_LIFT[s.day]];
+      } else {
         const f = focusSlotFor(s.day, e.slot, s.block, { cycle: s.cycle, week: s.week });
         m = f && f.kind !== 'sets' ? f.muscle : isBase(e.slot) ? muscleOf(e.exerciseId, rowMuscle(s.day, e.slot, s.block)) : null;
       }
       if (!m) continue;
       const c = (out[m] ??= { hard: 0, done: 0 });
-      c.hard += hardSets(e);
-      c.done += reps.length;
+      // D-066: the press counts half for shoulders here too, so what he did reads on the plan's scale.
+      c.hard += hardSets(e) * share;
+      c.done += reps.length * share;
     }
   }
   return out;

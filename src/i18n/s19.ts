@@ -35,6 +35,10 @@ export const s19Strings = {
   'heavy.machine': 'Different machine',
   'heavy.count': 'It is real, count it',
   'heavy.counted': 'Counted. Your next orders build on it.',
+  // D-066: sanity checks on a typed set
+  'light.ask': 'Much lighter than I ordered. Different machine, or is this the weight to build on?',
+  'reps.typo': '{n} reps? I ordered {m}.',
+  'reps.fix': 'Make it {m}',
 
   // Strength charts (OBS-AC2F9A)
   'chart.legendEst': 'Line: estimated 1RM (Epley, best set of the week)',

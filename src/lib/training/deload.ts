@@ -50,10 +50,21 @@ export function breakCountsAsDeload(b: { start: YMD; end: YMD }, deloadDate: YMD
   return deloadDate >= back && daysBetween(back, deloadDate) <= PB_BREAK.deloadSkip.withinWeeks * 7;
 }
 
-/** Lifts whose key (+ or top) sets in this cycle after `since` all hit their target (at least one logged). */
+/**
+ * Lifts whose deciding sets in this cycle after `since` all hit their target (at least one logged).
+ *
+ * PB-9.2 (update, D-066): in Blocks B and D the deciding set is the rated last set, and `cycleOutcome` needs
+ * `PB_PROGRESS.minRated` of them before it calls a cycle a hit. A stretch after a break is short by nature:
+ * with one session per lift left before the deload it can only hold one rated set, so it read 'unrated' and
+ * the lift repeated its TM however well he lifted (squat 105 x 6 at RIR 2 and bench 72.5 x 6 at RIR 4 on
+ * Dec 20-21 held at cycle 3). An 'unrated' stretch means "too few sets to rate on their own", not "missed":
+ * every deciding set in it was done at its full reps. It now steps when the whole cycle hit as well. A miss
+ * or pain after the break, or anywhere in the cycle, still holds the lift.
+ */
 export function stepLiftsSince(sessions: readonly WorkoutSession[], cycle: number, since: YMD): LiftId[] {
-  const out = cycleOutcomes(sessions.filter((s) => s.date > since), cycle);
-  return LIFTS.filter((l) => out[l] === 'hit');
+  const after = cycleOutcomes(sessions.filter((s) => s.date > since), cycle);
+  const whole = cycleOutcomes(sessions, cycle);
+  return LIFTS.filter((l) => after[l] === 'hit' || (after[l] === 'unrated' && whole[l] === 'hit'));
 }
 
 /** The question to ask now, or null: the deload is next, not started, and a qualifying break came before it. */

@@ -11,6 +11,18 @@ export const LEAVE_ASK_MIN = 150;
 /** Minutes added after the last ticked set for the walk out (the suggested end time). */
 export const LEAVE_BUFFER_MIN = 5;
 
+/**
+ * D-066: the minutes a finished log took, or null when the log can't tell. Before Story 23 nothing asked when he
+ * left, so a timer left running kept counting (358 min on Dec 2, 238 on Dec 5, with no set stamps). A log longer
+ * than `LEAVE_ASK_MIN` with no stamped set is that case; a log with stamps had the "When did you leave?" check.
+ */
+export function loggedMinutes(s: Pick<WorkoutSession, 'startedAt' | 'finishedAt' | 'exercises'>): number | null {
+  if (!s.finishedAt || !s.startedAt || s.finishedAt <= s.startedAt) return null;
+  const min = (s.finishedAt - s.startedAt) / 60_000;
+  const stamped = s.exercises.some((e) => e.actual.some((a) => a.done && typeof a.doneAt === 'number'));
+  return min > LEAVE_ASK_MIN && !stamped ? null : min;
+}
+
 export const memoryKey = (gymId: string, exerciseId: string): string => `${gymId}|${exerciseId}`;
 export const photoKey = (machineId: string): string => `machinePhoto:${machineId}`;
 

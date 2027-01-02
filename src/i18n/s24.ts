@@ -15,6 +15,8 @@ export const s24Strings = {
   'drop.set': 'Reps fell off two sessions running. One set fewer and 30 seconds more rest. Quality over filler.',
   // Focus: hard sets, the back split
   'focus.replan': 'Back is now two groups: lats for width and mid back for rows. Open Focus and confirm so Philip re-plans.',
+  // D-066: a focus planned before the press counted half for shoulders.
+  'focus.replanCount': 'I now count the overhead press as half a set for your side delts, so your shoulder plan came out light. Open Focus and confirm so I re-plan it.',
   'focus.hardTitle': 'Last 7 days: hard sets',
   'focus.hardLine': '{hard} hard of {done} done',
   'focus.hardNote': 'A set counts as hard when it leaves 4 or fewer reps in the tank (your logged number, else my estimate from the load) and stays within 3 reps of your first set. The rest are filler.',

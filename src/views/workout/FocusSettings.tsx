@@ -13,7 +13,7 @@ import { PB_FOCUS } from '../../lib/playbook/rules';
 import { focusStart, hardWeek, planFocus, rangeStatus, settingFor, suggestFor, weeklyShortfall, type BlockPlan, type Suggestion } from '../../lib/training/focus';
 import { t24 } from '../../i18n/s24';
 import { todayYmd } from '../../lib/date';
-import { allGrow, MUSCLES, type FocusLevel, type FocusLevels, type Muscle } from '../../lib/training/focusSlots';
+import { allGrow, FOCUS_PLANNER, MUSCLES, type FocusLevel, type FocusLevels, type Muscle } from '../../lib/training/focusSlots';
 import { blockForCycle, type Day, type Phase } from '../../lib/training/program';
 import { trainingDaysOrDefault } from '../../lib/training/schedule';
 import { SESSION_BUDGET_MIN } from '../../lib/training/session';
@@ -107,7 +107,7 @@ export default function FocusSettings({
       <p className="small">{t20('focus.hint')}</p>
       {program.focus?.replan && (
         <p className="small ex-corrected" role="note" data-testid="focus-replan">
-          {t24('focus.replan')}
+          {t24((program.focus.planner ?? 1) < FOCUS_PLANNER ? 'focus.replanCount' : 'focus.replan')}
         </p>
       )}
       <RealPace sessions={sessions} budgetMin={minutes} />

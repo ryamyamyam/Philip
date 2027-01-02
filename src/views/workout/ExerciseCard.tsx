@@ -22,6 +22,7 @@ import { t19 } from '../../i18n/s19';
 import { PB_BODYWEIGHT } from '../../lib/playbook/rules';
 import { lazyRetry } from '../../lib/lazyRetry';
 import '../../i18n/lazyEn';
+import { muchLighter, repsTypo } from '../../lib/training/setCheck';
 
 /** Story 33 (OBS-098875): the carry-the-weight ask, lazy (workout chunk budget). */
 const CarryAsk = lazyRetry(() => import('./Story33').then((m) => ({ default: m.CarryAsk })));
@@ -175,6 +176,11 @@ export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, 
     const p = ex.prescription.find((x) => x.order === a.order);
     return a.done && a.kg !== null && p?.kind === 'accessory' && p.kg !== null && p.kg > 0 && !p.assist && a.kg > p.kg * 1.1;
   });
+  // D-066: a set at under half the order gets the same question (another machine, or a total typed per hand).
+  const lighter = !heavier && ex.actual.some((a) => {
+    const p = ex.prescription.find((x) => x.order === a.order);
+    return !!p && muchLighter(p, a);
+  });
 
   const change = (fn: (e: SessionExercise) => SessionExercise) => onChange(fn(stored), fn);
   const setActual = (order: number, next: ActualSet, restAfter?: number) => {
@@ -293,7 +299,7 @@ export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, 
         {strength}
       </div>
 
-      {slot && !ex.skipped && !ex.machineId && (ex.otherMachine || ex.heavyOk || heavier) && (
+      {slot && !ex.skipped && !ex.machineId && (ex.otherMachine || ex.heavyOk || heavier || lighter) && (
         <div className="ex-corrected" role="note" data-testid="heavier-load">
           {ex.otherMachine ? (
             <p className="small">{t19('machine.on')}</p>
@@ -301,7 +307,7 @@ export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, 
             <p className="small">{t19('heavy.counted')}</p>
           ) : (
             <>
-              <p className="small">{t19('heavy.ask')}</p>
+              <p className="small">{t19(lighter ? 'light.ask' : 'heavy.ask')}</p>
               <div className="row-wrap">
                 <button type="button" className="btn btn-sm btn-secondary" onClick={() => (onMachine ? onMachine() : change((e) => ({ ...e, otherMachine: true, heavyOk: undefined })))}>
                   {t19('heavy.machine')}
@@ -338,7 +344,9 @@ export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, 
                 loadKind={loadKindOf(ex.exerciseId)}
                 pair={pair}
                 locked={stopped && !a.done && !a.pain}
-                rate={p.order === rateOrder}
+                // D-066 (PB-4.12 update): the main lift's top and + sets are asked too. They decide the training
+                // max, and in Block C the last set is a light back-off whose "5+" tells Philip nothing (PB-4.17).
+                rate={p.order === rateOrder || (ex.slot === 'main' && (p.kind === 'top' || p.kind === 'amrap'))}
                 onChange={(next, rest) => setActual(p.order, next, rest)}
                 onCheckin={(flag, note, ask, reps) => onCheckin(p.order, flag, note, ask, reps)}
                 after={
@@ -821,6 +829,22 @@ function SetRow({
         <Suspense fallback={null}>
           <RirAsk rir={shown.rir} onPick={pickRir} ordered={p.kind === 'amrap' ? undefined : p.rir} decides={!!p.rated} />
         </Suspense>
+      )}
+      {/* D-066: a rep count far above the order is usually a typo (a warm-up of 5 logged as 54). He decides. */}
+      {!dirty && !locked && repsTypo(p, a) && (
+        <p className="small ex-corrected" role="note" data-testid="reps-typo">
+          {t19('reps.typo', { n: a.reps ?? 0, m: p.repMax })}{' '}
+          <button
+            type="button"
+            className="btn btn-sm btn-secondary"
+            onClick={() => {
+              setReps(String(p.repMax));
+              onChange({ ...a, reps: p.repMax });
+            }}
+          >
+            {t19('reps.fix', { m: p.repMax })}
+          </button>
+        </p>
       )}
       {p.kind !== 'warmup' && !locked && (
         <button type="button" className="set-talk small" aria-expanded={talk} onClick={() => setTalk((v) => !v)}>

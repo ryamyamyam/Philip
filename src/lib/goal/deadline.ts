@@ -11,6 +11,7 @@ import type { CycleGoalSnapshot, GoalChoice, YMD } from '../../db/types';
 import { addDays, daysBetween } from '../date';
 import { CYCLE_WEEKS, RATE_PCT } from '../training/cycleGoal';
 import type { Phase } from '../training/program';
+import { PB_GUARD } from '../playbook/rules';
 
 export const DEADLINE_RULES = {
   /** Soonest and latest goal date, in days from today (coaching defaults). */
@@ -81,7 +82,20 @@ export function continuation(
   if (!d || last.phase !== phase || phase === 'maintain' || d < addDays(today, 7)) return null;
   const e = last.goal.endWeightKg;
   if ((phase === 'gain' && nowKg >= e) || (phase === 'lose' && nowKg <= e)) return null;
-  const weeks = Math.max(0.5, weeksUntil(today, d));
+  let weeks = Math.max(0.5, weeksUntil(today, d));
+  let deadline = d;
+  /*
+   * D-066: kept as it was, the end weight and the date can leave a pace no plan allows (cycle 1: 78.6 to 80 kg
+   * in the one week left, 1.85 % a week, taken without a word). The calories were already capped by
+   * `lib/targets.ts#resolveRate`; the goal now is too: the end weight stays, and the date moves out to the
+   * safe pace (PB_GUARD, the same caps, unchanged).
+   */
+  const maxPct = phase === 'gain' ? PB_GUARD.maxGainPct : PB_GUARD.maxLossPct;
+  const pct = (Math.abs(e - nowKg) / nowKg / weeks) * 100;
+  if (pct > maxPct) {
+    weeks = Math.ceil((Math.abs(e - nowKg) / nowKg / (maxPct / 100)) * 7) / 7;
+    deadline = addDays(today, Math.round(weeks * 7));
+  }
   return {
     phase,
     startWeightKg: Math.round(nowKg * 10) / 10,
@@ -91,6 +105,6 @@ export function continuation(
     bfLinePct: last.goal.bfLinePct,
     source: last.goal.source === 'philip' ? 'philip' : 'user',
     weeks,
-    deadline: d,
+    deadline,
   };
 }

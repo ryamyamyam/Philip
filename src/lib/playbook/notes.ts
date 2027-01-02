@@ -90,4 +90,4 @@ export function noteReviewItems(session: WorkoutSession, ctx: ReviewContext = {}
 }
 
 /** The whole day review: the rules on flags and misses, then every note. */
-export const reviewDay = (session: WorkoutSession, ctx: ReviewContext = {}): ReviewItem[] => [...reviewSession(session), ...noteReviewItems(session, ctx)];
+export const reviewDay = (session: WorkoutSession, ctx: ReviewContext = {}): ReviewItem[] => [...reviewSession(session, ctx), ...noteReviewItems(session, ctx)];

@@ -29,7 +29,7 @@ import { adjustedTm, blockForCycle, effortForNewCycle, MAX_REST_BONUS_SEC, type 
 import type { SessionSlot } from '../lib/training/session';
 import { slotKey } from '../lib/training/exercises';
 import { cleanCustomName, nextCustomId, type CustomKind } from '../lib/training/custom';
-import { tmsForCycle } from '../lib/training/progress';
+import { bankFor, tmsForCycle } from '../lib/training/progress';
 import { roundMacros } from '../lib/nutrition';
 import { todayYmd } from '../lib/date';
 
@@ -781,7 +781,8 @@ export async function applyReview(sessionId: string, changes: readonly ReviewCha
     const session = await database.workoutSessions.get(sessionId);
     if (!session) throw new Error('Session not found');
     const cycle = await database.cycles.get(session.cycle);
-    const tms = tmsForCycle(await database.tmHistory.toArray(), session.cycle);
+    const history = await database.tmHistory.toArray();
+    const tms = tmsForCycle(history, session.cycle);
     const applied: ReviewApplied = { tm: [], restBonusAddedSec: 0 };
     const now = Date.now();
     for (const c of changes) {
@@ -789,7 +790,8 @@ export async function applyReview(sessionId: string, changes: readonly ReviewCha
         const from = tms[c.lift];
         if (from === null) continue;
         const to = adjustedTm(from, c.factor);
-        await database.tmHistory.add({ lift: c.lift, tmKg: to, effectiveCycle: session.cycle, reason: 'adjust', createdAt: now });
+        // D-066: an `adjust` row carries the lift's bank (Story 38); without it the row read as an empty bank.
+        await database.tmHistory.add({ lift: c.lift, tmKg: to, effectiveCycle: session.cycle, reason: 'adjust', createdAt: now, bankKg: bankFor(history, c.lift, session.cycle) });
         tms[c.lift] = to;
         applied.tm.push({ lift: c.lift, fromKg: from, toKg: to });
       } else if (c.kind === 'next') {
@@ -861,7 +863,8 @@ export async function applyCoachProposals(sessionId: string, ids: readonly strin
       if (!session || !thread) return [];
       const program = await database.trainingProgram.get('me');
       const cycle = await database.cycles.get(session.cycle);
-      const tms = tmsForCycle(await database.tmHistory.toArray(), session.cycle);
+      const history = await database.tmHistory.toArray();
+      const tms = tmsForCycle(history, session.cycle);
       const applied: ReviewApplied = { tm: [], restBonusAddedSec: 0 };
       const done: string[] = [];
       const now = Date.now();
@@ -872,7 +875,7 @@ export async function applyCoachProposals(sessionId: string, ids: readonly strin
         if (c.kind === 'tm') {
           const from = tms[c.lift];
           if (from === null) continue;
-          await database.tmHistory.add({ lift: c.lift, tmKg: c.toKg, effectiveCycle: session.cycle, reason: 'adjust', createdAt: now });
+          await database.tmHistory.add({ lift: c.lift, tmKg: c.toKg, effectiveCycle: session.cycle, reason: 'adjust', createdAt: now, bankKg: bankFor(history, c.lift, session.cycle) });
           tms[c.lift] = c.toKg;
           applied.tm.push({ lift: c.lift, fromKg: from, toKg: c.toKg });
         } else if (c.kind === 'rest') {
@@ -1017,7 +1020,8 @@ async function undoSessionChanges(session: WorkoutSession, database: PhilipDB): 
       const current = tmsForCycle(records, effective)[change.lift];
       if (current === null) continue;
       const tmKg = Math.round((current + change.fromKg - change.toKg) * 100) / 100;
-      const row = { lift: change.lift, tmKg, effectiveCycle: effective, reason: 'undo' as const, createdAt: now };
+      // D-066: the undo row carries the bank too, or deleting a reviewed log would empty it.
+      const row = { lift: change.lift, tmKg, effectiveCycle: effective, reason: 'undo' as const, createdAt: now, bankKg: bankFor(records, change.lift, effective) };
       const newId = (await database.tmHistory.add(row)) as number;
       records.push({ ...row, id: newId });
     }

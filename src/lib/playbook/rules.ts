@@ -345,6 +345,13 @@ export const PB_BREAK = {
  * once a slot has `maxSlotSets`; `maxPerSession` hard sets a muscle a session; Maintain raised to its floor.
  */
 export const PB_FOCUS = {
+  /**
+   * D-066 (PB-4.9 update): the overhead press counts half a set toward shoulders. "Shoulders" here is the side
+   * delt (every exercise in its pool is a lateral raise); pressing trains mostly the front delt, so counting the
+   * press in full let four OHP sets stand in for side-delt work the plan never added. Fractional counting of
+   * indirect work is `research` (Pelland et al. 2024, the half-set count); squat, bench and RDL stay whole.
+   */
+  pressShare: 0.5,
   growMore: { min: 14, max: 18, minDays: 2 },
   grow: { min: 10, max: 12 },
   maintain: { min: 4, max: 6 },
@@ -401,6 +408,29 @@ export const PB_FIT = {
  * physiotherapist if it keeps coming. `practice` (the counts); the referral is PB-7.4.
  */
 export const PB_PAIN = { painWindow: 3, painHits: 2 } as const;
+
+/**
+ * PB-4.17 (D-066, pending owner approval in review): the training max catches up with measured strength.
+ * The cycle step (PB-4.15) moves a TM at most about 2.5 % a cycle, and nothing else in the app raised one:
+ * the day review only proposed cuts, so a TM set low (or held by a break) stayed low for months.
+ * After a session, Philip proposes a higher TM when measured sets say he is stronger than it assumes.
+ * - Evidence: main-lift work sets of the lift's normal exercise done at their full reps, in the last
+ *   `windowDays` days (after the latest break), read with his logged RIR (`e1rmLogged`, a "5+" as the
+ *   floor it is) or, for a + set he beat without an answer, as taken to failure. Sets without his answer
+ *   are left out: an estimate from the order only returns the TM it was built from. Deloads, a main lift
+ *   done after other work, pain and a "too heavy" or "out of breath" flag never count.
+ * - Conservative on purpose: it needs `minSessions` sessions and reads the weaker of the two best, so one
+ *   good day cannot move it; the new TM is `PB_WAVE.tmShare` of that, rounded down; one proposal moves a
+ *   TM at most `maxRaisePct` %, and never by less than `minGapKg` (one PB-4.15 step). Imported history and
+ *   entered PRs are not evidence: a best from months ago says nothing about today.
+ * - Regaining (PB-4.18): strength he had and lost comes back faster than new strength is built. While the
+ *   TM sits under `PB_WAVE.tmShare` of a tested 1RM from the last `peakDays` days (imported or entered), one
+ *   proposal may move it `regainRaisePct` % instead. The peak only lifts the cap: the measured sets still
+ *   decide how far it goes, so an old PR alone never sets a TM.
+ * - Only ever proposed, on the day review, and applied on his OK (an `adjust` row that keeps the bank).
+ * `practice` (coaching defaults; the e1RM method is PB-8.1's)
+ */
+export const PB_TM_EVIDENCE = { windowDays: 42, minSessions: 2, maxRaisePct: 5, minGapKg: 2.5, regainRaisePct: 7.5, peakDays: 365 } as const;
 
 /** PB-8: loads, e1RM and plausibility. */
 export const PB_LOADS = {

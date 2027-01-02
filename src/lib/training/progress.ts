@@ -34,6 +34,18 @@ export function tmsForCycle(records: readonly TmRecord[], cycle: number): Record
   return out;
 }
 
+/** Story 37: the bank the newest row for this lift carries (rows written before Story 37 carry none). */
+export function bankFor(tmHistory: readonly TmRecord[], lift: LiftId, cycle: number): number {
+  // Story 38: bounded by `effectiveCycle` and tie-broken on `id`, exactly as `tmsForCycle` reads the weight.
+  // Read by `createdAt` alone, the bank could come from a later cycle than the training max beside it.
+  let best: TmRecord | undefined;
+  for (const r of tmHistory) {
+    if (r.lift !== lift || r.effectiveCycle > cycle) continue;
+    if (!best || r.createdAt > best.createdAt || (r.createdAt === best.createdAt && (r.id ?? 0) > (best.id ?? 0))) best = r;
+  }
+  return best?.bankKg ?? 0;
+}
+
 /**
  * Story 31.2: cycles with a missing (0) training max get it from tmHistory (the TM in force for that cycle). Cycle 1
  * was stored with 0s when it started before setup's calibration, which dropped its sessions from the strength

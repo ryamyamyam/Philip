@@ -26,8 +26,10 @@ describe('Story 21: weekly = calendar week at his days a week', () => {
     expect(weekFactor(5)).toBe(1.25);
     expect(weekFactor(undefined)).toBe(1);
   });
-  it('at 5 days × 60 min every Grow more aim is met per calendar week, twice a week or more', () => {
-    for (const b of planFocus(RYAN, { phase: 'gain', budgetMin: 60, daysPerWeek: 5 }).blocks) {
+  // D-066: at 60 min this no longer fits. The press now counts half for shoulders, so the plan adds the side-delt
+  // sets it used to skip, and B and D run short on time. 65 min fits every aim again.
+  it('at 5 days × 65 min every Grow more aim is met per calendar week, twice a week or more', () => {
+    for (const b of planFocus(RYAN, { phase: 'gain', budgetMin: 65, daysPerWeek: 5 }).blocks) {
       for (const m of MORE) {
         expect(wk(b.after.sets[m], b.factor), `${b.block} ${m}`).toBeGreaterThanOrEqual(PB_FOCUS.growMore.min);
         expect(wk(b.after.days[m], b.factor), `${b.block} ${m}`).toBeGreaterThanOrEqual(PB_FOCUS.growMore.minDays);
@@ -130,7 +132,7 @@ describe('Story 21: suggestions are re-runs of the planner', () => {
     }
   });
   it('nothing to suggest when every aim is met', () => {
-    const ctx = { phase: 'gain' as const, budgetMin: 60, daysPerWeek: 5 };
+    const ctx = { phase: 'gain' as const, budgetMin: 65, daysPerWeek: 5 };
     expect(suggestFor(RYAN, ctx, 'B', planBlock(RYAN, 'B', ctx))).toEqual([]);
   });
 });

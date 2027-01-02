@@ -338,7 +338,9 @@ export function ExerciseCard({ ex: stored, at, day, block, unit, bar, onChange, 
                 loadKind={loadKindOf(ex.exerciseId)}
                 pair={pair}
                 locked={stopped && !a.done && !a.pain}
-                rate={p.order === rateOrder}
+                // D-066 (PB-4.12 update): the main lift's top and + sets are asked too. They decide the training
+                // max, and in Block C the last set is a light back-off whose "5+" tells Philip nothing (PB-4.17).
+                rate={p.order === rateOrder || (ex.slot === 'main' && (p.kind === 'top' || p.kind === 'amrap'))}
                 onChange={(next, rest) => setActual(p.order, next, rest)}
                 onCheckin={(flag, note, ask, reps) => onCheckin(p.order, flag, note, ask, reps)}
                 after={

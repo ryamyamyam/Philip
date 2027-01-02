@@ -12,7 +12,7 @@ import { t, type StringKey } from '../../../i18n';
 import { tp, type PlaybookKey } from '../../../i18n/playbook';
 import { menuSlot, slotKey, type Slot } from '../../../lib/training/exercises';
 import type { LiftId } from '../../../lib/training/program';
-import { tmsForCycle } from '../../../lib/training/progress';
+import { enteredPrPoints, tmsForCycle } from '../../../lib/training/progress';
 import { infoFor, type SessionSummary } from '../../../lib/training/sessionLog';
 import { fmtDate } from '../../../lib/format';
 // Story 29 (item 1): the reps-left ask at Finish (same chunk as the set row's).
@@ -25,7 +25,8 @@ import { useUI } from '../../../ui';
 import { lighterThanPlanned, strengthDateShift } from '../../../lib/strength/e1rm';
 import { reviewDay } from '../../../lib/playbook/notes';
 import { adjustedTm, type ReviewContext, type ReviewItem } from '../../../lib/training/checkin';
-import { evidenceSince, tmRaise } from '../../../lib/training/tmEvidence';
+import { evidenceSince, recentPeak, tmRaise } from '../../../lib/training/tmEvidence';
+import { useHistory } from '../../../features/history-import/store';
 import { fmtBoth, fmtIn } from '../units';
 import { t25 } from '../../../i18n/s25';
 import { ratedKey, ratedSets, unratedSets } from '../../../lib/training/ratedSets';
@@ -242,14 +243,17 @@ export function Review({ session, cycle, tmHistory, unit, program }: { session: 
   const sessions = useWorkoutSessions();
   const profile = useProfile();
   const allCycles = useCycles();
+  const history = useHistory();
   const tms = tmsForCycle(tmHistory, cycle.index);
   // Story 16 §3.4: notes become proposals through the pushback flow (PB-8.4) and the swap menu.
   const ctx = useMemo((): ReviewContext => {
     const lp = loadProfileFrom(tms, profile?.weightKg ?? null);
     // D-066 (PB-4.17): sessions after the latest break of any cycle are the evidence window's floor.
     const since = evidenceSince((allCycles ?? [cycle]).flatMap((c) => c.breaks ?? []), session.date);
+    // PB-4.18: tested 1RMs, imported from his sheet or entered in Philip (setup, re-test, a logged PR).
+    const peaks = [...(history?.prs ?? []), ...enteredPrPoints(tmHistory).map((p) => ({ lift: p.lift, kg: p.oneRmKg, date: p.date }))];
     return {
-      tmRaise: (lift) => tmRaise({ lift, tmKg: tms[lift], sessions: sessions ?? [], session, since }),
+      tmRaise: (lift) => tmRaise({ lift, tmKg: tms[lift], sessions: sessions ?? [], session, since, peakKg: recentPeak(peaks, lift, session.date) }),
       pushback: (id, direction) => {
         const ex = session.exercises.find((e) => e.exerciseId === id);
         const p = ex?.prescription.find((x) => x.kind === 'accessory' && x.kg !== null && x.kg > 0 && !x.assist && !x.timed);
@@ -267,7 +271,7 @@ export function Review({ session, cycle, tmHistory, unit, program }: { session: 
         return to ? { day: session.day, slot, to } : null;
       },
     };
-  }, [session, sessions, profile?.weightKg, program.weightUnit, program.bar, tms, allCycles, cycle]);
+  }, [session, sessions, profile?.weightKg, program.weightUnit, program.bar, tms, allCycles, cycle, history, tmHistory]);
   const items = useMemo(() => reviewDay(session, ctx), [session, ctx]);
   type Change = Extract<ReviewItem, { kind: 'tm' | 'rest' | 'next' | 'swap' }>;
   const changes = items.filter((i): i is Change => i.kind === 'tm' || i.kind === 'rest' || i.kind === 'next' || i.kind === 'swap');

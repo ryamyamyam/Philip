@@ -416,10 +416,14 @@ export const PB_PAIN = { painWindow: 3, painHits: 2 } as const;
  *   good day cannot move it; the new TM is `PB_WAVE.tmShare` of that, rounded down; one proposal moves a
  *   TM at most `maxRaisePct` %, and never by less than `minGapKg` (one PB-4.15 step). Imported history and
  *   entered PRs are not evidence: a best from months ago says nothing about today.
+ * - Regaining (PB-4.18): strength he had and lost comes back faster than new strength is built. While the
+ *   TM sits under `PB_WAVE.tmShare` of a tested 1RM from the last `peakDays` days (imported or entered), one
+ *   proposal may move it `regainRaisePct` % instead. The peak only lifts the cap: the measured sets still
+ *   decide how far it goes, so an old PR alone never sets a TM.
  * - Only ever proposed, on the day review, and applied on his OK (an `adjust` row that keeps the bank).
  * `practice` (coaching defaults; the e1RM method is PB-8.1's)
  */
-export const PB_TM_EVIDENCE = { windowDays: 42, minSessions: 2, maxRaisePct: 5, minGapKg: 2.5 } as const;
+export const PB_TM_EVIDENCE = { windowDays: 42, minSessions: 2, maxRaisePct: 5, minGapKg: 2.5, regainRaisePct: 7.5, peakDays: 365 } as const;
 
 /** PB-8: loads, e1RM and plausibility. */
 export const PB_LOADS = {

@@ -53,6 +53,8 @@ export interface TmRaise {
   evidenceKg: number;
   /** How many sessions in the window had a measured set. */
   sessions: number;
+  /** PB-4.18: the bigger regain step applied (a recent tested 1RM sits above this TM's 1RM). */
+  regaining: boolean;
 }
 
 export interface TmRaiseInput {
@@ -64,6 +66,16 @@ export interface TmRaiseInput {
   session: WorkoutSession;
   /** Only sessions after this day count (the last day of the latest break), if given. */
   since?: YMD | null;
+  /** PB-4.18: his best tested 1RM from the last `PB_TM_EVIDENCE.peakDays` days (`recentPeak`), if any. */
+  peakKg?: number | null;
+}
+
+/** PB-4.18: the best tested 1RM for a lift dated within `peakDays` before `today`, or null. */
+export function recentPeak(points: readonly { lift: LiftId; kg: number; date: YMD }[], lift: LiftId, today: YMD): number | null {
+  const from = addDays(today, -PB_TM_EVIDENCE.peakDays);
+  let best: number | null = null;
+  for (const p of points) if (p.lift === lift && p.date >= from && p.date <= today && p.kg > 0 && (best === null || p.kg > best)) best = p.kg;
+  return best;
 }
 
 /** PB-4.17: the higher TM his measured sets support, or null when they don't support a full step more. */
@@ -82,10 +94,13 @@ export function tmRaise(i: TmRaiseInput): TmRaise | null {
   if (values.length < PB_TM_EVIDENCE.minSessions) return null;
   const evidenceKg = values[PB_TM_EVIDENCE.minSessions - 1] as number;
   const supported = floorTo(evidenceKg * PB_WAVE.tmShare, 0.5);
-  const cap = floorTo(tmKg * (1 + PB_TM_EVIDENCE.maxRaisePct / 100), 0.5);
+  // PB-4.18: regaining strength he had recently is allowed a bigger step; the sets above still bound it.
+  const regaining = i.peakKg != null && tmKg < i.peakKg * PB_WAVE.tmShare;
+  const pct = regaining ? PB_TM_EVIDENCE.regainRaisePct : PB_TM_EVIDENCE.maxRaisePct;
+  const cap = floorTo(tmKg * (1 + pct / 100), 0.5);
   const toKg = Math.min(supported, cap);
   if (toKg - tmKg < PB_TM_EVIDENCE.minGapKg - 1e-9) return null;
-  return { lift, fromKg: tmKg, toKg, evidenceKg, sessions: values.length };
+  return { lift, fromKg: tmKg, toKg, evidenceKg, sessions: values.length, regaining };
 }
 
 /** The last day of the latest break that ended by `today`, or null: only sessions after it are evidence. */

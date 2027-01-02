@@ -9,7 +9,7 @@ Statuses: **Proposed** → **In progress** → **Ready for owner review** → **
 
 | ID | Feature | Status | Branch |
 |---|---|---|---|
-| T-040 | 0.42.3 fix: training max tracks measured strength (D-066) | Ready for owner review (draft PR; gates A-C on the Mac pending) | `fix/tm-tracks-strength` |
+| T-040 | 0.42.3 fix: training max tracks measured strength (D-066) | Ready for owner review (draft PR; unit, build, size pass; e2e on the Mac pending) | `fix/tm-tracks-strength` |
 | T-039 | Story 32: past training import, time fit, Low battery, feel and pain help (D-055) | Ready for owner review (WebKit pending) | `story-32` |
 | T-038 | Story 31: record chart, several photos, QA order, unit switch, Talk to Philip fixes (D-054) | Done (WebKit 176 passed, 7 skipped, 0 failed; merged) | `story-31` |
 | T-037 | Story 30: lighter docs, smaller files, honest strength estimates (D-053) | Merged into `main` 2026-12-19: unit 888/888, typecheck, build, size; WebKit 175 passed, 0 failed (Chromium not run) | `main` |

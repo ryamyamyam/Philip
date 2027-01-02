@@ -1344,7 +1344,7 @@ included four real app defects, and Story 40's WebKit run caught three Chromium 
 Story 42 end to end: the round that was about ten minutes and a re-run is **4:12**, and the
 per-sub-version gate is 23.7 s.
 
-## D-066 - 0.42.3 fix: the training max tracks measured strength
+## D-066 - 0.42.3 fix: the training max tracks measured strength (PB-9.2 update, PB-4.12 update, PB-4.17, PB-4.18)
 
 **Problem (owner, 2027-01-02).** "I don't get why the system isn't assigning me heavier, or at least weights
 matching my PR." His backup showed squat and bench held at 140 / 92.5 when cycle 3 started on Dec 26, after a
@@ -1392,14 +1392,29 @@ reps left, so it did not measure his max.
 4. **Every TM row keeps the bank.** `bankFor` moved to `progress.ts` beside `tmsForCycle` (re-exported from
    `nextCycle.ts`) so the data layer can read it without the briefing code; review, coach and undo rows carry it.
 
+5. **PB-4.12 update: the top and + sets are asked too.** He is asked "How many more clean reps?" on the main
+   lift's top set (Block C) and + set (Block A) as well as the last work set. In Block C the last set is a
+   light back-off, and a "5+" there is only a floor, so PB-4.17 had nothing to read; the top set is the set
+   that decides the TM anyway. One extra answer per main lift. In Block A the + set already is the last set.
+6. **PB-4.18 (new): regaining goes faster, bounded by what he shows.** (Owner, 2027-01-02: his tested maxes in
+   his sheet, squat 160 on Jun 30 2026 and bench 110 on Jul 30 2026, and "regaining is faster than building".)
+   While a TM sits under 90 % of a tested 1RM from the last 365 days, imported or entered, one PB-4.17
+   proposal may move it 7.5 % instead of 5 %. The peak only lifts the cap; the measured sets still decide.
+   **Not done, on purpose:** setting a TM from the old PR with a detraining discount. His measured sets
+   (about squat 147, bench 100) say he is roughly 8 to 9 % under those peaks; TMs from the peaks (144 / 99)
+   would put the Block C week-3 bench top set at 95 x 2 "with 3 left" on a lift whose max is near 100, i.e. a
+   set at or near failure ordered as easy, then a miss, then the PB-4.13 cut. A detraining model would be a
+   guess where his own logs are a measurement. RDL and OHP TMs (104, 52) already imply his old bests.
+
 **Owner approval needed.** PB-9.2 was owner-approved on 2026-12-01; decision 1 refines it, and decision 2 is a
 new coaching rule. Both are in a draft PR for his review. **Not changed:** `schemaVersion`, Dexie versions,
 dependencies, `lib/targets.ts`, the Worker. `breakRepo` re-entry rows still write no bank (left as it was:
 a reset is meant to start over; worth a look).
 
-**Verification.** 20 new unit tests (`src/lib/training/d066.test.ts`). In the cloud clone without
-`node_modules` (installing needs the owner's yes), the pure training and playbook test files ran under Node's
-type stripping with a small vitest stand-in: 20/20 new, and no change in the existing files' results against
-`main`. The pure modules and `repo.ts` typecheck with the global `tsc`. Gates A-C (`Finish.tsx` typecheck,
-the full unit suite, e2e) are still to run on the Mac.
+**Verification (cloud clone, `npm ci` on the owner's yes, 2027-01-02).** `npm run typecheck` clean; unit
+**1285 / 1285** (24 new in `src/lib/training/d066.test.ts` and `src/db/d066.test.ts`); `npm run build` and
+`npm run size` pass (initial JS 171.6 / 177, CSS 15.5 / 16, largest lazy 28.6 / 30, precache 1113.8 / 1435).
+**Not run:** e2e - Playwright's browser download is not reachable from the cloud sandbox. Gate B/C
+(`npm run verify:smoke`, then `npm run verify`) on the Mac before merge; `story25.spec.ts` and
+`story29.spec.ts` cover the reps-left ask in Block A, where nothing changes.
 

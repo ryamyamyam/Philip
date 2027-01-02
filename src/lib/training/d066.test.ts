@@ -11,7 +11,7 @@ import { reviewSession } from './checkin';
 import { stepLiftsSince } from './deload';
 import { progressionFor } from './nextCycle';
 import type { Block, Day, LiftId, MainKind, Week } from './program';
-import { evidenceSince, measuredE1rm, sessionEvidence, tmRaise } from './tmEvidence';
+import { evidenceSince, measuredE1rm, recentPeak, sessionEvidence, tmRaise } from './tmEvidence';
 
 const LIFT_DAY: Record<LiftId, Day> = { squat: 1, bench: 2, rdl: 3, ohp: 4 };
 
@@ -205,6 +205,29 @@ describe('D-066 / PB-4.17: the training max catches up, carefully', () => {
     expect(tmRaise({ lift: 'bench', tmKg: 92.5, sessions: [old, strongB], session: strongB })).toBeNull();
     const unanswered = blockC('c3', '2027-01-18', 'bench', { kg: 85, target: 2, reps: 2 }, { kg: 77.5, target: 3, reps: 3 });
     expect(tmRaise({ lift: 'bench', tmKg: 92.5, sessions: [strongA, strongB, unanswered], session: unanswered })).toBeNull();
+  });
+
+  it('PB-4.18: regaining a recent tested max may move it 7.5 % instead of 5 %, still no further than the sets show', () => {
+    // 85 x 1.05 = 89.25 → 89 without a peak; with bench 110 tested within the year, 85 x 1.075 = 91.375 → 91.
+    const r = tmRaise({ lift: 'bench', tmKg: 85, sessions: [strongA, strongB], session: strongB, peakKg: 110 });
+    expect(r).toMatchObject({ toKg: 91, regaining: true });
+    // The peak never sets the TM on its own: with the sets supporting 97, a TM of 94.5 still goes only to 97.
+    expect(tmRaise({ lift: 'bench', tmKg: 94.5, sessions: [strongA, strongB], session: strongB, peakKg: 110 })?.toKg).toBe(97);
+    // No measured sessions, no raise, whatever the peak.
+    expect(tmRaise({ lift: 'bench', tmKg: 85, sessions: [strongB], session: strongB, peakKg: 110 })).toBeNull();
+    // A TM already at 90 % of the peak is not regaining.
+    expect(tmRaise({ lift: 'bench', tmKg: 85, sessions: [strongA, strongB], session: strongB, peakKg: 94 })).toMatchObject({ toKg: 89, regaining: false });
+  });
+
+  it('PB-4.18: a tested max counts as recent for a year', () => {
+    const prs = [
+      { lift: 'bench' as const, kg: 110, date: '2026-07-30' },
+      { lift: 'bench' as const, kg: 103, date: '2025-02-15' },
+      { lift: 'ohp' as const, kg: 58, date: '2025-08-02' },
+    ];
+    expect(recentPeak(prs, 'bench', '2027-01-02')).toBe(110);
+    expect(recentPeak(prs, 'ohp', '2027-01-02')).toBeNull();
+    expect(recentPeak(prs, 'bench', '2027-08-01')).toBeNull();
   });
 
   it('takes the latest break that has ended', () => {

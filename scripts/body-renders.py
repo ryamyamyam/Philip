@@ -2,7 +2,11 @@
 Story 36.7: renders the 16 mannequins for Progress > Body (public/body/body-l{ffmi}-f{fmi}.webp) and the
 ring positions measured on each (src/lib/body/renderRings.ts). Checklist: docs/BODY_RENDERS.md.
 
-    blender -b --python-exit-code 1 -P scripts/body-renders.py -- [--only l19-f04 ...] [--samples 96] [--out DIR]
+    blender -b --python-exit-code 1 -P scripts/body-renders.py -- [--only l19-f04 ...] [--samples 96] [--out DIR] [--view side]
+
+D-068: `--view side` renders the same 16 bodies in profile (body-side-l{ffmi}-f{fmi}.webp), facing right, for
+the side view; it leaves renderRings.ts alone. Also runs under the `bpy` module from PyPI (same version) with
+MPFB's source folder installed as a user extension.
 
 Build-time only: nothing here ships in the app. Needs Blender 4.2+ with the MPFB extension. The images are
 renders of MPFB's CC0 assets; MPFB's licence (section D) claims nothing over renderings.
@@ -35,7 +39,9 @@ FRAME, AXIS_X, FEET_Y, CROWN_Y = 215.0, 50.0, 204.0, 8.0
 SIZE_PX = 645  # 3x
 
 YAW, PITCH = math.radians(30), math.radians(8)
+VIEW_YAW = {"front": YAW, "side": math.radians(90)}
 ARMS_DOWN = math.radians(31)
+FOREARM_DOWN = math.radians(40)
 ARM_BONES = ("upperarm", "lowerarm", "wrist", "metacarpal", "finger", "hand")
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -130,7 +136,7 @@ def ramp(v, a, b):
     return t * t * (3 - 2 * t)
 
 
-def build(ffmi, fmi):
+def build(ffmi, fmi, yaw=YAW):
     for o in list(bpy.data.objects):
         if o.type in ("MESH", "ARMATURE", "EMPTY"):
             bpy.data.objects.remove(o, do_unlink=True)
@@ -159,6 +165,13 @@ def build(ffmi, fmi):
         turn = Matrix.Rotation(sign * ARMS_DOWN, 4, "Y")
         head = Matrix.Translation(bone.head)
         bone.matrix = head @ turn @ head.inverted() @ bone.matrix
+        if yaw != YAW:
+            # In profile the rest pose's forward forearms would hide the belly: let them hang.
+            fore = rig.pose.bones[f"lowerarm01.{side}"]
+            bpy.context.view_layer.update()
+            lift = Matrix.Rotation(FOREARM_DOWN, 4, "X")
+            head = Matrix.Translation(fore.head)
+            fore.matrix = head @ lift @ head.inverted() @ fore.matrix
 
     sub = body.modifiers.new("subdivide", "SUBSURF")
     sub.levels = sub.render_levels = 1
@@ -173,7 +186,7 @@ def build(ffmi, fmi):
     pivot = bpy.data.objects.new("pivot", None)
     bpy.context.scene.collection.objects.link(pivot)
     rig.parent = pivot
-    pivot.rotation_euler.z = YAW
+    pivot.rotation_euler.z = yaw
     egg(body, h)
     return body, h, solved
 
@@ -306,6 +319,7 @@ def main():
     ap.add_argument("--only", nargs="*", default=[])
     ap.add_argument("--samples", type=int, default=96)
     ap.add_argument("--out", default=os.path.join(REPO, "public", "body"))
+    ap.add_argument("--view", choices=sorted(VIEW_YAW), default="front")
     a = ap.parse_args(sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else [])
     os.makedirs(a.out, exist_ok=True)
 
@@ -321,7 +335,7 @@ def main():
         name = f"l{ffmi:02d}-f{fmi:02d}"
         if fr and a.only and name not in a.only:
             continue
-        body, h, (muscle, weight, got) = build(ffmi, fmi)
+        body, h, (muscle, weight, got) = build(ffmi, fmi, VIEW_YAW[a.view])
         edges, floor, co = torso(body, h)
         if fr is None:
             lights(h)
@@ -340,7 +354,8 @@ def main():
         if abs(box[3] - FEET_Y) > 1.5 or abs(box[1] - CROWN_Y) > 1.5 or box[0] < 1 or box[2] > 100:
             problems.append(f"{name} leaves the frame: {[round(v, 1) for v in box]}")
         if not a.only or name in a.only:
-            bpy.context.scene.render.filepath = os.path.join(a.out, f"body-{name}.webp")
+            prefix = "body-side-" if a.view == "side" else "body-"
+            bpy.context.scene.render.filepath = os.path.join(a.out, f"{prefix}{name}.webp")
             bpy.ops.render.render(write_still=True)
             kb = os.path.getsize(bpy.context.scene.render.filepath) / 1024
         else:
@@ -349,7 +364,7 @@ def main():
 
     if problems:
         sys.exit("\n".join(problems))
-    if not a.only:
+    if not a.only and a.view == "front":
         rows = "\n".join(f"  '{n}': {{ " + ", ".join(f"{k}: [{', '.join(map(str, v))}]" for k, v in rings[n].items()) + " }," for n in sorted(rings))
         with open(os.path.join(REPO, "src", "lib", "body", "renderRings.ts"), "w", encoding="utf8") as f:
             f.write(

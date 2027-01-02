@@ -1488,3 +1488,44 @@ Los Angeles, Chicago, New York, Taipei, Kiritimati and UTC. No user-facing behav
 - `scripts/make-icons.mjs` no longer matches the icons and says not to run it.
 - Size: precached public files grow from about 7.5 KB to about 25 KB (icon-192, apple-touch-icon, favicon.svg);
   far under the 1435 KB precache limit. Run `npm run size` to confirm.
+## D-068 - 0.42.5 fix: the body figure shows body fat (owner, 2027-01-02)
+
+**Why.** The owner: the figure "seems quite similar between different body fats", and asked for abs, muscle
+lines and a white skin tone. The cause is the grid: `renderPick` picks one of 16 renders by FFMI and FMI, so
+at his lean mass 8, 10 and 12 % all draw `l21-f02`, and 14 to 18 % all draw `l21-f04`. The renders are
+also smooth clay with no definition, and MPFB's mesh has none to give.
+
+**What.** No new renders and no new dependency. Two layers in `BodyFigure.tsx`, SVG attributes only:
+- **Skin.** An `feComponentTransfer` tone map turns the grey clay into a light skin tone, keeping the
+  renders' own shading (`DEF_DRAW.skin`).
+- **Definition** (`lib/body/definition.ts`). Soft shadow lines and lights drawn over the render from the
+  body fat % itself: pec line and cleft, linea alba, three ab crossings and the outer ab edge, V-lines and the
+  near flank's oblique edge and serratus, fading in as body fat drops (lower abs and V-lines by about 14 %,
+  upper abs by about 19 %, the pec line by about 26 %); more lean mass draws them deeper. Past about 20 % a
+  belly fold, a crease above the near hip and a chest fold come in; the navel shows at every level. Drawing
+  choices, as body-fat charts place them, not a measurement.
+- **Placement.** Every render shares one camera (30 degree turn, 8 degrees down), so the torso is read as an
+  ellipse at each height from the render's own rings; a point on its front lands at
+  `cx + a s cos30 + b sqrt(1 - s^2) sin30`, with the depth ratio growing with fat. Checked against the one
+  visible landmark, the navel on `l17-f09` (unit test).
+- **Arms and legs** (owner, same day). `scripts/body-limbs.py` measures each limb's edges on every render
+  (`renderLimbs.ts`, generated like `renderRings.ts`; a limb hidden against the torso borrows the other
+  one's width). A limb is read as a round section turned 30 degrees, so a line `alpha` degrees around it
+  lands at `(1 + sin(phi + 30)) / 2` across it; parts turned away are dropped. Deltoid edge, either side of
+  the biceps, forearm, outer quad, teardrop, sartorius, knee, inner calf and shin. Limbs keep lines to a
+  higher body fat than the abs.
+- **Shading, waist, veins** (owner chose all five follow-ups). Lights are stronger and the pec line has a
+  broad shadow under it, so muscles read as raised; a shadow down both flanks narrows the waist as he leans
+  out; thin blue-grey veins on the forearms, biceps and lower abs below about 10 %. Everything is masked by
+  the render's own silhouette, so nothing spills onto the backdrop.
+- **Now to goal slider.** With a goal, a slider under the figures morphs the Now figure towards the goal's
+  weight and body fat ("On the way", "At your goal"); the scale's readings and tape numbers apply only at Now.
+- **Side view** (owner, same day). `body-renders.py --view side` renders the same 16 builds in profile,
+  facing right, with the forearms let down so they don't hide the belly (`body-side-*.webp`, about 8 KB
+  each, outside the precache like the rest). Made with the `bpy` 5.3.1 module from PyPI and MPFB 2.0.19's
+  source folder as a user extension. `body-limbs.py` measures each profile's back and front edge
+  (`RENDER_SIDE`), and `sideShapes` places the chest, ab, V, vein, belly, hip, delt, quad and calf lines by
+  depth in from those edges. A "Side view" switch swaps both figures; rings are front-only, so their switch
+  hides while it is on.
+- Only over a loaded render; the schematic fallback is unchanged. The render outline still steps between the
+  16 bodies; the face stays a blank egg (D-059: faceless on purpose).

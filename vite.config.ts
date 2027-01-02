@@ -78,7 +78,7 @@ function serviceWorker(): Plugin {
  */
 function bodyRenders(): string[] {
   const dir = new URL('./public/body/', import.meta.url);
-  return existsSync(dir) ? readdirSync(dir).filter((f) => /^body-l\d{2}-f\d{2}\.webp$/.test(f)).sort() : [];
+  return existsSync(dir) ? readdirSync(dir).filter((f) => /^body-(side-)?l\d{2}-f\d{2}\.webp$/.test(f)).sort() : [];
 }
 
 export default defineConfig({

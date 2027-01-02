@@ -1501,6 +1501,12 @@ also smooth clay with no definition, and MPFB's mesh has none to give.
   the render's own silhouette, so nothing spills onto the backdrop.
 - **Now to goal slider.** With a goal, a slider under the figures morphs the Now figure towards the goal's
   weight and body fat ("On the way", "At your goal"); the scale's readings and tape numbers apply only at Now.
+- **Side view** (owner, same day). `body-renders.py --view side` renders the same 16 builds in profile,
+  facing right, with the forearms let down so they don't hide the belly (`body-side-*.webp`, about 8 KB
+  each, outside the precache like the rest). Made with the `bpy` 5.3.1 module from PyPI and MPFB 2.0.19's
+  source folder as a user extension. `body-limbs.py` measures each profile's back and front edge
+  (`RENDER_SIDE`), and `sideShapes` places the chest, ab, V, vein, belly, hip, delt, quad and calf lines by
+  depth in from those edges. A "Side view" switch swaps both figures; rings are front-only, so their switch
+  hides while it is on.
 - Only over a loaded render; the schematic fallback is unchanged. The render outline still steps between the
-  16 bodies; the face stays a blank egg (D-059: faceless on purpose). A side view needs new renders (Blender
-  and MPFB), so it waits on the owner.
+  16 bodies; the face stays a blank egg (D-059: faceless on purpose).

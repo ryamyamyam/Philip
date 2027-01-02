@@ -17,7 +17,7 @@
  * with fat; it was checked against the navel on `l17-f09`, the one render where it shows (x 57.6, y 86.7).
  */
 import type { RingSet, RingShape } from './renderRings';
-import { LIMB_Y, type Edges, type LimbSet } from './renderLimbs';
+import { LIMB_Y, SIDE_Y, type Edges, type LimbSet } from './renderLimbs';
 
 export type DefGroup = 'pec' | 'cleft' | 'alba' | 'upper' | 'lower' | 'sides' | 'vline' | 'serratus' | 'navel' | 'belly' | 'handle' | 'shoulder' | 'arm' | 'quad' | 'sartorius' | 'knee' | 'calf' | 'taper' | 'veins';
 
@@ -262,6 +262,61 @@ function limbEdges(edges: Edges, ys: readonly number[], y: number): [number, num
   const a = edges[i]!;
   const b = edges[i + 1]!;
   return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+}
+
+/**
+ * The side view (owner, 2027-01-02): the profile renders face right, so each line is placed by its depth
+ * fraction `d` in from the front edge (`front: true`) or the back edge of the silhouette at that height.
+ */
+interface SideLine {
+  group: DefGroup;
+  pts: readonly (readonly [d: number, y: number])[];
+  front: boolean;
+  w?: number;
+  width?: number;
+}
+const SIDE_LINES: readonly SideLine[] = [
+  { group: 'pec', pts: [[0.3, 57.5], [0.13, 61.8], [0.02, 63.4]], front: true },
+  { group: 'pec', pts: [[0.24, 60.5], [0.1, 63.6], [0.02, 64.8]], front: true, w: 0.4, width: 2.4 },
+  { group: 'upper', pts: [[0.11, 70.2], [0.01, 69.8]], front: true, w: 0.8, width: 0.9 },
+  { group: 'upper', pts: [[0.11, 76.7], [0.01, 76.3]], front: true, w: 0.8, width: 0.9 },
+  { group: 'lower', pts: [[0.1, 83.3], [0.01, 83]], front: true, w: 0.75, width: 0.9 },
+  { group: 'vline', pts: [[0.32, 88], [0.2, 93], [0.1, 98]], front: true, w: 0.7 },
+  { group: 'veins', pts: [[0.14, 91], [0.1, 95], [0.06, 99]], front: true, w: 0.9, width: 0.55 },
+  { group: 'belly', pts: [[0.26, 96.8], [0.12, 99.6], [0.02, 100.6]], front: true, w: 0.7, width: 2.2 },
+  { group: 'handle', pts: [[0.05, 91.5], [0.14, 94], [0.22, 95]], front: false, w: 0.7, width: 2 },
+  { group: 'shoulder', pts: [[0.42, 59.5], [0.55, 63.5], [0.68, 60]], front: false, w: 0.6 },
+  { group: 'quad', pts: [[0.16, 120], [0.19, 132], [0.13, 143]], front: true, w: 0.8 },
+  { group: 'knee', pts: [[0.2, 150], [0.08, 152.5]], front: true, w: 0.5, width: 0.9 },
+  { group: 'calf', pts: [[0.16, 154], [0.22, 163], [0.14, 172]], front: false, w: 0.85 },
+  { group: 'calf', pts: [[0.16, 158], [0.13, 170], [0.12, 181]], front: true, w: 0.55, width: 0.9 },
+];
+const SIDE_LIGHTS: readonly { group: DefGroup; d: number; y: number; rx: number; ry: number; w: number }[] = [
+  { group: 'pec', d: 0.14, y: 57.5, rx: 2.4, ry: 3, w: 0.3 },
+  { group: 'upper', d: 0.06, y: 67, rx: 1.2, ry: 2.2, w: 0.5 },
+  { group: 'upper', d: 0.06, y: 73.4, rx: 1.2, ry: 2.2, w: 0.5 },
+  { group: 'lower', d: 0.06, y: 79.9, rx: 1.2, ry: 2.2, w: 0.5 },
+  { group: 'quad', d: 0.2, y: 128, rx: 2.2, ry: 6, w: 0.4 },
+  { group: 'calf', d: 0.2, y: 162, rx: 1.8, ry: 4, w: 0.4 },
+];
+
+/** Two profiles mixed, the same way the renders are. */
+export function blendSide(a: Edges, b: Edges | undefined, t: number): Edges {
+  return a.map((e, i) => [e[0] + ((b?.[i]?.[0] ?? e[0]) - e[0]) * t, e[1] + ((b?.[i]?.[1] ?? e[1]) - e[1]) * t] as const);
+}
+
+/** Every line and light for one profile render. There is no navel in profile. */
+export function sideShapes(side: Edges): { strokes: DefStroke[]; lights: DefLight[]; navel: null } {
+  const at = (d: number, y: number, front: boolean): [number, number] => {
+    const [back, fore] = limbEdges(side, SIDE_Y, y);
+    return [front ? fore - (fore - back) * d : back + (fore - back) * d, y];
+  };
+  const strokes = SIDE_LINES.map(({ group, pts, front, w = 1, width = 1 }) => ({ group, d: smooth(pts.map(([d, y]) => at(d, y, front))), w, width }));
+  const lights = SIDE_LIGHTS.map(({ group, d, y, rx, ry, w }) => {
+    const [cx] = at(d, y, true);
+    return { group, cx: f1(cx), cy: y, rx, ry, w };
+  });
+  return { strokes, lights, navel: null };
 }
 
 /** Two renders' limbs mixed, the same way their rings are. */

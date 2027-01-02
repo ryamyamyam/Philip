@@ -138,6 +138,11 @@ test.describe('the mannequin', () => {
     const lean = await explorer.locator('path').count();
     await bf.selectOption('30');
     await expect.poll(() => explorer.locator('path').count()).toBeLessThan(lean);
+    // The side view swaps in the profile renders, keeps the lines, and has no rings to show.
+    await main(page).getByTestId('fig-side').check();
+    await expect(main(page).getByLabel('Show measurement rings')).toHaveCount(0);
+    await expect(main(page).locator('image[href*="body-side-"]').first()).toBeAttached();
+    await expect(main(page).getByRole('img', { name: /^Now · 70 kg/ }).getByTestId('body-definition')).toBeAttached();
     expect(errors).toEqual([]);
   });
 

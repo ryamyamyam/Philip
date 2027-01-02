@@ -9,6 +9,7 @@ The 16 mannequins in Progress › Body: `public/body/body-l{17,19,21,23}-f{02,04
       (Mac: `/Applications/Blender.app/Contents/MacOS/Blender`)
 - [ ] All 16: `blender -b --python-exit-code 1 -P scripts/body-renders.py` (about 5 minutes on two CPU cores at 64 samples; the default is 96)
 - [ ] A full run also rewrites `src/lib/body/renderRings.ts`. Commit it together with the images. `--only` leaves it alone.
+- [ ] Side view: the same commands with `--view side` render `body-side-*.webp` (profile, same grid; leaves `renderRings.ts` alone).
 - [ ] Then `python3 scripts/body-limbs.py` (Pillow and numpy) to rewrite `src/lib/body/renderLimbs.ts`, the arm and leg edges the definition layer draws on. Commit it with the images.
 
 ## Check

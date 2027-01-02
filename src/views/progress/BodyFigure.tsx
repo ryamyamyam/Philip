@@ -19,8 +19,8 @@ import { fmtNum } from '../../lib/format';
 import { t36 } from '../../i18n/s36';
 import { renderPick, silhouetteOf, type BodyNumbers, type BodyReadings } from '../../lib/body/silhouette';
 import { RENDER_RINGS, type RingSet, type RingShape } from '../../lib/body/renderRings';
-import { blendLimbs, DEF_DRAW, definitionOf, definitionShapes } from '../../lib/body/definition';
-import { RENDER_LIMBS, type LimbSet } from '../../lib/body/renderLimbs';
+import { blendLimbs, blendSide, DEF_DRAW, definitionOf, definitionShapes, sideShapes } from '../../lib/body/definition';
+import { RENDER_LIMBS, RENDER_SIDE, type Edges, type LimbSet } from '../../lib/body/renderLimbs';
 import { bodyFatRange, snap, values, weightRange, type ExploreRange } from '../../lib/body/explore';
 import { bodyIndexes, FFMI_BUCKETS, FMI_BUCKETS } from '../../lib/body/silhouette';
 import { fmtIn } from '../workout/units';
@@ -120,10 +120,10 @@ interface Fx {
  * D-067: the lines and lights over a loaded render, each group as strong as the body fat % says. Drawn
  * only over a render: the schematic has no anatomy to sit on.
  */
-function Definition({ n, r, shape, limbs, fx }: { n: BodyNumbers; r: BodyReadings; shape: RingSet; limbs: LimbSet | undefined; fx: Fx }) {
+function Definition({ n, r, shape, limbs, profile, fx }: { n: BodyNumbers; r: BodyReadings; shape: RingSet; limbs: LimbSet | undefined; profile: Edges | null; fx: Fx }) {
   const ix = bodyIndexes(n, r);
   const op = definitionOf(n.bodyFatPct, ix.ffmi);
-  const { strokes, lights, navel } = definitionShapes(shape, ix.fmi, limbs);
+  const { strokes, lights, navel } = profile ? sideShapes(profile) : definitionShapes(shape, ix.fmi, limbs);
   const o = (v: number) => Math.round(v * 100) / 100;
   return (
     <g data-testid="body-definition" pointerEvents="none" mask={`url(#${fx.mask})`}>
@@ -132,7 +132,7 @@ function Definition({ n, r, shape, limbs, fx }: { n: BodyNumbers; r: BodyReading
       </g>
       <g filter={`url(#${fx.soft})`} fill="none" stroke={DEF_DRAW.shade} strokeLinecap="round">
         {strokes.map((k, i) => (op[k.group] * k.w > 0.01 ? <path key={i} d={k.d} stroke={k.group === 'veins' ? DEF_DRAW.vein : undefined} strokeWidth={DEF_DRAW.width * k.width} opacity={o(op[k.group] * k.w * DEF_DRAW.shadeMax)} /> : null))}
-        <ellipse cx={navel[0]} cy={navel[1]} rx={0.8} ry={o(0.5 + op.belly * 0.5)} fill={DEF_DRAW.shade} stroke="none" opacity={o(op.navel * 0.8)} />
+        {navel && <ellipse cx={navel[0]} cy={navel[1]} rx={0.8} ry={o(0.5 + op.belly * 0.5)} fill={DEF_DRAW.shade} stroke="none" opacity={o(op.navel * 0.8)} />}
       </g>
     </g>
   );
@@ -144,9 +144,13 @@ type Loaded = Record<string, 'ok' | 'failed'>;
  * The mannequin: the nearest render solid, its neighbour faded over it. Files not checked in are never
  * requested. The schematic stays until the nearest one has loaded; a missing neighbour only drops the blend.
  */
-function Mannequin({ n, r, tone, rings, cm, fx, onReady }: { n: BodyNumbers; r: BodyReadings; tone: string; rings: boolean; cm: Cm; fx: Fx; onReady?: (v: boolean) => void }) {
+function Mannequin({ n, r, tone, rings, side, cm, fx, onReady }: { n: BodyNumbers; r: BodyReadings; tone: string; rings: boolean; side: boolean; cm: Cm; fx: Fx; onReady?: (v: boolean) => void }) {
   const [loaded, setLoaded] = useState<Loaded>({});
-  const { base, blend } = renderPick(n, r);
+  const front = renderPick(n, r);
+  // D-067: the side view uses the profile render of the same build (body-side-...).
+  const view = (f: string) => (side ? f.replace(/^body-/, 'body-side-') : f);
+  const base = view(front.base);
+  const blend = front.blend ? { ...front.blend, file: view(front.blend.file) } : null;
   const has = (f: string) => __BODY_RENDERS__.includes(f) && loaded[f] !== 'failed';
   const ready = has(base) && loaded[base] === 'ok';
   const blended = ready && blend && loaded[blend.file] === 'ok' ? blend : null;
@@ -154,10 +158,13 @@ function Mannequin({ n, r, tone, rings, cm, fx, onReady }: { n: BodyNumbers; r: 
   useEffect(() => {
     onReady?.(ready);
   }, [ready, onReady]);
-  const own = RENDER_RINGS[base.slice(5, 12)];
-  const shape = ready && own ? blendRings(own, blended ? RENDER_RINGS[blended.file.slice(5, 12)] : undefined, blended?.opacity ?? 0) : schematicRings(n);
-  const ownLimbs = RENDER_LIMBS[base.slice(5, 12)];
-  const limbs = ownLimbs ? blendLimbs(ownLimbs, blended ? RENDER_LIMBS[blended.file.slice(5, 12)] : undefined, blended?.opacity ?? 0) : undefined;
+  const key = (f: string) => f.replace(/^body-(side-)?/, '').slice(0, 7);
+  const own = RENDER_RINGS[key(base)];
+  const shape = ready && own ? blendRings(own, blended ? RENDER_RINGS[key(blended.file)] : undefined, blended?.opacity ?? 0) : schematicRings(n);
+  const ownLimbs = RENDER_LIMBS[key(base)];
+  const limbs = ownLimbs ? blendLimbs(ownLimbs, blended ? RENDER_LIMBS[key(blended.file)] : undefined, blended?.opacity ?? 0) : undefined;
+  const ownSide = RENDER_SIDE[key(base)];
+  const profile = side && ownSide ? blendSide(ownSide, blended ? RENDER_SIDE[key(blended.file)] : undefined, blended?.opacity ?? 0) : null;
   const layer = (file: string, opacity: number) => (
     <image
       key={file}
@@ -182,10 +189,10 @@ function Mannequin({ n, r, tone, rings, cm, fx, onReady }: { n: BodyNumbers; r: 
               <image href={`${import.meta.env.BASE_URL}body/${base}`} width={FRAME} height={FRAME} filter={`url(#${fx.white})`} />
             </mask>
           </defs>
-          <Definition n={n} r={r} shape={shape} limbs={limbs} fx={fx} />
+          <Definition n={n} r={r} shape={shape} limbs={limbs} profile={profile} fx={fx} />
         </>
       )}
-      {rings && <Rings shape={shape} cm={cm} />}
+      {rings && !side && <Rings shape={shape} cm={cm} />}
     </>
   );
 }
@@ -224,12 +231,12 @@ function Rings({ shape, cm }: { shape: RingSet; cm: Cm }) {
   );
 }
 
-function Figure({ n, r, label, tone, rings, cm = {} }: { n: BodyNumbers; r: BodyReadings; label: string; tone: string; rings: boolean; cm?: Cm }) {
+function Figure({ n, r, label, tone, rings, side = false, cm = {} }: { n: BodyNumbers; r: BodyReadings; label: string; tone: string; rings: boolean; side?: boolean; cm?: Cm }) {
   const id = useId();
   const [ready, setReady] = useState(false);
   const onReady = useCallback((v: boolean) => setReady(v), []);
   // Centred on the body once a render is up and the callouts are not needed.
-  const w = ready && !rings ? NARROW : FRAME;
+  const w = ready && (!rings || side) ? NARROW : FRAME;
   const fx: Fx = { skin: `${id}s`, soft: `${id}l`, glow: `${id}h`, white: `${id}w`, mask: `${id}m` };
   return (
     <figure style={{ margin: 0, flex: '1 1 0', minWidth: 0 }}>
@@ -262,7 +269,7 @@ function Figure({ n, r, label, tone, rings, cm = {} }: { n: BodyNumbers; r: Body
         <rect width={w} height={FRAME} fill="var(--color-surface-2)" />
         <rect width={w} height={FRAME} fill={`url(#${id}d)`} />
         <ellipse cx={50} cy={205} rx={36} ry={6} fill={`url(#${id}g)`} />
-        <Mannequin n={n} r={r} tone={tone} rings={rings} cm={cm} fx={fx} onReady={onReady} />
+        <Mannequin n={n} r={r} tone={tone} rings={rings && !side} side={side} cm={cm} fx={fx} onReady={onReady} />
       </svg>
       <figcaption className="small num" style={{ textAlign: 'center' }}>
         {label}
@@ -365,6 +372,7 @@ export default function BodyFigure() {
   const [rings, setRings] = useState(false);
   // D-067: 0 is where he is now, 100 is the goal; in between, the Now figure morphs along the way.
   const [toward, setToward] = useState(0);
+  const [side, setSide] = useState(false);
   const [exploring, setExploring] = useState(false);
   const { openSheet } = useUI();
   const toast = useToast();
@@ -397,12 +405,13 @@ export default function BodyFigure() {
           n={shown}
           r={k === 0 ? readings : {}}
           rings={rings}
+          side={side}
           cm={k === 0 ? { ...(chest != null ? { chest } : {}), ...(waist != null ? { waist } : {}) } : {}}
           label={t36(shownKey, { kg: fmtNum(shown.weightKg, 1), bf: fmtNum(shown.bodyFatPct, 1) })}
           tone="var(--color-surface)"
         />
         {goal && (
-          <Figure n={goal} r={{}} rings={rings} label={t36('fig.goal', { kg: fmtNum(goal.weightKg, 1), bf: fmtNum(goal.bodyFatPct, 1) })} tone="var(--color-display-2, var(--color-surface))" />
+          <Figure n={goal} r={{}} rings={rings} side={side} label={t36('fig.goal', { kg: fmtNum(goal.weightKg, 1), bf: fmtNum(goal.bodyFatPct, 1) })} tone="var(--color-display-2, var(--color-surface))" />
         )}
       </div>
       {goal && (
@@ -412,9 +421,15 @@ export default function BodyFigure() {
         </label>
       )}
       <label className="review-item">
-        <input type="checkbox" checked={rings} onChange={(e) => setRings(e.target.checked)} />
-        <span>{t36('fig.rings')}</span>
+        <input type="checkbox" checked={side} data-testid="fig-side" onChange={(e) => setSide(e.target.checked)} />
+        <span>{t36('fig.side')}</span>
       </label>
+      {!side && (
+        <label className="review-item">
+          <input type="checkbox" checked={rings} onChange={(e) => setRings(e.target.checked)} />
+          <span>{t36('fig.rings')}</span>
+        </label>
+      )}
       <button type="button" className="btn btn-sm" data-testid="explore-open" onClick={() => setExploring((v) => !v)}>
         {t36(exploring ? 'ex.close' : 'ex.open')}
       </button>

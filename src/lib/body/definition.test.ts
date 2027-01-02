@@ -1,7 +1,7 @@
 /** D-067: the definition layer follows body fat, and its lines sit on the torso of every render. */
 import { describe, expect, it } from 'vitest';
-import { blendLimbs, definitionOf, definitionShapes, frontPoint, type DefGroup } from './definition';
-import { RENDER_LIMBS, LIMB_Y } from './renderLimbs';
+import { blendLimbs, blendSide, definitionOf, definitionShapes, frontPoint, sideShapes, type DefGroup } from './definition';
+import { RENDER_LIMBS, RENDER_SIDE, LIMB_Y, SIDE_Y } from './renderLimbs';
 import { RENDER_RINGS } from './renderRings';
 
 const LEAN: readonly DefGroup[] = ['shoulder', 'arm', 'quad', 'sartorius', 'knee', 'calf', 'taper', 'veins', 'cleft', 'alba', 'upper', 'lower', 'sides', 'vline', 'serratus'];
@@ -121,5 +121,36 @@ describe('the arms and legs', () => {
     const [lo] = mid.nearLeg[0]!;
     expect(lo).toBeGreaterThanOrEqual(Math.min(a.nearLeg[0]![0], b.nearLeg[0]![0]));
     expect(lo).toBeLessThanOrEqual(Math.max(a.nearLeg[0]![0], b.nearLeg[0]![0]));
+  });
+});
+
+describe('the side view', () => {
+  it('has a profile for every build, deeper at the belly as fat goes up', () => {
+    expect(Object.keys(RENDER_SIDE).sort()).toEqual(Object.keys(RENDER_RINGS).sort());
+    const i = SIDE_Y.indexOf(84);
+    const depth = (k: string) => RENDER_SIDE[k]![i]![1] - RENDER_SIDE[k]![i]![0];
+    for (const l of ['17', '19', '21', '23']) {
+      const d = ['02', '04', '06', '09'].map((f) => depth(`l${l}-f${f}`));
+      expect(d[3]!).toBeGreaterThan(d[0]!);
+    }
+  });
+
+  it('draws inside the profile, with no navel', () => {
+    for (const edges of Object.values(RENDER_SIDE)) {
+      const { strokes, navel } = sideShapes(edges);
+      expect(navel).toBe(null);
+      for (const st of strokes) {
+        for (const m of st.d.matchAll(/(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)/g)) {
+          const x = Number(m[1]);
+          expect(x).toBeGreaterThan(25);
+          expect(x).toBeLessThan(75);
+        }
+      }
+    }
+  });
+
+  it('mixes two profiles between them', () => {
+    const mid = blendSide(RENDER_SIDE['l19-f02']!, RENDER_SIDE['l19-f09']!, 0.5);
+    expect(mid[0]![1]).toBeGreaterThanOrEqual(Math.min(RENDER_SIDE['l19-f02']![0]![1], RENDER_SIDE['l19-f09']![0]![1]));
   });
 });

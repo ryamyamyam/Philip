@@ -19,6 +19,7 @@ export const s36Strings = {
   'fig.slide': 'Slide from now to your goal',
   'fig.between': 'On the way · {kg} kg · {bf} %',
   'fig.atGoal': 'At your goal · {kg} kg · {bf} %',
+  'fig.side': 'Side view',
   'fig.chest': 'Chest',
   'fig.waist': 'Waist',
   'fig.hips': 'Hips',

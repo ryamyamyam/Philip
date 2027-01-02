@@ -5,6 +5,9 @@ limbs. Build-time only, like scripts/body-renders.py; run it after the renders c
 
     python3 scripts/body-limbs.py            (needs Pillow and numpy)
 
+It also measures the profile renders (body-side-*.webp): the back and front edge of the whole silhouette
+at each height, which is where the side view's lines go.
+
 Each limb is two edges (left x, right x, in frame units) at fixed heights. Where a limb touches the torso or
 the other leg in the picture, the hidden edge is set one limb-width from the visible one, the width taken
 from the nearest height where the limb stands clear (or, if it never does, from the other arm or leg).
@@ -19,6 +22,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 U = 3  # px per frame unit
 ARM_Y = list(range(48, 105, 4))  # shoulder to wrist
 LEG_Y = list(range(116, 193, 4))  # below the hand to the ankle
+SIDE_Y = list(range(52, 189, 4))  # chest to ankle, in profile
 
 
 def runs(alpha, y):
@@ -77,7 +81,21 @@ def measure(path):
     return {"nearArm": fill(near, far), "farArm": fill(far, near), "nearLeg": fill(legs_l, legs_r), "farLeg": fill(legs_r, legs_l)}
 
 
+def profile(path):
+    """Back and front edge of the silhouette at each SIDE_Y height (the body faces right)."""
+    a = np.asarray(Image.open(path).convert("RGBA"))[..., 3]
+    out = []
+    for y in SIDE_Y:
+        r = runs(a, y)
+        out.append((round(r[0][0], 1), round(r[-1][1], 1)))
+    return out
+
+
 def main():
+    side = []
+    for path in sorted(glob.glob(os.path.join(REPO, "public", "body", "body-side-l*-f*.webp"))):
+        key = os.path.basename(path)[10:17]
+        side.append(f"  '{key}': [{', '.join(f'[{lo}, {hi}]' for lo, hi in profile(path))}],")
     rows = []
     for path in sorted(glob.glob(os.path.join(REPO, "public", "body", "body-l*-f*.webp"))):
         key = os.path.basename(path)[5:12]
@@ -90,9 +108,11 @@ def main():
             "export type Edges = readonly (readonly [number, number])[];\n"
             "export interface LimbSet {\n  nearArm: Edges;\n  farArm: Edges;\n  nearLeg: Edges;\n  farLeg: Edges;\n}\n\n"
             f"export const LIMB_Y = {{ arm: [{', '.join(map(str, ARM_Y))}], leg: [{', '.join(map(str, LEG_Y))}] }} as const;\n\n"
-            "export const RENDER_LIMBS: Readonly<Record<string, LimbSet>> = {\n" + "\n".join(rows) + "\n};\n"
+            "export const RENDER_LIMBS: Readonly<Record<string, LimbSet>> = {\n" + "\n".join(rows) + "\n};\n\n"
+            f"/** The profile renders: back and front edge of the silhouette at SIDE_Y, the body facing right. */\nexport const SIDE_Y = [{', '.join(map(str, SIDE_Y))}] as const;\n\n"
+            "export const RENDER_SIDE: Readonly<Record<string, Edges>> = {\n" + "\n".join(side) + "\n};\n"
         )
-    print("wrote src/lib/body/renderLimbs.ts,", len(rows), "renders")
+    print("wrote src/lib/body/renderLimbs.ts,", len(rows), "renders,", len(side), "profiles")
 
 
 main()

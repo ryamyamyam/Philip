@@ -122,6 +122,25 @@ test.describe('the mannequin', () => {
     await expect(svg).toHaveAttribute('viewBox', '0 0 215 215');
   });
 
+  test('draws abs and muscle lines over the render, more of them when leaner (D-067)', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('console', (m) => m.type() === 'error' && /svg|attribute|filter/i.test(m.text()) && errors.push(m.text()));
+    await fresh(page, { at: 'home' });
+    await seedBody(page);
+    await tab(page, 'Progress').click();
+    await openProgressGroup(page, 'body');
+    await expect(main(page).getByTestId('body-definition').first()).toBeAttached();
+    await main(page).getByTestId('explore-open').click();
+    const bf = main(page).getByTestId('explore-bf');
+    const explorer = main(page).getByRole('img', { name: /^(Trying|Where you are now)/ }).getByTestId('body-definition');
+    await bf.selectOption('8');
+    await expect(explorer).toBeAttached();
+    const lean = await explorer.locator('path').count();
+    await bf.selectOption('30');
+    await expect.poll(() => explorer.locator('path').count()).toBeLessThan(lean);
+    expect(errors).toEqual([]);
+  });
+
   test('the explorer scrolls both numbers and can hand them to Update goals', async ({ page }) => {
     await fresh(page, { at: 'home' });
     await seedBody(page);

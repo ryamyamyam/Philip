@@ -5,6 +5,10 @@
  * dashed measurement rings. The figure is a pre-rendered mannequin when its file is checked in
  * (public/body, `renderPick`) and has loaded; until then, or when it is missing or fails, it is the 0.36.4
  * schematic. SVG attributes only, so nothing is added to the stylesheet budget. Lazy.
+ *
+ * 0.42.5 fix (D-067, owner 2027-01-02): the clay is tone-mapped to a light skin, and `Definition` draws abs, muscle
+ * lines and fat folds over the render from the body fat % itself (`lib/body/definition.ts`), so two body
+ * fat levels that pick the same render still read apart.
  */
 import { useCallback, useEffect, useId, useState } from 'react';
 import { StatPanel } from '../../components/StatPanel';
@@ -15,6 +19,7 @@ import { fmtNum } from '../../lib/format';
 import { t36 } from '../../i18n/s36';
 import { renderPick, silhouetteOf, type BodyNumbers, type BodyReadings } from '../../lib/body/silhouette';
 import { RENDER_RINGS, type RingSet, type RingShape } from '../../lib/body/renderRings';
+import { DEF_DRAW, definitionOf, definitionShapes } from '../../lib/body/definition';
 import { bodyFatRange, snap, values, weightRange, type ExploreRange } from '../../lib/body/explore';
 import { bodyIndexes, FFMI_BUCKETS, FMI_BUCKETS } from '../../lib/body/silhouette';
 import { fmtIn } from '../workout/units';
@@ -100,13 +105,42 @@ function Schematic({ n, tone, side: withSide }: { n: BodyNumbers; tone: string; 
   );
 }
 
+/** Filter ids for one figure, so two figures on screen never share one. */
+interface Fx {
+  skin: string;
+  soft: string;
+  glow: string;
+}
+
+/**
+ * D-067: the lines and lights over a loaded render, each group as strong as the body fat % says. Drawn
+ * only over a render: the schematic has no anatomy to sit on.
+ */
+function Definition({ n, r, shape, fx }: { n: BodyNumbers; r: BodyReadings; shape: RingSet; fx: Fx }) {
+  const ix = bodyIndexes(n, r);
+  const op = definitionOf(n.bodyFatPct, ix.ffmi);
+  const { strokes, lights, navel } = definitionShapes(shape, ix.fmi);
+  const o = (v: number) => Math.round(v * 100) / 100;
+  return (
+    <g data-testid="body-definition" pointerEvents="none">
+      <g filter={`url(#${fx.glow})`} fill="#fff">
+        {lights.map((l, i) => (op[l.group] * l.w > 0.01 ? <ellipse key={i} cx={l.cx} cy={l.cy} rx={l.rx} ry={l.ry} opacity={o(op[l.group] * l.w * DEF_DRAW.lightMax)} /> : null))}
+      </g>
+      <g filter={`url(#${fx.soft})`} fill="none" stroke={DEF_DRAW.shade} strokeLinecap="round">
+        {strokes.map((k, i) => (op[k.group] * k.w > 0.01 ? <path key={i} d={k.d} strokeWidth={DEF_DRAW.width * k.width} opacity={o(op[k.group] * k.w * DEF_DRAW.shadeMax)} /> : null))}
+        <ellipse cx={navel[0]} cy={navel[1]} rx={0.8} ry={o(0.5 + op.belly * 0.5)} fill={DEF_DRAW.shade} stroke="none" opacity={o(op.navel * 0.8)} />
+      </g>
+    </g>
+  );
+}
+
 type Loaded = Record<string, 'ok' | 'failed'>;
 
 /**
  * The mannequin: the nearest render solid, its neighbour faded over it. Files not checked in are never
  * requested. The schematic stays until the nearest one has loaded; a missing neighbour only drops the blend.
  */
-function Mannequin({ n, r, tone, rings, cm, onReady }: { n: BodyNumbers; r: BodyReadings; tone: string; rings: boolean; cm: Cm; onReady?: (v: boolean) => void }) {
+function Mannequin({ n, r, tone, rings, cm, fx, onReady }: { n: BodyNumbers; r: BodyReadings; tone: string; rings: boolean; cm: Cm; fx: Fx; onReady?: (v: boolean) => void }) {
   const [loaded, setLoaded] = useState<Loaded>({});
   const { base, blend } = renderPick(n, r);
   const has = (f: string) => __BODY_RENDERS__.includes(f) && loaded[f] !== 'failed';
@@ -125,6 +159,7 @@ function Mannequin({ n, r, tone, rings, cm, onReady }: { n: BodyNumbers; r: Body
       width={FRAME}
       height={FRAME}
       opacity={ready && loaded[file] === 'ok' ? opacity : 0}
+      filter={`url(#${fx.skin})`}
       onLoad={() => setLoaded((cur) => ({ ...cur, [file]: 'ok' }))}
       onError={() => setLoaded((cur) => ({ ...cur, [file]: 'failed' }))}
     />
@@ -134,6 +169,7 @@ function Mannequin({ n, r, tone, rings, cm, onReady }: { n: BodyNumbers; r: Body
       {!ready && <Schematic n={n} tone={tone} side={!rings} />}
       {has(base) && layer(base, 1)}
       {has(base) && blend && has(blend.file) && layer(blend.file, blend.opacity)}
+      {ready && <Definition n={n} r={r} shape={shape} fx={fx} />}
       {rings && <Rings shape={shape} cm={cm} />}
     </>
   );
@@ -179,6 +215,7 @@ function Figure({ n, r, label, tone, rings, cm = {} }: { n: BodyNumbers; r: Body
   const onReady = useCallback((v: boolean) => setReady(v), []);
   // Centred on the body once a render is up and the callouts are not needed.
   const w = ready && !rings ? NARROW : FRAME;
+  const fx: Fx = { skin: `${id}s`, soft: `${id}l`, glow: `${id}h` };
   return (
     <figure style={{ margin: 0, flex: '1 1 0', minWidth: 0 }}>
       <svg viewBox={`0 0 ${w} ${FRAME}`} style={{ display: 'block', width: '100%' }} role="img" aria-label={label}>
@@ -186,6 +223,19 @@ function Figure({ n, r, label, tone, rings, cm = {} }: { n: BodyNumbers; r: Body
           <pattern id={`${id}d`} width={12} height={12} patternUnits="userSpaceOnUse">
             <circle cx={6} cy={6} r={1} fill="var(--color-border-strong)" />
           </pattern>
+          <filter id={fx.skin} colorInterpolationFilters="sRGB">
+            <feComponentTransfer>
+              <feFuncR type="table" tableValues={DEF_DRAW.skin.r} />
+              <feFuncG type="table" tableValues={DEF_DRAW.skin.g} />
+              <feFuncB type="table" tableValues={DEF_DRAW.skin.b} />
+            </feComponentTransfer>
+          </filter>
+          <filter id={fx.soft} x="-10%" y="-10%" width="120%" height="120%">
+            <feGaussianBlur stdDeviation={DEF_DRAW.blur} />
+          </filter>
+          <filter id={fx.glow} x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation={DEF_DRAW.lightBlur} />
+          </filter>
           <radialGradient id={`${id}g`}>
             <stop offset="0" stopColor={INK} stopOpacity={0.35} />
             <stop offset="1" stopColor={INK} stopOpacity={0} />
@@ -194,7 +244,7 @@ function Figure({ n, r, label, tone, rings, cm = {} }: { n: BodyNumbers; r: Body
         <rect width={w} height={FRAME} fill="var(--color-surface-2)" />
         <rect width={w} height={FRAME} fill={`url(#${id}d)`} />
         <ellipse cx={50} cy={205} rx={36} ry={6} fill={`url(#${id}g)`} />
-        <Mannequin n={n} r={r} tone={tone} rings={rings} cm={cm} onReady={onReady} />
+        <Mannequin n={n} r={r} tone={tone} rings={rings} cm={cm} fx={fx} onReady={onReady} />
       </svg>
       <figcaption className="small num" style={{ textAlign: 'center' }}>
         {label}

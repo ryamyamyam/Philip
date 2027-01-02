@@ -1,0 +1,81 @@
+/** D-067: the definition layer follows body fat, and its lines sit on the torso of every render. */
+import { describe, expect, it } from 'vitest';
+import { definitionOf, definitionShapes, frontPoint, type DefGroup } from './definition';
+import { RENDER_RINGS } from './renderRings';
+
+const LEAN: readonly DefGroup[] = ['cleft', 'alba', 'upper', 'lower', 'sides', 'vline', 'serratus'];
+
+describe('how strongly each part shows', () => {
+  it('every lean-side line grows as body fat drops, and none falls below a fatter reading', () => {
+    const levels = [35, 28, 22, 18, 16, 14, 12, 10, 8, 6];
+    for (const g of LEAN) {
+      const v = levels.map((bf) => definitionOf(bf, 21)[g]);
+      expect(v).toEqual([...v].sort((a, b) => a - b));
+    }
+    // The pec line too, until it comes back as a chest fold at a high body fat.
+    const pec = [24, 20, 16, 12, 8].map((bf) => definitionOf(bf, 21).pec);
+    expect(pec).toEqual([...pec].sort((a, b) => a - b));
+    expect(definitionOf(34, 21).pec).toBeGreaterThan(definitionOf(24, 21).pec);
+  });
+
+  it('two readings a few points apart draw visibly apart, where one render would not', () => {
+    const a = definitionOf(12, 21.5);
+    const b = definitionOf(16.4, 21.5);
+    expect(a.upper - b.upper).toBeGreaterThan(0.3);
+    expect(a.sides - b.sides).toBeGreaterThan(0.3);
+  });
+
+  it('abs are gone at a high body fat, and the fat folds are gone when lean', () => {
+    const fat = definitionOf(32, 21);
+    const lean = definitionOf(9, 21);
+    for (const g of ['upper', 'lower', 'sides', 'vline', 'serratus'] as const) expect(fat[g]).toBe(0);
+    expect(lean.belly).toBe(0);
+    expect(lean.handle).toBe(0);
+    expect(fat.belly).toBeGreaterThan(0.5);
+  });
+
+  it('more muscle draws deeper lines at the same body fat', () => {
+    expect(definitionOf(10, 23).upper).toBeGreaterThan(definitionOf(10, 17).upper);
+  });
+
+  it('stays between 0 and 1 for impossible readings', () => {
+    for (const bf of [-5, 0, 3, 60, 99]) {
+      for (const v of Object.values(definitionOf(bf, 40))) {
+        expect(v).toBeGreaterThanOrEqual(0);
+        expect(v).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+});
+
+describe('where the lines go', () => {
+  it('puts the navel where it shows on the one render that has one', () => {
+    // l17-f09, measured on the image: x 57.6, y 86.7.
+    const [x, y] = frontPoint(RENDER_RINGS['l17-f09']!, 9, 0, 85.2);
+    expect(Math.abs(x - 57.6)).toBeLessThan(1.5);
+    expect(Math.abs(y - 86.7)).toBeLessThan(1.5);
+  });
+
+  it('keeps every line inside the torso of every render', () => {
+    for (const [key, rings] of Object.entries(RENDER_RINGS)) {
+      const fmi = Number(key.slice(5, 7));
+      const { strokes, lights } = definitionShapes(rings, fmi);
+      expect(strokes.length).toBeGreaterThan(20);
+      const xs = strokes.flatMap((s) => [...s.d.matchAll(/(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)/g)].map((m) => [Number(m[1]), Number(m[2])] as const));
+      for (const [x, y] of xs) {
+        expect(y).toBeGreaterThan(50);
+        expect(y).toBeLessThan(106);
+        expect(x).toBeGreaterThan(rings.hips[0] - rings.hips[2] - 1);
+        expect(x).toBeLessThan(rings.hips[0] + rings.hips[2] + 1);
+      }
+      for (const l of lights) expect(l.rx).toBeGreaterThan(0);
+    }
+  });
+
+  it('the midline turns with the body: it sits right of the torso middle, further on a rounder belly', () => {
+    const lean = frontPoint(RENDER_RINGS['l21-f02']!, 2, 0, 80)[0] - RENDER_RINGS['l21-f02']!.waist[0];
+    const fat = frontPoint(RENDER_RINGS['l21-f09']!, 9, 0, 80)[0] - RENDER_RINGS['l21-f09']!.waist[0];
+    expect(lean).toBeGreaterThan(3);
+    expect(fat).toBeGreaterThan(lean);
+  });
+});

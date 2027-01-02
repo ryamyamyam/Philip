@@ -1469,3 +1469,25 @@ Los Angeles, Chicago, New York, Taipei, Kiritimati and UTC. No user-facing behav
 (`npm run verify:smoke`, then `npm run verify`) on the Mac before merge; `story25.spec.ts` and
 `story29.spec.ts` cover the reps-left ask in Block A, where nothing changes.
 
+## D-067 - 0.42.5 fix: the body figure shows body fat (owner, 2027-01-02)
+
+**Why.** The owner: the figure "seems quite similar between different body fats", and asked for abs, muscle
+lines and a white skin tone. The cause is the grid: `renderPick` picks one of 16 renders by FFMI and FMI, so
+at his lean mass 8, 10 and 12 % all draw `l21-f02`, and 14 to 18 % all draw `l21-f04`. The renders are
+also smooth clay with no definition, and MPFB's mesh has none to give.
+
+**What.** No new renders and no new dependency. Two layers in `BodyFigure.tsx`, SVG attributes only:
+- **Skin.** An `feComponentTransfer` tone map turns the grey clay into a light skin tone, keeping the
+  renders' own shading (`DEF_DRAW.skin`).
+- **Definition** (`lib/body/definition.ts`). Soft shadow lines and lights drawn over the render from the
+  body fat % itself: pec line and cleft, linea alba, three ab crossings and the outer ab edge, V-lines and the
+  near flank's oblique edge and serratus, fading in as body fat drops (lower abs and V-lines by about 14 %,
+  upper abs by about 19 %, the pec line by about 26 %); more lean mass draws them deeper. Past about 20 % a
+  belly fold, a crease above the near hip and a chest fold come in; the navel shows at every level. Drawing
+  choices, as body-fat charts place them, not a measurement.
+- **Placement.** Every render shares one camera (30 degree turn, 8 degrees down), so the torso is read as an
+  ellipse at each height from the render's own rings; a point on its front lands at
+  `cx + a s cos30 + b sqrt(1 - s^2) sin30`, with the depth ratio growing with fat. Checked against the one
+  visible landmark, the navel on `l17-f09` (unit test).
+- Only over a loaded render; the schematic fallback is unchanged. Arms and legs get no lines: their place
+  differs by render.

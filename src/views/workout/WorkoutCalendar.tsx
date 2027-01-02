@@ -32,6 +32,7 @@ import { cardioValue } from './cardioValue';
 import { CoachReport } from './CoachReportLazy';
 import { MoveWorkout } from './MoveWorkout';
 import '../../i18n/lazyEn';
+import { loggedMinutes } from '../../lib/training/machines';
 
 const LIFT_KEY: Record<LiftId, StringKey> = { squat: 'exercise.squat', bench: 'exercise.bench', rdl: 'exercise.rdl', ohp: 'exercise.ohp' };
 const TAG_KEY: Record<LiftId, StringKey> = { squat: 'cal.tag.squat', bench: 'cal.tag.bench', rdl: 'cal.tag.rdl', ohp: 'cal.tag.ohp' };
@@ -323,7 +324,7 @@ function DayBox({
             <p className="cal-notice-title">{t('cal.doneTitle')}</p>
             <p className="small num">
               {t('home.workout.dayTitle', { day: s.day, lift: liftName(DAY_LIFT[s.day]) })} · {t('home.workout.blockLine', { block: s.block, week: s.week })}
-              {s.finishedAt ? ` · ${t('home.workout.minutes', { n: Math.max(1, Math.round((s.finishedAt - s.startedAt) / 60000)) })}` : ''}
+              {loggedMinutes(s) !== null ? ` · ${t('home.workout.minutes', { n: Math.max(1, Math.round(loggedMinutes(s) as number)) })}` : ''}
             </p>
             {top && <p className="small num">{top}</p>}
             {state.next && state.nextDate && (

@@ -19,6 +19,7 @@ import { infoFor, liftOf } from '../training/sessionLog';
 import { REPLAN_LABEL } from '../../i18n/labels';
 import { weeklyTrend } from '../weight';
 import { measuredMaintenance } from '../goal/maintenance';
+import { loggedMinutes } from '../training/machines';
 
 export const BRIEF_BUDGET = {
   /** Hard cap on the brief (≈1,500 tokens). D-031. */
@@ -219,7 +220,8 @@ function workoutsSection(i: BriefInput): string[] {
     const work = s.exercises.flatMap((e) => e.actual.filter((a) => e.prescription.find((p) => p.order === a.order)?.kind !== 'warmup'));
     const doneSets = work.filter((a) => a.done).length;
     const flags = work.map((a) => a.flag).filter(Boolean);
-    const min = s.finishedAt ? Math.round((s.finishedAt - s.startedAt) / 60000) : null;
+    const lm = loggedMinutes(s);
+    const min = lm !== null ? Math.round(lm) : null;
     const bits = [
       `${s.date} W${s.week} D${s.day} ${DAY_LIFT[s.day]}`,
       min !== null ? `${min} min` : null,

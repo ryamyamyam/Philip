@@ -1424,16 +1424,42 @@ reps left, so it did not measure his max.
    the test says so. The single cable-raise pain on Dec 17 did not repeat (Dec 23 was logged "easy"), so the
    pool is unchanged and PB-7.4's pain line still covers it.
 
+8. **Sanity checks on what he types, and on goals (owner, 2027-01-02: "add them to same pull request").** Each was
+   checked against his backup and the code first; three claims did not hold up and are left alone.
+   - **A rep count far above the order** (`setCheck.ts#repsTypo`): more than twice the top of the order and 10
+     over it, never a + set or a timed set. The Nov 27 squat warm-up ordered at 5 and logged at 54 now gets
+     "54 reps? I ordered 5." with a "Make it 5" button. It never reached his e1RM (warm-ups are left out
+     everywhere, and PB-8.1 drops sets past 12 reps + RIR: his squat line tops out at 146.9, not 189), so this
+     is about a clean log, and nothing is changed without his tap.
+   - **An accessory set at under half its order** (`muchLighter`) gets Story 19's question ("different machine,
+     or count it"), as a set 10 % heavier already did. Walking lunge on Nov 14 (38.6 ordered, 15.9 to 20.4
+     done) went unasked. The rear-delt fly pair (Dec 3, Dec 20) was already marked "Different machine" by him,
+     so it never moved his orders or tracking.
+   - **A timer left running** (`machines.ts#loggedMinutes`): a log over `LEAVE_ASK_MIN` with no stamped set (only
+     logs from before Story 23 can be like that: Dec 2, 358 min; Dec 5, 238 min) reads as unknown in the average
+     session length, the calendar, Philip's brief and the coach prompt. Time fit already used set stamps, and
+     the "When did you leave?" check has covered new logs since Dec 6.
+   - **A goal carried into the next cycle** (`deadline.ts#continuation`) kept its end weight and date whatever
+     pace they left: cycle 1 took 78.6 to 80 kg in one week (1.85 % a week) without a word. The calories were
+     already capped by `lib/targets.ts#resolveRate`; now the goal's date moves out to the same caps
+     (`PB_GUARD.maxGainPct` 0.5, `maxLossPct` 1.0, unchanged), keeping his end weight.
+   - **Finishing a day with nothing ticked** now says so on the check screen, with "skip the day" named as the
+     other way (Nov 6 was saved done with no sets). It is a note, not a block.
+   - **Not changed:** the body-fat start (cycle 3's goal starts from 16.4 %, his Dec 23 reading; 14 % on cycles 1
+     and 2 is what he weighed in at then, and 14 % is his own body-fat line, not a start); the four calorie plans
+     on Dec 1 (each one followed an edit of his: activity "active" to "sedentary", 5 to 4 training days); and
+     the rear-delt fly (already handled by "Different machine").
+
 **Owner approval needed.** PB-9.2 was owner-approved on 2026-12-01; decision 1 refines it, and decision 2 is a
 new coaching rule. Both are in a draft PR for his review. **Not changed:** `schemaVersion`, Dexie versions,
 dependencies, `lib/targets.ts`, the Worker. `breakRepo` re-entry rows still write no bank (left as it was:
 a reset is meant to start over; worth a look).
 
 **Verification (cloud clone, `npm ci` on the owner's yes, 2027-01-02).** `npm run typecheck` clean; unit
-**1293 / 1293** (32 new in `src/lib/training/d066.test.ts`, `src/lib/training/d066focus.test.ts` and
+**1303 / 1303** (42 new in `src/lib/training/d066.test.ts`, `d066focus.test.ts`, `d066checks.test.ts` and
 `src/db/d066.test.ts`; Story 21's two 60-minute tests moved to 65 and the Story 39 round trip carries `planner`);
 `npm run build` and `npm run size` pass (initial JS 171.6 / 177, CSS 15.5 / 16, largest lazy 28.6 / 30,
-precache 1114.2 / 1435).
+precache 1115.6 / 1435).
 **Not run:** e2e - Playwright's browser download is not reachable from the cloud sandbox. Gate B/C
 (`npm run verify:smoke`, then `npm run verify`) on the Mac before merge; `story25.spec.ts` and
 `story29.spec.ts` cover the reps-left ask in Block A, where nothing changes.

@@ -555,6 +555,7 @@ export const lazyStrings = {
   'finishCheck.line': 'Before I stamp it: check the numbers. I only coach what you actually lifted.',
   'finishCheck.sets': '{list}',
   'finishCheck.none': 'Nothing logged',
+  'finishCheck.empty': 'No sets are ticked. This saves today as a workout with nothing in it. Go back to log them, or skip the day instead.',
   'finishCheck.yes': 'Yes, that is right',
   'finishCheck.no': 'No, let me fix it',
   'session.discard': 'Discard workout',

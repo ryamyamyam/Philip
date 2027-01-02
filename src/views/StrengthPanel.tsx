@@ -22,6 +22,7 @@ import '../i18n/lazyEn';
 import { allTimeBests, useHistory } from '../features/history-import/store';
 import { bestCaption, bestLabel, bestLegend } from '../features/history-import/labels';
 import { PastTraining } from '../features/history-import/PastTraining';
+import { loggedMinutes } from '../lib/training/machines';
 
 const LIFT_KEY: Record<LiftId, StringKey> = { squat: 'exercise.squat', bench: 'exercise.bench', rdl: 'exercise.rdl', ohp: 'exercise.ohp' };
 
@@ -46,8 +47,9 @@ export function StrengthPanel() {
   const breaks = cycles.flatMap((c) => c.breaks ?? []);
   // Story 31.2: one record line per lift (PRs, earned TM steps, the research rate, hard sets).
   const records = recordLines({ sessions, tmHistory, program, profile: profile ?? null, liftOf });
-  const done = sessions.filter((s) => s.status === 'done' && s.finishedAt);
-  const avgMin = done.length ? Math.round(done.reduce((sum, s) => sum + ((s.finishedAt ?? 0) - s.startedAt), 0) / done.length / 60000) : null;
+  // D-066: a log whose timer was left running (no set stamps, past 2.5 h) can't say how long it took; left out.
+  const mins = sessions.filter((s) => s.status === 'done').map(loggedMinutes).filter((m): m is number => m !== null);
+  const avgMin = mins.length ? Math.round(mins.reduce((a, b) => a + b, 0) / mins.length) : null;
   const current = program.currentCycle;
 
   // Story 16 (PB-8.2): the planned line per Big-4 lift from the current cycle.

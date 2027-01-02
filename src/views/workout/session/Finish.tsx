@@ -107,6 +107,12 @@ export function FinishCheck({
           </Suspense>
         </section>
       )}
+      {/* D-066: Nov 6 was saved as done with nothing in it; say so before he stamps an empty day. */}
+      {!session.exercises.some((e) => e.actual.some((a) => a.done)) && !(cardio && !cardio.skipped && cardio.done) && (
+        <p className="small ex-corrected" role="note" data-testid="finish-empty">
+          {t('finishCheck.empty')}
+        </p>
+      )}
       {endField}
       <button type="button" className="btn btn-primary btn-block" disabled={yesDisabled} onClick={onYes}>
         {t('finishCheck.yes')}
